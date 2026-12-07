@@ -11,7 +11,7 @@ export default async function AdminSamagriPage({ searchParams }: { searchParams:
   const sp = await searchParams;
   const { supabase } = await requireRole(['ADMIN'], '/admin/samagri');
   const [{ data: items, error: e1 }, { data: poojas, error: e2 }] = await Promise.all([
-    supabase.from('samagri_items').select('*').order('category').order('name'),
+    supabase.from('samagri_items').select('*').order('category').order('sort_order').order('name'),
     supabase.from('poojas').select('id, slug, name, is_active').order('sort_order').order('name'),
   ]);
   if (e1 || e2) throw new Error(`Could not load samagri: ${(e1 ?? e2)?.message}`);

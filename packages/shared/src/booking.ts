@@ -60,6 +60,7 @@ export const PAYMENT_PURPOSE_LABEL: Record<PaymentPurpose, string> = {
   BOOKING_ADVANCE: 'Booking advance',
   BOOKING_BALANCE: 'Booking balance',
   DAKSHINA_TIP: 'Dakshina tip',
+  SAMAGRI_ORDER: 'Samagri order',
 };
 
 export const SAMAGRI_OPTION_LABEL: Record<SamagriOption, string> = {
@@ -101,6 +102,11 @@ export const RPC_ERROR_MESSAGES: Record<string, string> = {
   FORBIDDEN: 'You do not have permission to do that.',
   INVALID_RADIUS: 'Service radius must be between 1 and 200 km.',
   INVALID_LOCATION: 'Please set a valid location.',
+  // samagri shop
+  EMPTY_CART: 'Select at least one Samagri item.',
+  INVALID_CART: 'Your cart could not be read. Please review the items and try again.',
+  ITEM_UNAVAILABLE: 'Some items in your cart are no longer available. Please review your cart.',
+  ORDER_NOT_FOUND: 'Order not found.',
   // create-payment edge function codes
   ALREADY_PAID: 'This has already been paid.',
   INVALID_AMOUNT: 'Please enter a Dakshina amount between ₹11 and ₹50,000.',

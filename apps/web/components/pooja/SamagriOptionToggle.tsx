@@ -8,20 +8,23 @@ export function SamagriOptionToggle({
   value,
   onChange,
   kitPrice,
+  kitAvailable = kitPrice > 0,
   name = 'samagri-option',
 }: {
   value: SamagriOption;
   onChange: (v: SamagriOption) => void;
+  /** Current price of the kit (the devotee's cart subtotal) */
   kitPrice: number;
+  /** Whether a kit can be chosen at all (the catalog has items) */
+  kitAvailable?: boolean;
   name?: string;
 }) {
-  const kitAvailable = kitPrice > 0;
   const options: { v: SamagriOption; title: string; sub: string; Icon: typeof PackageCheck; disabled?: boolean }[] = [
-    { v: 'SELF', title: 'I will arrange Samagri myself', sub: 'Use the checklist below — share it or print it as a PDF.', Icon: ShoppingBasket },
+    { v: 'SELF', title: 'I will arrange Samagri myself', sub: 'Share or print the checklist from the pooja page.', Icon: ShoppingBasket },
     {
       v: 'KIT',
-      title: `Pandit brings full Samagri Kit${kitAvailable ? ` (+${formatINR(kitPrice)})` : ''}`,
-      sub: kitAvailable ? 'Every item on the list, fresh and complete — nothing for you to source.' : 'A kit is not offered for this pooja.',
+      title: `Pandit brings the Samagri${kitPrice > 0 ? ` (+${formatINR(kitPrice)})` : ''}`,
+      sub: kitAvailable ? 'Your chosen items, fresh and complete — Panditji brings them along.' : 'Samagri cannot be ordered for this pooja right now.',
       Icon: PackageCheck,
       disabled: !kitAvailable,
     },

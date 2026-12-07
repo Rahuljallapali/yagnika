@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft, Clock, Flame, Tag } from 'lucide-react';
-import { formatDuration, groupSamagri } from '@yagnika/shared';
-import { getPlatformSettings, getPoojaBySlug, getPoojaSamagri } from '@/lib/data';
+import { cartFromPooja, formatDuration, groupSamagri } from '@yagnika/shared';
+import { getPlatformSettings, getPoojaBySlug, getPoojaSamagri, getSamagriCatalog } from '@/lib/data';
 import { PoojaArt } from '@/components/brand/PoojaArt';
 import { PoojaDetailClient } from './PoojaDetailClient';
 
@@ -20,18 +20,11 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   };
 }
 
-export default async function PoojaDetailPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<Params>;
-  searchParams: Promise<{ samagri?: string }>;
-}) {
+export default async function PoojaDetailPage({ params }: { params: Promise<Params> }) {
   const { slug } = await params;
-  const sp = await searchParams;
   const pooja = await getPoojaBySlug(slug);
   if (!pooja) notFound();
-  const [rows, settings] = await Promise.all([getPoojaSamagri(pooja.id), getPlatformSettings()]);
+  const [rows, settings, catalog] = await Promise.all([getPoojaSamagri(pooja.id), getPlatformSettings(), getSamagriCatalog()]);
   const groups = groupSamagri(rows);
 
   return (
@@ -49,11 +42,17 @@ export default async function PoojaDetailPage({
           deity: pooja.deity,
           duration_minutes: pooja.duration_minutes,
           base_dakshina: pooja.base_dakshina,
-          samagri_kit_price: pooja.samagri_kit_price,
         }}
         groups={groups}
-        settings={{ platform_fee: settings.platform_fee, advance_percent: settings.advance_percent, min_advance: settings.min_advance }}
-        initialOption={sp.samagri === 'KIT' ? 'KIT' : 'SELF'}
+        defaultCart={cartFromPooja(rows)}
+        catalog={catalog}
+        settings={{
+          platform_fee: settings.platform_fee,
+          advance_percent: settings.advance_percent,
+          min_advance: settings.min_advance,
+          delivery_fee: settings.delivery_fee,
+          free_delivery_min: settings.free_delivery_min,
+        }}
       >
         <div className="card-arch overflow-hidden p-2">
           <PoojaArt deity={pooja.deity} slug={pooja.slug} className="h-56 sm:h-72" />

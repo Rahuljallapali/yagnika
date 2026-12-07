@@ -7,7 +7,9 @@ export type SamagriOption = 'SELF' | 'KIT';
 export type PaymentOption = 'ADVANCE' | 'PAY_AFTER';
 export type BookingPaymentStatus = 'UNPAID' | 'ADVANCE_PAID' | 'PAID';
 export type AssignmentMode = 'AUTO' | 'MANUAL';
-export type PaymentPurpose = 'PRIEST_ONBOARDING' | 'BOOKING_ADVANCE' | 'BOOKING_BALANCE' | 'DAKSHINA_TIP';
+export type PaymentPurpose = 'PRIEST_ONBOARDING' | 'BOOKING_ADVANCE' | 'BOOKING_BALANCE' | 'DAKSHINA_TIP' | 'SAMAGRI_ORDER';
+export type SamagriFulfilment = 'WITH_PRIEST' | 'DELIVERY';
+export type SamagriOrderStatus = 'PENDING_PAYMENT' | 'PLACED' | 'PACKED' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
 export type PaymentStatus = 'CREATED' | 'CAPTURED' | 'FAILED' | 'REFUNDED';
 export type PaymentMethod = 'RAZORPAY' | 'CASH';
 
@@ -110,6 +112,12 @@ export interface SamagriItem {
   name_hindi: string | null;
   category: string;
   description: string | null;
+  /** ₹ per pack; 0 = not sold */
+  price: number;
+  /** What one pack is, e.g. "100 g pack" */
+  pack_label: string;
+  is_available: boolean;
+  sort_order: number;
 }
 
 export interface PoojaSamagri {
@@ -119,6 +127,8 @@ export interface PoojaSamagri {
   is_optional: boolean;
   note: string | null;
   sort_order: number;
+  /** Packs of the item needed for this pooja (cart default) */
+  default_qty: number;
   samagri_items?: SamagriItem;
 }
 
@@ -128,7 +138,60 @@ export interface PlatformSettings {
   platform_fee: number;
   advance_percent: number;
   min_advance: number;
+  delivery_fee: number;
+  free_delivery_min: number;
   updated_at: string;
+}
+
+export interface SamagriOrder {
+  id: string;
+  order_code: string;
+  user_id: string;
+  booking_id: string | null;
+  pooja_id: string | null;
+  fulfilment: SamagriFulfilment;
+  status: SamagriOrderStatus;
+  items_subtotal: number;
+  delivery_fee: number;
+  /** Reserved for offers / coupons */
+  discount_amount: number;
+  coupon_code: string | null;
+  total_amount: number;
+  payment_status: BookingPaymentStatus;
+  contact_name: string | null;
+  contact_phone: string | null;
+  address_line: string | null;
+  locality: string | null;
+  city: string | null;
+  pincode: string | null;
+  lat: number | null;
+  lng: number | null;
+  notes: string | null;
+  paid_at: string | null;
+  packed_at: string | null;
+  shipped_at: string | null;
+  delivered_at: string | null;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
+  refunded_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SamagriOrderItem {
+  order_id: string;
+  samagri_item_id: string;
+  item_name: string;
+  pack_label: string;
+  unit_price: number;
+  qty: number;
+  line_total: number;
+}
+
+/** A cart line as sent to `create_booking(p_samagri_items)` / `create_samagri_order(p_items)` */
+export interface CartLineInput {
+  item_id: string;
+  qty: number;
 }
 
 export interface Booking {
@@ -286,11 +349,14 @@ export interface AdminStats {
   platform_fee_revenue: number;
   tips_total: number;
   refunds_due: number;
+  samagri_orders_open: number;
+  samagri_sales: number;
 }
 
 /** Edge function `create-payment` responses */
 export type CreatePaymentRequest =
   | { purpose: 'PRIEST_ONBOARDING'; channel: PaymentChannel; return_url?: string }
+  | { purpose: 'SAMAGRI_ORDER'; order_id: string; channel: PaymentChannel; return_url?: string }
   | { purpose: 'BOOKING_ADVANCE' | 'BOOKING_BALANCE'; booking_id: string; channel: PaymentChannel; return_url?: string }
   | { purpose: 'DAKSHINA_TIP'; booking_id: string; amount: number; channel: PaymentChannel; return_url?: string };
 

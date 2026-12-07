@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
-import type { Address } from '@yagnika/shared';
+import { cartFromPooja, type Address } from '@yagnika/shared';
 import { requireRole } from '@/lib/auth';
-import { getPlatformSettings, getPoojaBySlug } from '@/lib/data';
+import { getPlatformSettings, getPoojaBySlug, getPoojaSamagri, getSamagriCatalog } from '@/lib/data';
 import { BookingWizard } from './BookingWizard';
 
 export const metadata: Metadata = { title: 'Book a pooja' };
@@ -15,8 +15,10 @@ export default async function BookPage({ params, searchParams }: { params: Promi
   const { supabase, user, profile } = await requireRole(['USER', 'ADMIN'], `/user/book/${slug}`);
   const pooja = await getPoojaBySlug(slug);
   if (!pooja) notFound();
-  const [settings, { data: addresses, error }] = await Promise.all([
+  const [settings, rows, catalog, { data: addresses, error }] = await Promise.all([
     getPlatformSettings(),
+    getPoojaSamagri(pooja.id),
+    getSamagriCatalog(),
     supabase.from('addresses').select('*').eq('user_id', user.id).order('is_default', { ascending: false }).order('created_at', { ascending: false }),
   ]);
   if (error) throw new Error(`Could not load your addresses: ${error.message}`);
@@ -36,12 +38,13 @@ export default async function BookPage({ params, searchParams }: { params: Promi
           deity: pooja.deity,
           duration_minutes: pooja.duration_minutes,
           base_dakshina: pooja.base_dakshina,
-          samagri_kit_price: pooja.samagri_kit_price,
         }}
+        defaultCart={cartFromPooja(rows)}
+        catalog={catalog}
         settings={{ platform_fee: settings.platform_fee, advance_percent: settings.advance_percent, min_advance: settings.min_advance }}
         addresses={(addresses ?? []) as Address[]}
         defaults={{ name: profile.full_name ?? '', phone: profile.phone ?? '' }}
-        initialSamagri={sp.samagri === 'KIT' && pooja.samagri_kit_price > 0 ? 'KIT' : 'SELF'}
+        initialSamagri={sp.samagri === 'KIT' && catalog.length > 0 ? 'KIT' : 'SELF'}
       />
     </div>
   );

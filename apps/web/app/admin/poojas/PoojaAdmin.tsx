@@ -21,7 +21,6 @@ type Draft = {
   significance: string;
   duration_minutes: string;
   base_dakshina: string;
-  samagri_kit_price: string;
   image_url: string;
   is_active: boolean;
   sort_order: string;
@@ -39,7 +38,6 @@ const toDraft = (p: Pooja | null, categories: PoojaCategory[]): Draft => ({
   significance: p?.significance ?? '',
   duration_minutes: String(p?.duration_minutes ?? 120),
   base_dakshina: String(p?.base_dakshina ?? ''),
-  samagri_kit_price: String(p?.samagri_kit_price ?? 0),
   image_url: p?.image_url ?? '',
   is_active: p?.is_active ?? true,
   sort_order: String(p?.sort_order ?? 0),
@@ -72,7 +70,6 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
     setError(null);
     const duration = Number(d.duration_minutes);
     const dakshina = Number(d.base_dakshina);
-    const kit = Number(d.samagri_kit_price || 0);
     const sort = Number(d.sort_order || 0);
     if (!/^[a-z0-9-]+$/.test(d.slug)) return setError('Slug may only contain lowercase letters, digits and hyphens.');
     if (d.name.trim().length < 3) return setError('Enter the pooja name.');
@@ -82,7 +79,6 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
     if (d.description.trim().length < 20) return setError('Enter the full description (at least 20 characters).');
     if (!Number.isInteger(duration) || duration < 15 || duration > 720) return setError('Duration must be 15–720 minutes.');
     if (!Number.isInteger(dakshina) || dakshina <= 0) return setError('Dakshina must be a positive whole number of rupees.');
-    if (!Number.isInteger(kit) || kit < 0) return setError('Kit price must be zero or more.');
     if (!Number.isInteger(sort)) return setError('Sort order must be a whole number.');
 
     const row = {
@@ -100,7 +96,6 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
       significance: d.significance.trim() || null,
       duration_minutes: duration,
       base_dakshina: dakshina,
-      samagri_kit_price: kit,
       image_url: d.image_url.trim() || null,
       is_active: d.is_active,
       sort_order: sort,
@@ -173,7 +168,9 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
               <th className="px-4 py-3">Category</th>
               <th className="px-4 py-3">Duration</th>
               <th className="px-4 py-3 text-right">Dakshina</th>
-              <th className="px-4 py-3 text-right">Kit</th>
+              <th className="px-4 py-3 text-right">
+                Kit <span className="font-normal normal-case">(auto)</span>
+              </th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3" />
             </tr>
@@ -258,7 +255,13 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
             {input('occasions', 'Occasions (comma-separated)')}
             {input('duration_minutes', 'Duration (minutes)', { inputMode: 'numeric' })}
             {input('base_dakshina', 'Dakshina (₹)', { inputMode: 'numeric' })}
-            {input('samagri_kit_price', 'Samagri kit price (₹, 0 = no kit)', { inputMode: 'numeric' })}
+            <div>
+              <p className="label">Samagri kit price</p>
+              <p className="input bg-sand/50 text-sandalwood" aria-readonly="true">
+                {editing.id ? formatINR(poojas.find((x) => x.id === editing.id)?.samagri_kit_price ?? 0) : formatINR(0)}
+              </p>
+              <p className="hint">Auto: sum of the default (required) Samagri items × packs. Edit them in Admin → Samagri.</p>
+            </div>
             {input('sort_order', 'Sort order', { inputMode: 'numeric' })}
             {area('short_description', 'Short description', 2)}
             {area('description', 'Full description', 5)}

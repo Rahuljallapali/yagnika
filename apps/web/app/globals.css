@@ -127,6 +127,9 @@
   .btn-danger {
     @apply btn border border-danger/40 bg-white text-danger hover:bg-red-50;
   }
+  a[aria-disabled='true'] {
+    @apply cursor-not-allowed opacity-55;
+  }
   .btn-sm {
     @apply min-h-9 px-3.5 py-1.5 text-xs;
   }

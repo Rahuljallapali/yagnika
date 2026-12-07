@@ -25,6 +25,7 @@ const LIMIT = 500;
 type PaymentRow = Payment & {
   profiles: { full_name: string | null; email: string | null } | null;
   bookings: { booking_code: string } | null;
+  samagri_orders: { order_code: string } | null;
 };
 type RefundRow = Booking & { poojas: { name: string } | null; profiles: { full_name: string | null; email: string | null; phone: string | null } | null };
 
@@ -38,7 +39,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
 
   let q = supabase
     .from('payments')
-    .select('id, user_id, booking_id, purpose, method, amount_paise, currency, status, razorpay_order_id, razorpay_payment_link_id, razorpay_payment_id, created_at, captured_at, profiles!payments_user_id_fkey(full_name, email), bookings!payments_booking_id_fkey(booking_code)')
+    .select('id, user_id, booking_id, purpose, method, amount_paise, currency, status, razorpay_order_id, razorpay_payment_link_id, razorpay_payment_id, created_at, captured_at, profiles!payments_user_id_fkey(full_name, email), bookings!payments_booking_id_fkey(booking_code), samagri_orders!payments_samagri_order_id_fkey(order_code)')
     .order('created_at', { ascending: false })
     .limit(LIMIT);
   if (sp.purpose && PURPOSES.includes(sp.purpose as PaymentPurpose)) q = q.eq('purpose', sp.purpose);
@@ -149,7 +150,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
               <th className="px-4 py-3">Created</th>
               <th className="px-4 py-3">Payer</th>
               <th className="px-4 py-3">Purpose</th>
-              <th className="px-4 py-3">Booking</th>
+              <th className="px-4 py-3">Booking / order</th>
               <th className="px-4 py-3">Method</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3 text-right">Amount</th>
@@ -169,7 +170,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
                 <td className="px-4 py-2.5 whitespace-nowrap">{formatDateTimeIST(p.created_at)}</td>
                 <td className="px-4 py-2.5">{p.profiles?.full_name ?? p.profiles?.email ?? '—'}</td>
                 <td className="px-4 py-2.5">{PAYMENT_PURPOSE_LABEL[p.purpose]}</td>
-                <td className="px-4 py-2.5 font-mono text-xs">{p.bookings?.booking_code ?? '—'}</td>
+                <td className="px-4 py-2.5 font-mono text-xs">{p.bookings?.booking_code ?? p.samagri_orders?.order_code ?? '—'}</td>
                 <td className="px-4 py-2.5">{p.method === 'CASH' ? 'Cash' : 'Razorpay'}</td>
                 <td className="px-4 py-2.5">
                   <StatusBadge tone={statusTone(p.status)}>{p.status}</StatusBadge>
@@ -189,7 +190,12 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           </h2>
           <p className="font-heading text-lg font-bold text-danger">{formatINR(refundTotal)}</p>
         </div>
-        <p className="mt-1 text-sm text-muted">Cancelled bookings where the devotee had already paid. Issue the refund in the Razorpay dashboard (or in cash), then mark it refunded here — the booking&apos;s payments move to REFUNDED.</p>
+        <p className="mt-1 text-sm text-muted">Cancelled bookings where the devotee had already paid. Issue the refund in the Razorpay dashboard (or in cash), then mark it refunded here — the booking&apos;s payments move to REFUNDED. Samagri order refunds are under{' '}
+          <Link href="/admin/orders#refunds" className="font-semibold text-saffron hover:underline">
+            Samagri orders
+          </Link>
+          .
+        </p>
         <div className="card mt-4 overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-sand/60 text-xs tracking-wider text-gold-deep uppercase">

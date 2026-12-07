@@ -11,13 +11,14 @@ import { corsHeaders, json, HttpError, requireEnv } from '../_shared/http.ts';
 import { adminClient, publicSupabaseUrl } from '../_shared/supabase.ts';
 import { createOrder, createPaymentLink } from '../_shared/razorpay.ts';
 
-type Purpose = 'PRIEST_ONBOARDING' | 'BOOKING_ADVANCE' | 'BOOKING_BALANCE' | 'DAKSHINA_TIP';
+type Purpose = 'PRIEST_ONBOARDING' | 'BOOKING_ADVANCE' | 'BOOKING_BALANCE' | 'DAKSHINA_TIP' | 'SAMAGRI_ORDER';
 type Channel = 'web' | 'mobile';
 
 interface Body {
   purpose: Purpose;
   channel: Channel;
   booking_id?: string;
+  order_id?: string;
   amount?: number;
   return_url?: string;
 }
@@ -55,9 +56,23 @@ Deno.serve(async (req) => {
 
     let amountRupees: number;
     let bookingId: string | null = null;
+    let samagriOrderId: string | null = null;
     let description: string;
 
-    if (body.purpose === 'PRIEST_ONBOARDING') {
+    if (body.purpose === 'SAMAGRI_ORDER') {
+      if (!body.order_id) throw new HttpError(400, 'INVALID_REQUEST');
+      const { data: order } = await db
+        .from('samagri_orders')
+        .select('id, order_code, user_id, fulfilment, status, payment_status, total_amount')
+        .eq('id', body.order_id)
+        .maybeSingle();
+      if (!order || order.user_id !== user.id) throw new HttpError(404, 'ORDER_NOT_FOUND');
+      if (order.fulfilment !== 'DELIVERY' || order.status !== 'PENDING_PAYMENT') throw new HttpError(409, 'INVALID_STATUS');
+      if (order.payment_status === 'PAID') throw new HttpError(409, 'ALREADY_PAID');
+      samagriOrderId = order.id;
+      amountRupees = order.total_amount;
+      description = `Samagri order ${order.order_code}`;
+    } else if (body.purpose === 'PRIEST_ONBOARDING') {
       if (profile.role !== 'PRIEST') throw new HttpError(403, 'NOT_A_PRIEST');
       const { data: priest } = await db.from('priests').select('id, is_verified_paid').eq('id', user.id).maybeSingle();
       if (!priest) throw new HttpError(400, 'PRIEST_PROFILE_MISSING');
@@ -101,12 +116,17 @@ Deno.serve(async (req) => {
 
     const { data: payment, error: insErr } = await db
       .from('payments')
-      .insert({ user_id: user.id, booking_id: bookingId, purpose: body.purpose, amount_paise: amountPaise })
+      .insert({ user_id: user.id, booking_id: bookingId, samagri_order_id: samagriOrderId, purpose: body.purpose, amount_paise: amountPaise })
       .select('id')
       .single();
     if (insErr || !payment) throw new Error(insErr?.message ?? 'Could not create payment');
 
-    const notes = { payment_id: payment.id, purpose: body.purpose, ...(bookingId ? { booking_id: bookingId } : {}) };
+    const notes = {
+      payment_id: payment.id,
+      purpose: body.purpose,
+      ...(bookingId ? { booking_id: bookingId } : {}),
+      ...(samagriOrderId ? { samagri_order_id: samagriOrderId } : {}),
+    };
     const contact = profile.phone ? String(profile.phone).replace(/\D/g, '').slice(-10) : undefined;
 
     if (body.channel === 'web') {

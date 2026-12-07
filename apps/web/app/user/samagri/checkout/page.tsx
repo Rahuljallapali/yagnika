@@ -1,0 +1,45 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { ChevronLeft } from 'lucide-react';
+import { cartFromPooja, type Address } from '@yagnika/shared';
+import { requireRole } from '@/lib/auth';
+import { getPlatformSettings, getPoojaBySlug, getPoojaSamagri, getSamagriCatalog } from '@/lib/data';
+import { SectionHeading } from '@/components/brand/Ornament';
+import { CheckoutClient } from './CheckoutClient';
+
+export const metadata: Metadata = { title: 'Samagri checkout' };
+
+export default async function SamagriCheckoutPage({ searchParams }: { searchParams: Promise<{ pooja?: string }> }) {
+  const sp = await searchParams;
+  const slug = sp.pooja ?? '';
+  const { supabase, user, profile } = await requireRole(['USER', 'ADMIN'], `/user/samagri/checkout${slug ? `?pooja=${encodeURIComponent(slug)}` : ''}`);
+  const pooja = slug ? await getPoojaBySlug(slug) : null;
+  if (!pooja) redirect('/poojas');
+
+  const [rows, catalog, settings, { data: addresses, error }] = await Promise.all([
+    getPoojaSamagri(pooja.id),
+    getSamagriCatalog(),
+    getPlatformSettings(),
+    supabase.from('addresses').select('*').eq('user_id', user.id).order('is_default', { ascending: false }).order('created_at', { ascending: false }),
+  ]);
+  if (error) throw new Error(`Could not load your addresses: ${error.message}`);
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <Link href={`/poojas/${pooja.slug}`} className="inline-flex items-center gap-1 text-sm font-semibold text-sandalwood-soft hover:text-saffron">
+        <ChevronLeft className="h-4 w-4" aria-hidden /> {pooja.name}
+      </Link>
+      <SectionHeading as="h1" eyebrow="Samagri · Home delivery" title={`Samagri for ${pooja.name}`} className="mt-3" />
+      <CheckoutClient
+        userId={user.id}
+        pooja={{ id: pooja.id, slug: pooja.slug, name: pooja.name }}
+        defaultCart={cartFromPooja(rows)}
+        catalog={catalog}
+        settings={{ delivery_fee: settings.delivery_fee, free_delivery_min: settings.free_delivery_min }}
+        addresses={(addresses ?? []) as Address[]}
+        defaults={{ name: profile.full_name ?? '', phone: profile.phone ?? '' }}
+      />
+    </div>
+  );
+}

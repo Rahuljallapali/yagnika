@@ -7,3 +7,4 @@ export * from './pricing';
 export * from './booking';
 export * from './contact';
 export * from './samagri';
+export * from './cart';

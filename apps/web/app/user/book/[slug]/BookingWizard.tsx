@@ -16,6 +16,7 @@ import {
   Sun,
   Users,
   Wand2,
+  Pencil,
 } from 'lucide-react';
 import {
   computeQuote,
@@ -38,6 +39,9 @@ import {
   type PlatformSettings,
   type Pooja,
   type SamagriOption,
+  cartToInput,
+  type CartLine,
+  type SamagriItem,
 } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
 import { useGeolocation } from '@/lib/geo';
@@ -49,8 +53,11 @@ import { SamagriOptionToggle } from '@/components/pooja/SamagriOptionToggle';
 import { PriceBreakdown } from '@/components/pooja/PriceBreakdown';
 import { PoojaArt } from '@/components/brand/PoojaArt';
 import { useRazorpay } from '@/components/payments/useRazorpay';
+import { Modal } from '@/components/ui/Modal';
+import { CartEditor, CartLinesSummary } from '@/components/samagri/CartEditor';
+import { clearStoredCart, usePoojaCart } from '@/lib/cart';
 
-type PoojaInfo = Pick<Pooja, 'id' | 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'duration_minutes' | 'base_dakshina' | 'samagri_kit_price'>;
+type PoojaInfo = Pick<Pooja, 'id' | 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'duration_minutes' | 'base_dakshina'>;
 type Settings = Pick<PlatformSettings, 'platform_fee' | 'advance_percent' | 'min_advance'>;
 
 const STEPS = ['Address', 'Pandit', 'Muhurat', 'Samagri & Payment', 'Review'] as const;
@@ -86,6 +93,8 @@ export function BookingWizard({
   addresses: initialAddresses,
   defaults,
   initialSamagri,
+  defaultCart,
+  catalog,
 }: {
   userId: string;
   pooja: PoojaInfo;
@@ -93,6 +102,8 @@ export function BookingWizard({
   addresses: Address[];
   defaults: { name: string; phone: string };
   initialSamagri: SamagriOption;
+  defaultCart: CartLine[];
+  catalog: SamagriItem[];
 }) {
   const supabase = createClient();
   const router = useRouter();
@@ -153,19 +164,32 @@ export function BookingWizard({
   // ---- Step 4: samagri & payment
   const [samagri, setSamagri] = useState<SamagriOption>(initialSamagri);
   const [payment, setPayment] = useState<PaymentOption>('ADVANCE');
-  const quote = useMemo(() => computeQuote(pooja, samagri, payment, settings), [pooja, samagri, payment, settings]);
+  // The kit is the devotee's Samagri cart for this pooja (shared with the pooja page).
+  const cart = usePoojaCart(pooja.slug, defaultCart, catalog);
+  const [editingCart, setEditingCart] = useState(false);
+  const cartSubtotal = useMemo(() => cart.lines.filter((l) => l.selected).reduce((n, l) => n + l.unitPrice * l.qty, 0), [cart.lines]);
+  const cartCount = useMemo(() => cart.lines.filter((l) => l.selected).reduce((n, l) => n + l.qty, 0), [cart.lines]);
+  const pricing = useMemo(() => ({ base_dakshina: pooja.base_dakshina, samagri_kit_price: cartSubtotal }), [pooja.base_dakshina, cartSubtotal]);
+  const quote = useMemo(() => computeQuote(pricing, samagri, payment, settings), [pricing, samagri, payment, settings]);
 
   // ---- Step 5: review
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [created, setCreated] = useState<Booking | null>(null);
 
+  // Leaving for the booking page: a kit has now been ordered with the booking, so the next visit
+  // starts again from the pooja default.
+  const openBooking = (id: string) => {
+    if (samagri === 'KIT') clearStoredCart(pooja.slug);
+    router.push(`/user/bookings/${id}`);
+  };
+
   const razorpay = useRazorpay({
     onCaptured: () => {
-      if (created) window.setTimeout(() => router.push(`/user/bookings/${created.id}`), 1200);
+      if (created) window.setTimeout(() => openBooking(created.id), 1200);
     },
     onClosed: () => {
-      if (created) router.push(`/user/bookings/${created.id}`);
+      if (created) openBooking(created.id);
     },
   });
 
@@ -232,6 +256,9 @@ export function BookingWizard({
         if (!today.slots.some((s) => s.selectable)) setDate(strip[1].iso);
       }
     }
+    if (step === 3 && samagri === 'KIT' && cartCount === 0) {
+      return setError('Your Samagri kit is empty. Edit the kit to choose items, or choose to arrange Samagri yourself.');
+    }
     if (step === 2) {
       if (!slot) return setError('Please pick a muhurat.');
       if (slot.start.getTime() < Date.now() + 2 * 3600 * 1000) {
@@ -250,9 +277,13 @@ export function BookingWizard({
 
   async function confirm() {
     if (!address || !slot || address.lat == null || address.lng == null) return;
+    if (!created && samagri === 'KIT' && cartCount === 0) {
+      setStep(3);
+      return setError('Your Samagri kit is empty. Choose items or arrange Samagri yourself.');
+    }
     if (created) {
       if (created.payment_option === 'ADVANCE') void razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: created.id });
-      else router.push(`/user/bookings/${created.id}`);
+      else openBooking(created.id);
       return;
     }
     setSubmitting(true);
@@ -274,6 +305,7 @@ export function BookingWizard({
       p_lat: address.lat,
       p_lng: address.lng,
       p_notes: notes.trim() || null,
+      p_samagri_items: samagri === 'KIT' ? cartToInput(cart.lines) : null,
     });
     setSubmitting(false);
     if (err || !data) {
@@ -285,7 +317,7 @@ export function BookingWizard({
     if (booking.payment_option === 'ADVANCE' && booking.advance_amount > 0) {
       void razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: booking.id });
     } else {
-      router.push(`/user/bookings/${booking.id}`);
+      openBooking(booking.id);
     }
   }
 
@@ -630,7 +662,48 @@ export function BookingWizard({
               <h2 id="s4" className="text-xl font-bold">
                 Samagri & payment
               </h2>
-              <SamagriOptionToggle value={samagri} onChange={setSamagri} kitPrice={pooja.samagri_kit_price} name="wizard-samagri" />
+              <SamagriOptionToggle value={samagri} onChange={setSamagri} kitPrice={cartSubtotal} kitAvailable={catalog.length > 0} name="wizard-samagri" />
+              {samagri === 'KIT' && (
+                <div className="card p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-sandalwood">
+                      Your kit · {cartCount} item{cartCount === 1 ? '' : 's'} · {formatINR(cartSubtotal)}
+                    </p>
+                    <button type="button" className="btn-outline btn-sm" onClick={() => setEditingCart(true)}>
+                      <Pencil className="h-4 w-4" aria-hidden /> Edit items
+                    </button>
+                  </div>
+                  {cartCount === 0 ? (
+                    <Alert tone="warning" className="mt-3">
+                      No items are selected. Edit the kit to choose items, or switch to arranging Samagri yourself.
+                    </Alert>
+                  ) : (
+                    <CartLinesSummary lines={cart.lines} className="mt-3" />
+                  )}
+                </div>
+              )}
+              <Modal
+                open={editingCart}
+                onClose={() => setEditingCart(false)}
+                title="Edit Samagri kit"
+                size="xl"
+                footer={
+                  <button type="button" className="btn-primary" onClick={() => setEditingCart(false)}>
+                    Done · {formatINR(cartSubtotal)}
+                  </button>
+                }
+              >
+                <CartEditor
+                  idPrefix="wizard-cart"
+                  lines={cart.lines}
+                  catalog={catalog}
+                  customised={cart.customised}
+                  onUpdate={cart.update}
+                  onAdd={cart.add}
+                  onRemove={cart.remove}
+                  onReset={cart.reset}
+                />
+              </Modal>
               <div>
                 <h3 className="mb-2 font-heading text-sm font-bold tracking-widest text-saffron-dark uppercase">Payment</h3>
                 <div role="radiogroup" aria-label="Payment option" className="grid gap-3 sm:grid-cols-2">
@@ -638,7 +711,7 @@ export function BookingWizard({
                     [
                       {
                         v: 'ADVANCE',
-                        title: `Pay advance token now (${formatINR(computeQuote(pooja, samagri, 'ADVANCE', settings).advance)})`,
+                        title: `Pay advance token now (${formatINR(computeQuote(pricing, samagri, 'ADVANCE', settings).advance)})`,
                         sub: 'Your request goes live to Pandits immediately after the token is paid.',
                       },
                       { v: 'PAY_AFTER', title: 'Pay after the pooja', sub: 'Pay the full amount online or in cash to Panditji once the pooja is complete.' },
@@ -682,7 +755,14 @@ export function BookingWizard({
                   {mode === 'AUTO' ? 'Auto-assign the best available Pandit nearby' : (chosenPriest?.full_name ?? 'Selected Pandit')}
                 </ReviewRow>
                 <ReviewRow icon={<Sparkles className="h-4 w-4" />} label="Samagri" onEdit={created ? undefined : () => setStep(3)}>
-                  {samagri === 'KIT' ? `Pandit brings the full kit (+${formatINR(pooja.samagri_kit_price)})` : 'I will arrange Samagri myself'}
+                  {samagri === 'KIT' ? (
+                    <>
+                      Pandit brings your kit (+{formatINR(cartSubtotal)})
+                      <CartLinesSummary lines={cart.lines} className="mt-1" />
+                    </>
+                  ) : (
+                    'I will arrange Samagri myself'
+                  )}
                 </ReviewRow>
               </dl>
               <div>

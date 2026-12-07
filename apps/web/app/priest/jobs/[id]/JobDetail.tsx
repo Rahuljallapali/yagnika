@@ -27,7 +27,18 @@ import { Modal } from '@/components/ui/Modal';
 import { PoojaArt } from '@/components/brand/PoojaArt';
 import { LiveDot } from '@/components/brand/Diya';
 
-export function JobDetail({ meId, initialBooking, samagriGroups }: { meId: string; initialBooking: BookingWithPooja; samagriGroups: SamagriGroup[] }) {
+export function JobDetail({
+  meId,
+  initialBooking,
+  samagriGroups,
+  kit,
+}: {
+  meId: string;
+  initialBooking: BookingWithPooja;
+  samagriGroups: SamagriGroup[];
+  /** Itemised kit (WITH_PRIEST order) the Pandit must bring, when the devotee chose one */
+  kit?: React.ReactNode;
+}) {
   const supabase = createClient();
   const router = useRouter();
   const { booking, setBooking, refetch, live } = useLiveBooking(initialBooking);
@@ -205,7 +216,9 @@ export function JobDetail({ meId, initialBooking, samagriGroups }: { meId: strin
             </div>
           </section>
 
-          {samagriGroups.length > 0 && (
+          {kit}
+
+          {samagriGroups.length > 0 && !kit && (
             <details className="card px-5 py-4" open={booking.samagri_option === 'KIT'}>
               <summary className="flex cursor-pointer items-center gap-2 font-bold text-sandalwood">
                 <PackageCheck className="h-4 w-4 text-saffron" aria-hidden />

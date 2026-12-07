@@ -6,6 +6,8 @@ import type { BookingOtp, PriestPublic, Review } from '@yagnika/shared';
 import { requireRole } from '@/lib/auth';
 import type { BookingWithPooja } from '@/components/booking/BookingListItem';
 import { BookingTracker } from './BookingTracker';
+import { KitOrderCard } from '@/components/samagri/KitOrderCard';
+import type { OrderWithItems } from '@/components/samagri/OrderParts';
 
 export const metadata: Metadata = { title: 'Booking status' };
 
@@ -18,10 +20,11 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
   if (!booking) notFound();
   const b = booking as BookingWithPooja;
 
-  const [{ data: otp }, { data: priest }, { data: review }] = await Promise.all([
+  const [{ data: otp }, { data: priest }, { data: review }, { data: kit }] = await Promise.all([
     supabase.from('booking_otps').select('booking_id, otp, failed_attempts').eq('booking_id', id).maybeSingle(),
     b.priest_id ? supabase.from('priest_directory').select('*').eq('id', b.priest_id).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from('reviews').select('*').eq('booking_id', id).maybeSingle(),
+    supabase.from('samagri_orders').select('*, samagri_order_items(*)').eq('booking_id', id).eq('fulfilment', 'WITH_PRIEST').maybeSingle(),
   ]);
 
   return (
@@ -35,6 +38,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
         initialOtp={(otp as BookingOtp | null) ?? null}
         initialPriest={(priest as PriestPublic | null) ?? null}
         initialReview={(review as Review | null) ?? null}
+        kit={kit ? <KitOrderCard initialOrder={kit as OrderWithItems} audience="devotee" /> : null}
       />
     </div>
   );

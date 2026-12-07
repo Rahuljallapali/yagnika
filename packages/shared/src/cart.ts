@@ -1,0 +1,109 @@
+import type { CartLineInput, PlatformSettings, PoojaSamagri, SamagriItem, SamagriOrderStatus } from './types';
+
+/** One line in a devotee's Samagri cart (client state). */
+export interface CartLine {
+  itemId: string;
+  name: string;
+  nameHindi: string | null;
+  category: string;
+  packLabel: string;
+  unitPrice: number;
+  qty: number;
+  /** Ticked = will be bought. Unticked lines stay visible so they can be re-added. */
+  selected: boolean;
+  /** Came from the pooja's checklist (vs. added by the devotee) */
+  fromPooja: boolean;
+  optional: boolean;
+  /** Checklist hint, e.g. "1 kg", "21 pcs" */
+  needed: string | null;
+}
+
+export const CART_MAX_QTY = 99;
+
+/** Builds the starting cart for a pooja: required items ticked, optional items unticked. */
+export function cartFromPooja(rows: Array<PoojaSamagri & { samagri_items: SamagriItem }>): CartLine[] {
+  return rows
+    .filter((r) => r.samagri_items.is_available && r.samagri_items.price > 0)
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((r) => ({
+      itemId: r.samagri_item_id,
+      name: r.samagri_items.name,
+      nameHindi: r.samagri_items.name_hindi,
+      category: r.samagri_items.category,
+      packLabel: r.samagri_items.pack_label,
+      unitPrice: r.samagri_items.price,
+      qty: Math.max(1, Math.min(CART_MAX_QTY, r.default_qty)),
+      selected: !r.is_optional,
+      fromPooja: true,
+      optional: r.is_optional,
+      needed: r.quantity,
+    }));
+}
+
+/** A catalog item added by the devotee. */
+export function cartLineFromItem(item: SamagriItem, qty = 1): CartLine {
+  return {
+    itemId: item.id,
+    name: item.name,
+    nameHindi: item.name_hindi,
+    category: item.category,
+    packLabel: item.pack_label,
+    unitPrice: item.price,
+    qty: Math.max(1, Math.min(CART_MAX_QTY, qty)),
+    selected: true,
+    fromPooja: false,
+    optional: false,
+    needed: null,
+  };
+}
+
+export interface CartTotals {
+  itemCount: number;
+  subtotal: number;
+  deliveryFee: number;
+  /** Reserved for offers; always 0 until coupons ship */
+  discount: number;
+  total: number;
+  /** How much more to spend for free delivery (0 when already free) */
+  toFreeDelivery: number;
+}
+
+/**
+ * Cart totals. Mirrors `insert_samagri_order` in SQL — the server recomputes everything from its
+ * own prices, so this is for display only. `withDelivery` = standalone home-delivery order.
+ */
+export function cartTotals(
+  lines: CartLine[],
+  settings: Pick<PlatformSettings, 'delivery_fee' | 'free_delivery_min'>,
+  withDelivery: boolean,
+): CartTotals {
+  const chosen = lines.filter((l) => l.selected);
+  const subtotal = chosen.reduce((n, l) => n + l.unitPrice * l.qty, 0);
+  const deliveryFee = withDelivery && subtotal > 0 && subtotal < settings.free_delivery_min ? settings.delivery_fee : 0;
+  return {
+    itemCount: chosen.reduce((n, l) => n + l.qty, 0),
+    subtotal,
+    deliveryFee,
+    discount: 0,
+    total: subtotal + deliveryFee,
+    toFreeDelivery: withDelivery && subtotal > 0 ? Math.max(0, settings.free_delivery_min - subtotal) : 0,
+  };
+}
+
+/** Payload for the RPCs: only ticked lines. */
+export function cartToInput(lines: CartLine[]): CartLineInput[] {
+  return lines.filter((l) => l.selected).map((l) => ({ item_id: l.itemId, qty: l.qty }));
+}
+
+export const SAMAGRI_ORDER_FLOW: SamagriOrderStatus[] = ['PLACED', 'PACKED', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+
+export const SAMAGRI_ORDER_STATUS_META: Record<SamagriOrderStatus, { label: string; hint: string }> = {
+  PENDING_PAYMENT: { label: 'Awaiting payment', hint: 'Complete the payment to place your order.' },
+  PLACED: { label: 'Order placed', hint: 'We are preparing your Samagri.' },
+  PACKED: { label: 'Packed', hint: 'Your Samagri is packed and ready to dispatch.' },
+  OUT_FOR_DELIVERY: { label: 'Out for delivery', hint: 'Your Samagri is on its way.' },
+  DELIVERED: { label: 'Delivered', hint: 'Delivered. May your pooja be auspicious.' },
+  CANCELLED: { label: 'Cancelled', hint: 'This order was cancelled.' },
+};
+
+export const devoteeCanCancelOrder = (s: SamagriOrderStatus) => s === 'PENDING_PAYMENT' || s === 'PLACED';

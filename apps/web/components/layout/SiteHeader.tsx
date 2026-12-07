@@ -7,7 +7,7 @@ function linksFor(role: string | null | undefined): NavLink[] {
   const base: NavLink[] = [{ href: '/poojas', label: 'Poojas' }];
   switch (role) {
     case 'USER':
-      return [...base, { href: '/user', label: 'My Bookings' }, { href: '/user/profile', label: 'Profile' }];
+      return [...base, { href: '/user', label: 'My Bookings' }, { href: '/user/orders', label: 'My Orders' }, { href: '/user/profile', label: 'Profile' }];
     case 'PRIEST':
       return [
         { href: '/priest', label: 'Leads' },
@@ -15,7 +15,7 @@ function linksFor(role: string | null | undefined): NavLink[] {
         { href: '/priest/profile', label: 'Profile' },
       ];
     case 'ADMIN':
-      return [...base, { href: '/admin', label: 'Admin' }, { href: '/user', label: 'Bookings' }];
+      return [...base, { href: '/admin', label: 'Admin' }, { href: '/user', label: 'Bookings' }, { href: '/user/orders', label: 'Orders' }];
     default:
       return [...base, { href: '/#how-it-works', label: 'How it works' }, { href: '/login?next=/priest/onboarding', label: 'Become a Pandit' }];
   }

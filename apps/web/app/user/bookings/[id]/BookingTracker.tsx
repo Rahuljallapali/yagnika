@@ -41,12 +41,15 @@ export function BookingTracker({
   initialOtp,
   initialPriest,
   initialReview,
+  kit,
 }: {
   meId: string;
   initialBooking: BookingWithPooja;
   initialOtp: BookingOtp | null;
   initialPriest: PriestPublic | null;
   initialReview: Review | null;
+  /** The WITH_PRIEST Samagri kit card, when this booking has one */
+  kit?: React.ReactNode;
 }) {
   const supabase = createClient();
   const { booking, refetch, live } = useLiveBooking(initialBooking);
@@ -163,6 +166,8 @@ export function BookingTracker({
               </Alert>
             )}
           </section>
+
+          {kit}
 
           {showOtp && (
             <section className="card relative overflow-hidden px-5 py-5" aria-labelledby="otp-h">

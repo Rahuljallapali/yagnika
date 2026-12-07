@@ -1,98 +1,187 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowRight, Info } from 'lucide-react';
-import { computeQuote, formatDuration, formatINR, type PlatformSettings, type Pooja, type SamagriGroup, type SamagriOption } from '@yagnika/shared';
-import { SamagriActions, SamagriChecklist } from '@/components/pooja/SamagriChecklist';
-import { SamagriOptionToggle } from '@/components/pooja/SamagriOptionToggle';
+import { useMemo, type ReactNode } from 'react';
+import { ArrowRight, ShoppingBasket, Truck, UserRoundCheck } from 'lucide-react';
+import {
+  cartTotals,
+  computeQuote,
+  formatDuration,
+  formatINR,
+  type CartLine,
+  type PlatformSettings,
+  type Pooja,
+  type SamagriGroup,
+  type SamagriItem,
+} from '@yagnika/shared';
+import { usePoojaCart } from '@/lib/cart';
+import { CartEditor } from '@/components/samagri/CartEditor';
+import { SamagriActions } from '@/components/pooja/SamagriActions';
 import { PriceBreakdown } from '@/components/pooja/PriceBreakdown';
 import { Ornament } from '@/components/brand/Ornament';
 
-type PoojaInfo = Pick<Pooja, 'id' | 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'duration_minutes' | 'base_dakshina' | 'samagri_kit_price'>;
+type PoojaInfo = Pick<Pooja, 'id' | 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'duration_minutes' | 'base_dakshina'>;
+type Settings = Pick<PlatformSettings, 'platform_fee' | 'advance_percent' | 'min_advance' | 'delivery_fee' | 'free_delivery_min'>;
 
 export function PoojaDetailClient({
   pooja,
   groups,
+  defaultCart,
+  catalog,
   settings,
-  initialOption,
   children,
 }: {
   pooja: PoojaInfo;
   groups: SamagriGroup[];
-  settings: Pick<PlatformSettings, 'platform_fee' | 'advance_percent' | 'min_advance'>;
-  initialOption: SamagriOption;
+  defaultCart: CartLine[];
+  catalog: SamagriItem[];
+  settings: Settings;
   children: ReactNode;
 }) {
-  const [option, setOption] = useState<SamagriOption>(initialOption === 'KIT' && pooja.samagri_kit_price > 0 ? 'KIT' : 'SELF');
-  const quote = useMemo(() => computeQuote(pooja, option, 'ADVANCE', settings), [pooja, option, settings]);
-  const itemCount = groups.reduce((n, g) => n + g.items.length, 0);
-  const bookHref = `/user/book/${pooja.slug}?samagri=${option}`;
+  const cart = usePoojaCart(pooja.slug, defaultCart, catalog);
+  const totals = useMemo(() => cartTotals(cart.lines, settings, false), [cart.lines, settings]);
+  const hasItems = totals.itemCount > 0;
+  const quote = useMemo(
+    () => computeQuote({ base_dakshina: pooja.base_dakshina, samagri_kit_price: totals.subtotal }, hasItems ? 'KIT' : 'SELF', 'ADVANCE', settings),
+    [pooja.base_dakshina, totals.subtotal, hasItems, settings],
+  );
+
+  const bookWithItems = `/user/book/${pooja.slug}?samagri=KIT`;
+  const bookSelf = `/user/book/${pooja.slug}?samagri=SELF`;
+  const buyOnly = `/user/samagri/checkout?pooja=${pooja.slug}`;
+  const shopAvailable = catalog.length > 0;
+
+  const actions = (
+    <div className="space-y-2.5">
+      <Link
+        href={bookWithItems}
+        className="btn-primary w-full"
+        aria-disabled={!hasItems}
+        tabIndex={hasItems ? undefined : -1}
+        onClick={(e) => !hasItems && e.preventDefault()}
+      >
+        <UserRoundCheck className="h-4 w-4" aria-hidden /> Book Pandit with these items
+      </Link>
+      <Link href={buyOnly} className="btn-outline w-full" aria-disabled={!hasItems} tabIndex={hasItems ? undefined : -1} onClick={(e) => !hasItems && e.preventDefault()}>
+        <Truck className="h-4 w-4" aria-hidden /> Buy items only — home delivery
+      </Link>
+      <a href="#arrange-myself" className="btn-ghost w-full">
+        <ShoppingBasket className="h-4 w-4" aria-hidden /> I’ll arrange myself
+      </a>
+      {!hasItems && <p className="text-center text-xs text-muted">Tick at least one item to book with Samagri or buy it for delivery.</p>}
+    </div>
+  );
 
   return (
-    <div className="mt-4 grid gap-8 pb-24 lg:grid-cols-[1fr_340px] lg:pb-0">
-      <div>
+    <div className="mt-4 grid gap-8 pb-28 lg:grid-cols-[1fr_340px] lg:pb-0">
+      <div className="min-w-0">
         {children}
 
         <Ornament />
 
         <section aria-labelledby="samagri">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="eyebrow">Samagri</p>
-              <h2 id="samagri" className="mt-1 text-xl font-bold">
-                Pooja materials · {itemCount} items
-              </h2>
-            </div>
-          </div>
+          <p className="eyebrow">Samagri</p>
+          <h2 id="samagri" className="mt-1 text-xl font-bold">
+            Your Samagri cart
+          </h2>
+          <p className="mt-1 text-sm text-sandalwood-soft">
+            Everything this pooja needs is ticked at the right quantity. Untick what you already have, change quantities, or add more — then have Panditji bring it,
+            or get it delivered home.
+          </p>
           <div className="mt-4">
-            <SamagriOptionToggle value={option} onChange={setOption} kitPrice={pooja.samagri_kit_price} />
+            {shopAvailable || defaultCart.length > 0 ? (
+              <CartEditor
+                lines={cart.lines}
+                catalog={catalog}
+                customised={cart.customised}
+                onUpdate={cart.update}
+                onAdd={cart.add}
+                onRemove={cart.remove}
+                onReset={cart.reset}
+              />
+            ) : (
+              <p className="rounded-2xl border border-dashed border-line bg-white/60 px-4 py-6 text-center text-sm text-muted">
+                Samagri for this pooja is not available to order right now. Use the checklist below to arrange it yourself.
+              </p>
+            )}
           </div>
           <div className="card mt-4 p-4 lg:hidden">
-            <PriceBreakdown quote={quote} />
-          </div>
-
-          {option === 'KIT' ? (
-            <p className="mt-4 flex gap-2 rounded-xl bg-sand/70 px-4 py-3 text-sm text-sandalwood">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-saffron" aria-hidden />
-              Panditji will bring every item below. You only need to keep a clean space, a low wooden chowki and drinking water ready.
+            <p className="flex justify-between text-sm">
+              <span className="text-sandalwood-soft">{totals.itemCount} items</span>
+              <span className="font-bold text-vermilion">{formatINR(totals.subtotal)}</span>
             </p>
-          ) : (
-            <SamagriActions pooja={pooja} groups={groups} className="mt-4" />
-          )}
+            <div className="mt-3">{actions}</div>
+          </div>
+        </section>
 
-          <div className="mt-4">
-            <SamagriChecklist pooja={pooja} groups={groups} />
+        <section id="arrange-myself" aria-labelledby="self-h" className="mt-10 scroll-mt-24">
+          <div className="surface p-5">
+            <h2 id="self-h" className="text-lg font-bold">
+              I’ll arrange the Samagri myself
+            </h2>
+            <p className="mt-1 text-sm text-sandalwood-soft">
+              Share the full checklist with family or print it as a PDF for the shop, then book a Pandit without a kit.
+            </p>
+            <SamagriActions pooja={pooja} groups={groups} className="mt-3" />
+            <ul className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+              {groups.flatMap((g) =>
+                g.items.map((i) => (
+                  <li key={i.id} className="flex justify-between gap-2 border-b border-dashed border-line py-1">
+                    <span>
+                      {i.name}
+                      {i.optional && <span className="ml-1 text-xs text-muted">(optional)</span>}
+                    </span>
+                    <span className="shrink-0 font-semibold text-sandalwood">{i.quantity}</span>
+                  </li>
+                )),
+              )}
+            </ul>
+            <Link href={bookSelf} className="btn-outline mt-4">
+              Book Pandit — I’ll arrange Samagri <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
           </div>
         </section>
       </div>
 
-      {/* Desktop price panel */}
+      {/* Desktop sticky summary */}
       <aside className="hidden lg:block">
         <div className="card-arch sticky top-24 px-5 pt-7 pb-5">
-          <p className="eyebrow">Your offering</p>
+          <p className="eyebrow">Your cart</p>
           <p className="mt-1 font-heading text-lg font-bold">{pooja.name}</p>
           <p className="text-sm text-muted">{formatDuration(pooja.duration_minutes)}</p>
-          <PriceBreakdown quote={quote} className="mt-4" />
-          <p className="mt-3 text-xs text-muted">
-            Pay an advance of {formatINR(quote.advance)} to confirm, or choose to pay after the pooja while booking.
-          </p>
-          <Link href={bookHref} className="btn-primary mt-5 w-full">
-            Book this pooja <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
+          <dl className="mt-4 space-y-1.5 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-sandalwood-soft">Samagri items</dt>
+              <dd className="font-semibold">{totals.itemCount}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-sandalwood-soft">Samagri subtotal</dt>
+              <dd className="font-semibold">{formatINR(totals.subtotal)}</dd>
+            </div>
+          </dl>
+          <div className="mt-4 border-t border-dashed border-line pt-3">
+            <p className="text-xs font-semibold tracking-wider text-gold-deep uppercase">With a Pandit</p>
+            <PriceBreakdown quote={quote} className="mt-2" />
+          </div>
+          <div className="mt-5">{actions}</div>
         </div>
       </aside>
 
-      {/* Mobile sticky CTA */}
+      {/* Mobile sticky bar */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-parchment/95 px-4 py-3 backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
           <div>
-            <p className="text-xs text-muted">Total</p>
-            <p className="text-lg font-bold text-vermilion">{formatINR(quote.total)}</p>
+            <p className="text-xs text-muted">{totals.itemCount} Samagri items</p>
+            <p className="text-lg font-bold text-vermilion">{formatINR(totals.subtotal)}</p>
           </div>
-          <Link href={bookHref} className="btn-primary">
-            Book now <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
+          <div className="flex gap-2">
+            <Link href={buyOnly} className="btn-outline btn-sm" aria-disabled={!hasItems} onClick={(e) => !hasItems && e.preventDefault()}>
+              <Truck className="h-4 w-4" aria-hidden /> Buy
+            </Link>
+            <Link href={hasItems ? bookWithItems : bookSelf} className="btn-primary btn-sm">
+              Book Pandit
+            </Link>
+          </div>
         </div>
       </div>
     </div>

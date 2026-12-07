@@ -50,6 +50,7 @@ declare global {
 
 export type PayRequest =
   | { purpose: 'PRIEST_ONBOARDING' }
+  | { purpose: 'SAMAGRI_ORDER'; order_id: string }
   | { purpose: 'BOOKING_ADVANCE' | 'BOOKING_BALANCE'; booking_id: string }
   | { purpose: 'DAKSHINA_TIP'; booking_id: string; amount: number };
 

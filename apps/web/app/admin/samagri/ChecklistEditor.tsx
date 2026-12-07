@@ -3,13 +3,13 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
-import { friendlyError, type Pooja, type PoojaSamagri, type SamagriItem } from '@yagnika/shared';
+import { formatINR, friendlyError, type Pooja, type PoojaSamagri, type SamagriItem } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { Alert, EmptyState, Spinner } from '@/components/ui/Feedback';
 
 type Row = PoojaSamagri & { samagri_items: SamagriItem };
-type Edits = Record<string, { quantity: string; is_optional: boolean; note: string; sort_order: string }>;
+type Edits = Record<string, { quantity: string; default_qty: string; is_optional: boolean; note: string; sort_order: string }>;
 
 export function ChecklistEditor({
   poojas,
@@ -30,7 +30,7 @@ export function ChecklistEditor({
   const [edits, setEdits] = useState<Edits>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [add, setAdd] = useState({ itemId: '', quantity: '', is_optional: false, note: '' });
+  const [add, setAdd] = useState({ itemId: '', quantity: '', default_qty: '1', is_optional: false, note: '' });
 
   const fetchRows = useCallback(
     (id: string) => supabase.from('pooja_samagri_map').select('*, samagri_items(*)').eq('pooja_id', id).order('sort_order'),
@@ -72,10 +72,14 @@ export function ChecklistEditor({
   const used = useMemo(() => new Set((rows ?? []).map((r) => r.samagri_item_id)), [rows]);
   const available = useMemo(() => items.filter((i) => !used.has(i.id)), [items, used]);
 
-  const editOf = (r: Row) => edits[r.samagri_item_id] ?? { quantity: r.quantity, is_optional: r.is_optional, note: r.note ?? '', sort_order: String(r.sort_order) };
+  const editOf = (r: Row) =>
+    edits[r.samagri_item_id] ?? { quantity: r.quantity, default_qty: String(r.default_qty), is_optional: r.is_optional, note: r.note ?? '', sort_order: String(r.sort_order) };
   const isDirty = (r: Row) => {
     const e = edits[r.samagri_item_id];
-    return !!e && (e.quantity !== r.quantity || e.is_optional !== r.is_optional || e.note !== (r.note ?? '') || e.sort_order !== String(r.sort_order));
+    return (
+      !!e &&
+      (e.quantity !== r.quantity || e.default_qty !== String(r.default_qty) || e.is_optional !== r.is_optional || e.note !== (r.note ?? '') || e.sort_order !== String(r.sort_order))
+    );
   };
   const setEdit = (r: Row, patch: Partial<Edits[string]>) => setEdits((all) => ({ ...all, [r.samagri_item_id]: { ...editOf(r), ...patch } }));
 
@@ -83,13 +87,15 @@ export function ChecklistEditor({
     if (!poojaId) return;
     const e = editOf(r);
     const sort = Number(e.sort_order);
+    const packs = Number(e.default_qty);
+    if (!Number.isInteger(packs) || packs < 1 || packs > 99) return setError('Packs must be between 1 and 99.');
     if (!e.quantity.trim()) return setError('Quantity is required.');
     if (!Number.isInteger(sort)) return setError('Order must be a whole number.');
     setBusy(r.samagri_item_id);
     setError(null);
     const { error: err } = await supabase
       .from('pooja_samagri_map')
-      .update({ quantity: e.quantity.trim(), is_optional: e.is_optional, note: e.note.trim() || null, sort_order: sort })
+      .update({ quantity: e.quantity.trim(), default_qty: packs, is_optional: e.is_optional, note: e.note.trim() || null, sort_order: sort })
       .eq('pooja_id', poojaId)
       .eq('samagri_item_id', r.samagri_item_id);
     setBusy(null);
@@ -134,6 +140,8 @@ export function ChecklistEditor({
     if (!poojaId) return;
     if (!add.itemId) return setError('Choose an item to add.');
     if (!add.quantity.trim()) return setError('Enter the quantity, e.g. “250 g” or “5 nos”.');
+    const packs = Number(add.default_qty);
+    if (!Number.isInteger(packs) || packs < 1 || packs > 99) return setError('Packs must be between 1 and 99.');
     setBusy('add');
     setError(null);
     const maxOrder = Math.max(0, ...(rows ?? []).map((r) => r.sort_order));
@@ -141,13 +149,14 @@ export function ChecklistEditor({
       pooja_id: poojaId,
       samagri_item_id: add.itemId,
       quantity: add.quantity.trim(),
+      default_qty: packs,
       is_optional: add.is_optional,
       note: add.note.trim() || null,
       sort_order: maxOrder + 10,
     });
     setBusy(null);
     if (err) return setError(err.code === '23505' ? 'That item is already on this checklist.' : friendlyError(err));
-    setAdd({ itemId: '', quantity: '', is_optional: false, note: '' });
+    setAdd({ itemId: '', quantity: '', default_qty: '1', is_optional: false, note: '' });
     await load(poojaId);
   }
 
@@ -180,6 +189,20 @@ export function ChecklistEditor({
         </div>
       </div>
 
+      <p className="mt-2 text-sm text-sandalwood-soft">
+        <strong>Needed</strong> is what the devotee’s checklist shows; <strong>Packs</strong> is the default cart quantity. The pooja’s kit price is
+        automatic: required, available items × packs
+        {rows && (
+          <>
+            {' '}
+            — currently{' '}
+            <strong className="text-vermilion">
+              {formatINR(rows.filter((r) => !r.is_optional && r.samagri_items.is_available && r.samagri_items.price > 0).reduce((n, r) => n + r.samagri_items.price * r.default_qty, 0))}
+            </strong>
+          </>
+        )}
+        .
+      </p>
       {error && (
         <Alert tone="error" className="mt-3">
           {error}
@@ -187,12 +210,13 @@ export function ChecklistEditor({
       )}
 
       <div className="card mt-4 overflow-x-auto">
-        <table className="w-full min-w-[820px] text-left text-sm">
+        <table className="w-full min-w-[900px] text-left text-sm">
           <thead className="bg-sand/60 text-xs tracking-wider text-gold-deep uppercase">
             <tr>
               <th className="w-20 px-3 py-3">Order</th>
               <th className="px-3 py-3">Item</th>
-              <th className="w-36 px-3 py-3">Quantity</th>
+              <th className="w-36 px-3 py-3">Needed</th>
+              <th className="w-24 px-3 py-3">Packs</th>
               <th className="w-24 px-3 py-3">Optional</th>
               <th className="px-3 py-3">Note</th>
               <th className="w-44 px-3 py-3" />
@@ -201,14 +225,14 @@ export function ChecklistEditor({
           <tbody className="divide-y divide-line">
             {rows === null && (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-muted">
+                <td colSpan={7} className="px-4 py-6 text-center text-muted">
                   <Spinner label="Loading checklist…" />
                 </td>
               </tr>
             )}
             {rows?.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-muted">
+                <td colSpan={7} className="px-4 py-6 text-center text-muted">
                   This pooja has no Samagri yet. Add items below.
                 </td>
               </tr>
@@ -229,7 +253,11 @@ export function ChecklistEditor({
                   </td>
                   <td className="px-3 py-2">
                     <span className="font-semibold text-sandalwood">{r.samagri_items.name}</span>
-                    <span className="block text-xs text-muted">{r.samagri_items.category}</span>
+                    <span className="block text-xs text-muted">
+                      {r.samagri_items.category} · {r.samagri_items.pack_label}
+                      {r.samagri_items.price > 0 ? ` · ${formatINR(r.samagri_items.price)}` : ' · not priced'}
+                      {!r.samagri_items.is_available && ' · unavailable'}
+                    </span>
                   </td>
                   <td className="px-3 py-2">
                     <input
@@ -237,6 +265,15 @@ export function ChecklistEditor({
                       className="input !px-2 !py-1.5"
                       value={e.quantity}
                       onChange={(ev) => setEdit(r, { quantity: ev.target.value })}
+                    />
+                  </td>
+                  <td className="px-3 py-2">
+                    <input
+                      aria-label={`Packs of ${r.samagri_items.name} in the default kit`}
+                      className="input !px-2 !py-1.5 text-center"
+                      inputMode="numeric"
+                      value={e.default_qty}
+                      onChange={(ev) => setEdit(r, { default_qty: ev.target.value.replace(/D/g, '').slice(0, 2) })}
                     />
                   </td>
                   <td className="px-3 py-2 text-center">
@@ -280,7 +317,7 @@ export function ChecklistEditor({
         </table>
       </div>
 
-      <form onSubmit={addRow} className="surface mt-4 grid gap-3 p-4 sm:grid-cols-[2fr_1fr_auto_2fr_auto] sm:items-end">
+      <form onSubmit={addRow} className="surface mt-4 grid gap-3 p-4 sm:grid-cols-[2fr_1fr_80px_auto_2fr_auto] sm:items-end">
         <div>
           <label htmlFor="cl-item" className="label">
             Add item
@@ -305,6 +342,18 @@ export function ChecklistEditor({
             Quantity
           </label>
           <input id="cl-qty" className="input" placeholder="e.g. 250 g" value={add.quantity} onChange={(e) => setAdd({ ...add, quantity: e.target.value })} />
+        </div>
+        <div>
+          <label htmlFor="cl-packs" className="label">
+            Packs
+          </label>
+          <input
+            id="cl-packs"
+            className="input"
+            inputMode="numeric"
+            value={add.default_qty}
+            onChange={(e) => setAdd({ ...add, default_qty: e.target.value.replace(/D/g, '').slice(0, 2) })}
+          />
         </div>
         <label className="flex items-center gap-2 pb-3 text-sm font-semibold text-sandalwood">
           <input type="checkbox" className="h-4 w-4 accent-saffron" checked={add.is_optional} onChange={(e) => setAdd({ ...add, is_optional: e.target.checked })} />

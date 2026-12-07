@@ -5,13 +5,22 @@ import { computeQuote, formatDateTimeIST, formatINR, friendlyError, type Platfor
 import { createClient } from '@/lib/supabase/client';
 import { Alert, Spinner } from '@/components/ui/Feedback';
 
-type Draft = { priest_onboarding_fee: string; platform_fee: string; advance_percent: string; min_advance: string };
+type Draft = {
+  priest_onboarding_fee: string;
+  platform_fee: string;
+  advance_percent: string;
+  min_advance: string;
+  delivery_fee: string;
+  free_delivery_min: string;
+};
 
 const FIELDS: { key: keyof Draft; label: string; hint: string; min: number; max?: number; suffix: string }[] = [
   { key: 'priest_onboarding_fee', label: 'Pandit onboarding fee', hint: 'One-time verification fee paid by Pandits.', min: 1, suffix: '₹' },
   { key: 'platform_fee', label: 'Platform fee per booking', hint: 'Added to every booking total; retained by the platform.', min: 0, suffix: '₹' },
   { key: 'advance_percent', label: 'Advance percentage', hint: 'Share of the total collected up front for “Advance token” bookings.', min: 1, max: 100, suffix: '%' },
   { key: 'min_advance', label: 'Minimum advance', hint: 'The advance is never lower than this (capped at the booking total).', min: 1, suffix: '₹' },
+  { key: 'delivery_fee', label: 'Samagri delivery fee', hint: 'Charged on home-delivery Samagri orders below the free-delivery minimum.', min: 0, suffix: '₹' },
+  { key: 'free_delivery_min', label: 'Free delivery minimum', hint: 'Samagri orders with an item subtotal at or above this ship free (0 = always free).', min: 0, suffix: '₹' },
 ];
 
 export function SettingsForm({ initial }: { initial: PlatformSettings }) {
@@ -21,6 +30,8 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
     platform_fee: String(initial.platform_fee),
     advance_percent: String(initial.advance_percent),
     min_advance: String(initial.min_advance),
+    delivery_fee: String(initial.delivery_fee),
+    free_delivery_min: String(initial.free_delivery_min),
   });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);

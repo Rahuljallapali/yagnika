@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpenCheck, LayoutDashboard, ListChecks, ReceiptIndianRupee, Settings, UserCheck } from 'lucide-react';
+import { BookOpenCheck, LayoutDashboard, ListChecks, Package, ReceiptIndianRupee, Settings, UserCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const LINKS = [
@@ -10,6 +10,7 @@ const LINKS = [
   { href: '/admin/priests', label: 'Pandit verification', Icon: UserCheck },
   { href: '/admin/poojas', label: 'Poojas & categories', Icon: BookOpenCheck },
   { href: '/admin/samagri', label: 'Samagri', Icon: ListChecks },
+  { href: '/admin/orders', label: 'Samagri orders', Icon: Package },
   { href: '/admin/transactions', label: 'Transactions', Icon: ReceiptIndianRupee },
   { href: '/admin/settings', label: 'Platform settings', Icon: Settings },
 ];

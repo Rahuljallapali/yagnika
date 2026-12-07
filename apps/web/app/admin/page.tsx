@@ -26,7 +26,8 @@ export default async function AdminDashboard() {
     { label: 'Onboarding fees', value: formatINR(s.onboarding_revenue), hint: 'Pandit verification' },
     { label: 'Platform fees', value: formatINR(s.platform_fee_revenue), hint: 'Completed bookings' },
     { label: 'Dakshina tips', value: formatINR(s.tips_total), hint: 'Passed to Pandits' },
-    { label: 'Refunds due', value: formatINR(s.refunds_due), hint: 'Cancelled with payments', alert: s.refunds_due > 0, href: '/admin/transactions#refunds' },
+    { label: 'Samagri sales', value: formatINR(s.samagri_sales ?? 0), hint: 'Paid deliveries + delivered kits', href: '/admin/orders?status=ALL' },
+    { label: 'Refunds due', value: formatINR(s.refunds_due), hint: 'Bookings + Samagri orders', alert: s.refunds_due > 0, href: '/admin/transactions#refunds' },
   ];
   const counts = [
     { label: 'Devotees', value: s.total_users },
@@ -37,6 +38,7 @@ export default async function AdminDashboard() {
     { label: 'Open bookings', value: s.open_bookings },
     { label: 'Completed', value: s.completed_bookings },
     { label: 'Cancelled', value: s.cancelled_bookings },
+    { label: 'Open Samagri orders', value: s.samagri_orders_open ?? 0, alert: (s.samagri_orders_open ?? 0) > 0, href: '/admin/orders' },
   ];
 
   return (
@@ -47,7 +49,7 @@ export default async function AdminDashboard() {
         <h2 id="rev-h" className="text-sm font-bold tracking-widest text-gold-deep uppercase">
           Revenue
         </h2>
-        <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           {money.map((m) => {
             const body = (
               <>

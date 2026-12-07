@@ -49,6 +49,21 @@ export const getPoojaSamagri = cache(async (poojaId: string): Promise<SamagriRow
   return ((data ?? []) as SamagriRow[]).filter((r) => r.samagri_items);
 });
 
+/** Everything the shop sells right now (available and priced), in catalog order. */
+export const getSamagriCatalog = cache(async (): Promise<SamagriItem[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('samagri_items')
+    .select('*')
+    .eq('is_available', true)
+    .gt('price', 0)
+    .order('category')
+    .order('sort_order')
+    .order('name');
+  if (error) throw new Error(`Could not load the Samagri catalog: ${error.message}`);
+  return (data ?? []) as SamagriItem[];
+});
+
 export const getPlatformSettings = cache(async (): Promise<PlatformSettings> => {
   const supabase = await createClient();
   const { data, error } = await supabase.from('platform_settings').select('*').eq('id', 1).single();
