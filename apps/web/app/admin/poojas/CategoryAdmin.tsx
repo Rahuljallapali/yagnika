@@ -8,7 +8,21 @@ import { createClient } from '@/lib/supabase/client';
 import { Modal } from '@/components/ui/Modal';
 import { Alert, Spinner } from '@/components/ui/Feedback';
 
-type Draft = { slug: string; name: string; description: string; sort_order: string };
+import {
+  CoverageBadges,
+  fromTranslationDraft,
+  toTranslationDraft,
+  TranslationFields,
+  type TranslationDraft,
+  type TranslationFieldSpec,
+} from '../TranslationFields';
+
+const CATEGORY_TR_FIELDS: TranslationFieldSpec[] = [
+  { key: 'name', label: 'Name' },
+  { key: 'description', label: 'Description', multiline: true },
+];
+
+type Draft = { slug: string; name: string; description: string; sort_order: string; tr: TranslationDraft };
 
 export function CategoryAdmin({ categories, poojas }: { categories: PoojaCategory[]; poojas: Pooja[] }) {
   const router = useRouter();
@@ -29,7 +43,13 @@ export function CategoryAdmin({ categories, poojas }: { categories: PoojaCategor
     if (d.name.trim().length < 2) return setError('Enter the category name.');
     const sort = Number(d.sort_order || 0);
     if (!Number.isInteger(sort)) return setError('Sort order must be a whole number.');
-    const row = { slug: d.slug, name: d.name.trim(), description: d.description.trim() || null, sort_order: sort };
+    const row = {
+      slug: d.slug,
+      name: d.name.trim(),
+      description: d.description.trim() || null,
+      sort_order: sort,
+      translations: fromTranslationDraft(editing.id ? categories.find((c) => c.id === editing.id)?.translations : null, d.tr, CATEGORY_TR_FIELDS),
+    };
     setBusy('save');
     const { error: err } = editing.id ? await supabase.from('pooja_categories').update(row).eq('id', editing.id) : await supabase.from('pooja_categories').insert(row);
     setBusy(null);
@@ -54,7 +74,7 @@ export function CategoryAdmin({ categories, poojas }: { categories: PoojaCategor
         <h2 id="cat-h" className="text-xl font-bold">
           Categories ({categories.length})
         </h2>
-        <button type="button" className="btn-outline btn-sm" onClick={() => setEditing({ id: null, draft: { slug: '', name: '', description: '', sort_order: String(categories.length + 1) } })}>
+        <button type="button" className="btn-outline btn-sm" onClick={() => setEditing({ id: null, draft: { slug: '', name: '', description: '', sort_order: String(categories.length + 1), tr: toTranslationDraft(null, CATEGORY_TR_FIELDS) } })}>
           <Plus className="h-4 w-4" aria-hidden /> New category
         </button>
       </div>
@@ -70,6 +90,9 @@ export function CategoryAdmin({ categories, poojas }: { categories: PoojaCategor
             <p className="text-xs text-muted">
               /{c.slug} · order {c.sort_order} · {usage.get(c.id) ?? 0} poojas
             </p>
+            <p className="mt-1">
+              <CoverageBadges tr={c.translations} fields={CATEGORY_TR_FIELDS} />
+            </p>
             {c.description && <p className="mt-1 text-sm text-sandalwood-soft">{c.description}</p>}
             <div className="mt-3 flex gap-1">
               <button
@@ -77,7 +100,14 @@ export function CategoryAdmin({ categories, poojas }: { categories: PoojaCategor
                 className="btn-ghost btn-sm"
                 onClick={() => {
                   setError(null);
-                  setEditing({ id: c.id, draft: { slug: c.slug, name: c.name, description: c.description ?? '', sort_order: String(c.sort_order) } });
+                  setEditing({ id: c.id, draft: {
+                      slug: c.slug,
+                      name: c.name,
+                      description: c.description ?? '',
+                      sort_order: String(c.sort_order),
+                      tr: toTranslationDraft(c.translations, CATEGORY_TR_FIELDS),
+                    },
+                  });
                 }}
               >
                 <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
@@ -119,6 +149,7 @@ export function CategoryAdmin({ categories, poojas }: { categories: PoojaCategor
                 onChange={(e) => setEditing({ ...editing, draft: { ...editing.draft, description: e.target.value } })}
               />
             </div>
+            <TranslationFields idPrefix="cat-tr" fields={CATEGORY_TR_FIELDS} value={editing.draft.tr} onChange={(tr) => setEditing({ ...editing, draft: { ...editing.draft, tr } })} />
             {error && <Alert tone="error">{error}</Alert>}
             <div className="flex justify-end gap-2">
               <button type="button" className="btn-ghost" onClick={() => setEditing(null)}>

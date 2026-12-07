@@ -6,6 +6,7 @@ import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { formatINR } from '@yagnika/shared';
 import { Spinner } from '@/components/ui/Feedback';
 import { DURATION_BUCKETS, type DurationBucket } from '@/lib/catalog';
+import { useI18n } from '@/lib/i18n/client';
 
 interface Current {
   q: string;
@@ -25,13 +26,14 @@ export function CatalogFilters({
   current,
 }: {
   categories: { slug: string; name: string }[];
-  deities: string[];
-  occasions: string[];
+  deities: { value: string; label: string }[];
+  occasions: { value: string; label: string }[];
   priceMin: number;
   priceMax: number;
   current: Current;
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
   const [q, setQ] = useState(current.q);
@@ -84,7 +86,7 @@ export function CatalogFilters({
         {label}
       </label>
       <select id={`f-${id}`} className="input" value={String(current[id] ?? '')} onChange={(e) => push({ [id]: e.target.value })}>
-        <option value="">All</option>
+        <option value="">{t.catalog.all}</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -95,17 +97,17 @@ export function CatalogFilters({
   );
 
   return (
-    <aside aria-label="Filters" className="lg:sticky lg:top-24 lg:self-start">
+    <aside aria-label={t.catalog.filters} className="lg:sticky lg:top-24 lg:self-start">
       <div className="relative">
         <label htmlFor="f-q" className="sr-only">
-          Search poojas
+          {t.catalog.search}
         </label>
         <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
         <input
           id="f-q"
           type="search"
           className="input pl-10"
-          placeholder="Search pooja, deity, occasion…"
+          placeholder={t.catalog.searchPlaceholder}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -117,27 +119,27 @@ export function CatalogFilters({
       </div>
 
       <button type="button" className="btn-outline btn-sm mt-3 w-full lg:hidden" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <SlidersHorizontal className="h-4 w-4" aria-hidden /> Filters{active ? ` (${active})` : ''}
+        <SlidersHorizontal className="h-4 w-4" aria-hidden /> {t.catalog.filters}{active ? ` (${active})` : ''}
       </button>
 
       <div className={`${open ? 'block' : 'hidden'} mt-4 space-y-4 rounded-2xl border border-line bg-white/70 p-4 lg:block`}>
         {select(
           'category',
-          'Category',
+          t.catalog.category,
           categories.map((c) => ({ value: c.slug, label: c.name })),
         )}
         {select(
           'deity',
-          'Deity',
-          deities.map((d) => ({ value: d, label: d })),
+          t.catalog.deity,
+          deities,
         )}
         {select(
           'occasion',
-          'Occasion',
-          occasions.map((o) => ({ value: o, label: o })),
+          t.catalog.occasion,
+          occasions,
         )}
         <fieldset>
-          <legend className="label">Duration</legend>
+          <legend className="label">{t.catalog.duration}</legend>
           <div className="flex flex-wrap gap-2">
             {DURATION_BUCKETS.map((b) => (
               <button
@@ -147,7 +149,7 @@ export function CatalogFilters({
                 aria-pressed={current.duration === b.id}
                 onClick={() => push({ duration: current.duration === b.id ? '' : b.id })}
               >
-                {b.label}
+                {t.catalog[b.id]}
               </button>
             ))}
           </div>
@@ -155,7 +157,7 @@ export function CatalogFilters({
         {priceMax > priceMin && (
           <div>
             <label htmlFor="f-max" className="label flex justify-between">
-              <span>Dakshina up to</span>
+              <span>{t.catalog.dakshinaUpTo}</span>
               <span className="text-saffron-dark">{formatINR(max)}</span>
             </label>
             <input
@@ -182,7 +184,7 @@ export function CatalogFilters({
             className="btn-ghost btn-sm w-full"
             onClick={() => startTransition(() => router.replace(current.q ? `${pathname}?q=${encodeURIComponent(current.q)}` : pathname, { scroll: false }))}
           >
-            <X className="h-4 w-4" aria-hidden /> Clear filters
+            <X className="h-4 w-4" aria-hidden /> {t.catalog.clear}
           </button>
         )}
       </div>

@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { Check, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import { formatINR, SAMAGRI_CATEGORY_ORDER, type CartLine, type SamagriItem } from '@yagnika/shared';
+import { formatINR, SAMAGRI_CATEGORY_ORDER, samagriCategoryLabel, type CartLine, type SamagriItem } from '@yagnika/shared';
+import { useI18n } from '@/lib/i18n/client';
 import { cn } from '@/lib/utils';
 import { QtyStepper } from '@/components/samagri/QtyStepper';
 import { AddItemsModal } from '@/components/samagri/AddItemsModal';
@@ -29,6 +30,7 @@ export interface CartEditorProps {
  * pooja's default. Grouped by Samagri category.
  */
 export function CartEditor({ lines, catalog, customised, onUpdate, onAdd, onRemove, onReset, idPrefix = 'cart' }: CartEditorProps) {
+  const { locale, t, fmt } = useI18n();
   const [picker, setPicker] = useState(false);
 
   const groups = useMemo(() => {
@@ -43,24 +45,24 @@ export function CartEditor({ lines, catalog, customised, onUpdate, onAdd, onRemo
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" className="btn-outline btn-sm" onClick={() => setPicker(true)} disabled={!addable}>
-          <Plus className="h-4 w-4" aria-hidden /> Add more items
+          <Plus className="h-4 w-4" aria-hidden /> {t.samagri.addMore}
         </button>
         {customised && (
           <button type="button" className="btn-ghost btn-sm" onClick={onReset}>
-            <RotateCcw className="h-4 w-4" aria-hidden /> Reset to pooja default
+            <RotateCcw className="h-4 w-4" aria-hidden /> {t.samagri.reset}
           </button>
         )}
       </div>
 
       {lines.length === 0 ? (
         <p className="mt-4 rounded-2xl border border-dashed border-line bg-white/60 px-4 py-6 text-center text-sm text-muted">
-          Your Samagri cart is empty. Use “Add more items” to choose from our catalog.
+          {t.samagri.empty}
         </p>
       ) : (
         <div className="mt-4 space-y-6">
           {groups.map(([category, items]) => (
             <fieldset key={category}>
-              <legend className="font-heading text-sm font-bold tracking-widest text-saffron-dark uppercase">{category}</legend>
+              <legend className="font-heading text-sm font-bold tracking-widest text-saffron-dark uppercase">{samagriCategoryLabel(category, locale)}</legend>
               <ul className="mt-2 divide-y divide-dashed divide-line rounded-2xl border border-line bg-white/80">
                 {items.map((l) => {
                   const id = `${idPrefix}-${l.itemId}`;
@@ -79,22 +81,22 @@ export function CartEditor({ lines, catalog, customised, onUpdate, onAdd, onRemo
                         </span>
                         <span className="min-w-0">
                           <span className={cn('font-medium', l.selected ? 'text-ink' : 'text-muted')}>{l.name}</span>
-                          {l.nameHindi && <span className="ml-1.5 font-deva text-sm text-sandalwood-soft">{l.nameHindi}</span>}
-                          {l.optional && <span className="badge ml-2 bg-sand text-gold-deep">optional</span>}
-                          {!l.fromPooja && <span className="badge ml-2 bg-orange-50 text-saffron-dark">added by you</span>}
+                          {locale === 'en' && l.nameHindi && <span className="ml-1.5 font-deva text-sm text-sandalwood-soft">{l.nameHindi}</span>}
+                          {l.optional && <span className="badge ml-2 bg-sand text-gold-deep">{t.common.optional}</span>}
+                          {!l.fromPooja && <span className="badge ml-2 bg-orange-50 text-saffron-dark">{t.samagri.addedByYou}</span>}
                           <span className="block text-xs text-muted">
-                            {l.packLabel} · {formatINR(l.unitPrice)} each
-                            {l.needed && <> · needed: {l.needed}</>}
+                            {l.packLabel} · {fmt(t.samagri.each, { price: formatINR(l.unitPrice) })}
+                            {l.needed && <> · {fmt(t.samagri.needed, { qty: l.needed })}</>}
                           </span>
                         </span>
                       </label>
                       <div className="ml-8 flex items-center gap-3 sm:ml-0">
-                        <QtyStepper value={l.qty} onChange={(qty) => onUpdate(l.itemId, { qty, selected: true })} label={`${l.name} quantity`} disabled={!l.selected} />
+                        <QtyStepper value={l.qty} onChange={(qty) => onUpdate(l.itemId, { qty, selected: true })} label={fmt(t.samagri.quantity, { name: l.name })} disabled={!l.selected} />
                         <span className={cn('w-20 text-right text-sm font-semibold', l.selected ? 'text-sandalwood' : 'text-muted line-through')}>
                           {formatINR(l.unitPrice * l.qty)}
                         </span>
                         {!l.fromPooja ? (
-                          <button type="button" className="btn-ghost btn-sm !px-2 text-danger" onClick={() => onRemove(l.itemId)} aria-label={`Remove ${l.name}`}>
+                          <button type="button" className="btn-ghost btn-sm !px-2 text-danger" onClick={() => onRemove(l.itemId)} aria-label={fmt(t.samagri.remove, { name: l.name })}>
                             <Trash2 className="h-4 w-4" aria-hidden />
                           </button>
                         ) : (
@@ -117,8 +119,9 @@ export function CartEditor({ lines, catalog, customised, onUpdate, onAdd, onRemo
 
 /** Compact read-only list of the ticked lines (wizard review, summaries). */
 export function CartLinesSummary({ lines, className }: { lines: CartLine[]; className?: string }) {
+  const { t } = useI18n();
   const chosen = lines.filter((l) => l.selected);
-  if (chosen.length === 0) return <p className={cn('text-sm text-muted', className)}>No items selected.</p>;
+  if (chosen.length === 0) return <p className={cn('text-sm text-muted', className)}>{t.samagri.noneSelected}</p>;
   return (
     <ul className={cn('divide-y divide-dashed divide-line text-sm', className)}>
       {chosen.map((l) => (

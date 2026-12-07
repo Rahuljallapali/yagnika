@@ -3,14 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarDays, Gift, IndianRupee, KeyRound, MapPin, MessageSquare, Phone, RefreshCw, ShieldCheck, Star, XCircle } from 'lucide-react';
 import {
-  BOOKING_STATUS_META,
+  BOOKING_STATUS_META_I18N,
   contactUnlocked,
   devoteeCanCancel,
-  formatDateIST,
+  localized,
   formatINR,
-  friendlyError,
-  PAYMENT_STATUS_LABEL,
-  SAMAGRI_OPTION_LABEL,
+  PAYMENT_STATUS_LABEL_I18N,
+  SAMAGRI_OPTION_LABEL_I18N,
   telLink,
   TIP_MAX,
   TIP_MIN,
@@ -23,6 +22,8 @@ import {
 } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n/client';
+import { formatDateL, muhuratLabelL } from '@/lib/i18n/format';
 import type { BookingWithPooja } from '@/components/booking/BookingListItem';
 import { useLiveBooking } from '@/components/booking/useLiveBooking';
 import { StatusStepper } from '@/components/booking/StatusStepper';
@@ -52,6 +53,8 @@ export function BookingTracker({
   kit?: React.ReactNode;
 }) {
   const supabase = createClient();
+  const { locale, t, fmt, plural, err: errText } = useI18n();
+  const tr = t.tracker;
   const { booking, refetch, live } = useLiveBooking(initialBooking);
   const [otp, setOtp] = useState<BookingOtp | null>(initialOtp);
   const [loadedPriest, setLoadedPriest] = useState<PriestPublic | null>(initialPriest);
@@ -63,7 +66,8 @@ export function BookingTracker({
 
   const razorpay = useRazorpay({ onCaptured: () => void refetch() });
   const status = booking.status;
-  const meta = BOOKING_STATUS_META[status];
+  const meta = BOOKING_STATUS_META_I18N[locale][status];
+  const poojaName = booking.poojas ? localized(booking.poojas, 'name', locale) : t.orders.samagriOrder;
 
   // OTP stays live (regenerated from another device, or reset after failed attempts).
   useEffect(() => {
@@ -107,10 +111,10 @@ export function BookingTracker({
     setRegenerating(true);
     const { data, error } = await supabase.rpc('regenerate_booking_otp', { p_booking_id: booking.id });
     setRegenerating(false);
-    if (error) return setNotice({ tone: 'error', text: friendlyError(error) });
+    if (error) return setNotice({ tone: 'error', text: errText(error) });
     setOtp({ booking_id: booking.id, otp: String(data), failed_attempts: 0 });
-    setNotice({ tone: 'success', text: 'A new arrival OTP has been generated.' });
-  }, [booking.id, supabase]);
+    setNotice({ tone: 'success', text: tr.regenerated });
+  }, [booking.id, supabase, errText, tr.regenerated]);
 
   const due = booking.total_amount - booking.amount_paid;
   const needsAdvance = booking.payment_option === 'ADVANCE' && booking.payment_status === 'UNPAID' && status === 'PENDING';
@@ -125,10 +129,10 @@ export function BookingTracker({
         <PoojaArt deity={booking.poojas?.deity ?? ''} slug={booking.poojas?.slug ?? booking.id} className="h-16 w-16 shrink-0 !rounded-2xl" />
         <div className="min-w-0 flex-1">
           <p className="eyebrow">{booking.booking_code}</p>
-          <h1 className="text-2xl font-bold sm:text-3xl">{booking.poojas?.name ?? 'Pooja'}</h1>
+          <h1 className="text-2xl font-bold sm:text-3xl">{poojaName}</h1>
           <p className="mt-0.5 flex flex-wrap gap-x-4 text-sm text-sandalwood-soft">
             <span className="inline-flex items-center gap-1">
-              <CalendarDays className="h-4 w-4" aria-hidden /> {formatDateIST(booking.scheduled_start)} · {booking.muhurat_label}
+              <CalendarDays className="h-4 w-4" aria-hidden /> {formatDateL(booking.scheduled_start, locale)} · {muhuratLabelL(booking.muhurat_label, locale)}
             </span>
             <span className="inline-flex items-center gap-1">
               <MapPin className="h-4 w-4" aria-hidden /> {booking.locality}, {booking.city}
@@ -136,7 +140,7 @@ export function BookingTracker({
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 text-xs text-muted">
-          <LiveDot tone={live ? 'green' : 'grey'} className="!h-2 !w-2" /> {live ? 'Live updates on' : 'Connecting…'}
+          <LiveDot tone={live ? 'green' : 'grey'} className="!h-2 !w-2" /> {live ? t.common.liveUpdates : t.common.connecting}
         </span>
       </div>
 
@@ -148,11 +152,11 @@ export function BookingTracker({
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="min-w-0 space-y-6">
-          <section className="card-arch px-5 pt-7 pb-6" aria-label="Booking status">
+          <section className="card-arch px-5 pt-7 pb-6" aria-label={t.stepper.progress}>
             <StatusStepper booking={booking} />
             {needsAdvance && (
-              <Alert tone="warning" title="Advance payment pending" className="mt-5">
-                Your request will be sent to Pandits once the advance of {formatINR(booking.advance_amount)} is paid.
+              <Alert tone="warning" title={tr.advancePending} className="mt-5">
+                {fmt(tr.advancePendingText, { amount: formatINR(booking.advance_amount) })}
                 <div className="mt-3">
                   <button
                     type="button"
@@ -160,7 +164,7 @@ export function BookingTracker({
                     disabled={razorpay.busy}
                     onClick={() => razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: booking.id })}
                   >
-                    <IndianRupee className="h-4 w-4" aria-hidden /> Pay advance {formatINR(booking.advance_amount)}
+                    <IndianRupee className="h-4 w-4" aria-hidden /> {fmt(tr.payAdvance, { amount: formatINR(booking.advance_amount) })}
                   </button>
                 </div>
               </Alert>
@@ -174,11 +178,11 @@ export function BookingTracker({
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 id="otp-h" className="flex items-center gap-2 text-base font-bold">
-                    <KeyRound className="h-4 w-4 text-saffron" aria-hidden /> Arrival OTP
+                    <KeyRound className="h-4 w-4 text-saffron" aria-hidden /> {tr.otpTitle}
                   </h2>
-                  <p className="mt-1 max-w-sm text-sm text-sandalwood-soft">Share this code only when Panditji arrives at your door. It starts the pooja.</p>
+                  <p className="mt-1 max-w-sm text-sm text-sandalwood-soft">{tr.otpText}</p>
                 </div>
-                <div className="flex items-center gap-2" aria-label={`OTP ${otp.otp.split('').join(' ')}`}>
+                <div className="flex items-center gap-2" aria-label={fmt(tr.otpAria, { digits: otp.otp.split('').join(' ') })}>
                   {otp.otp.split('').map((d, i) => (
                     <span key={i} className="flex h-14 w-11 items-center justify-center rounded-xl border-2 border-dashed border-gold bg-parchment font-mono text-3xl font-bold text-saffron-dark">
                       {d}
@@ -189,15 +193,16 @@ export function BookingTracker({
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 {otp.failed_attempts > 0 ? (
                   <p className="text-xs text-danger">
-                    {otp.failed_attempts} wrong attempt{otp.failed_attempts === 1 ? '' : 's'} entered.{otp.failed_attempts >= 5 ? ' Locked — regenerate to unlock.' : ''}
+                    {plural(otp.failed_attempts, tr.wrongAttempts)}
+                    {otp.failed_attempts >= 5 ? ` ${tr.locked}` : ''}
                   </p>
                 ) : (
                   <p className="inline-flex items-center gap-1 text-xs text-muted">
-                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> Never share it over the phone.
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> {tr.neverShare}
                   </p>
                 )}
                 <button type="button" className="btn-outline btn-sm" onClick={regenerate} disabled={regenerating}>
-                  {regenerating ? <Spinner /> : <RefreshCw className="h-4 w-4" aria-hidden />} Regenerate
+                  {regenerating ? <Spinner /> : <RefreshCw className="h-4 w-4" aria-hidden />} {tr.regenerate}
                 </button>
               </div>
             </section>
@@ -206,7 +211,7 @@ export function BookingTracker({
           {status === 'COMPLETED' && (
             <AfterPooja
               bookingId={booking.id}
-              priestName={priest?.full_name ?? 'Panditji'}
+              priestName={priest?.full_name ?? tr.panditji}
               review={review}
               onReviewed={setReview}
               tipTotal={booking.tip_amount}
@@ -219,14 +224,14 @@ export function BookingTracker({
             <Chat
               bookingId={booking.id}
               meId={meId}
-              counterpartName={priest?.full_name ?? 'Panditji'}
+              counterpartName={priest?.full_name ?? tr.panditji}
               canSend={unlocked}
-              lockedReason="Chat is closed for this booking."
+              lockedReason={tr.chatClosed}
             />
           ) : (
             status !== 'CANCELLED' && (
               <div className="card flex items-center gap-3 px-5 py-4 text-sm text-sandalwood-soft">
-                <MessageSquare className="h-5 w-5 text-gold-deep" aria-hidden /> Chat with your Pandit opens once a Pandit accepts the booking.
+                <MessageSquare className="h-5 w-5 text-gold-deep" aria-hidden /> {tr.chatOpens}
               </div>
             )
           )}
@@ -235,7 +240,7 @@ export function BookingTracker({
         <aside className="space-y-6">
           <section className="card px-5 py-5" aria-labelledby="pandit-h">
             <h2 id="pandit-h" className="text-base font-bold">
-              Your Pandit
+              {tr.yourPandit}
             </h2>
             {priest ? (
               <div className="mt-3">
@@ -248,34 +253,34 @@ export function BookingTracker({
                 </div>
                 {priest.vedic_qualification && <p className="mt-2 text-sm text-sandalwood-soft">{priest.vedic_qualification}</p>}
                 <button type="button" className="mt-2 text-sm font-semibold text-saffron hover:underline" onClick={() => setShowPriest(true)}>
-                  View profile & reviews
+                  {tr.viewProfile}
                 </button>
                 {contact ? (
                   <div className="mt-4 grid grid-cols-2 gap-2">
                     <a href={telLink(contact.phone)} className="btn-outline btn-sm">
-                      <Phone className="h-4 w-4" aria-hidden /> Call
+                      <Phone className="h-4 w-4" aria-hidden /> {tr.call}
                     </a>
                     <a
-                      href={whatsappLink(contact.phone, `Namaste ${contact.name}, this is regarding ${booking.poojas?.name ?? 'the pooja'} (${booking.booking_code}).`)}
+                      href={whatsappLink(contact.phone, fmt(tr.whatsappMsg, { name: contact.name, pooja: poojaName, code: booking.booking_code }))}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn-outline btn-sm"
                     >
-                      <MessageSquare className="h-4 w-4" aria-hidden /> WhatsApp
+                      <MessageSquare className="h-4 w-4" aria-hidden /> {tr.whatsapp}
                     </a>
                   </div>
                 ) : (
-                  unlocked && <p className="mt-3 text-xs text-muted">Loading contact…</p>
+                  unlocked && <p className="mt-3 text-xs text-muted">{tr.loadingContact}</p>
                 )}
                 <PriestProfileModal priest={showPriest ? priest : null} onClose={() => setShowPriest(false)} />
               </div>
             ) : (
               <p className="mt-2 text-sm text-sandalwood-soft">
                 {status === 'CANCELLED'
-                  ? 'No Pandit is assigned.'
+                  ? tr.noPandit
                   : booking.assignment_mode === 'AUTO'
-                    ? 'We are offering your request to the best-matched verified Pandits nearby.'
-                    : 'Waiting for the Pandit you chose to accept. If they don’t respond within 30 minutes, nearby Pandits can accept too.'}
+                    ? tr.autoWaiting
+                    : tr.manualWaiting}
               </p>
             )}
           </section>
@@ -283,20 +288,20 @@ export function BookingTracker({
           <section className="card px-5 py-5" aria-labelledby="pay-h">
             <div className="flex items-center justify-between gap-2">
               <h2 id="pay-h" className="text-base font-bold">
-                Payment
+                {tr.payment}
               </h2>
               <StatusBadge tone={booking.payment_status === 'PAID' ? 'done' : booking.payment_status === 'ADVANCE_PAID' ? 'active' : 'waiting'}>
-                {PAYMENT_STATUS_LABEL[booking.payment_status]}
+                {PAYMENT_STATUS_LABEL_I18N[locale][booking.payment_status]}
               </StatusBadge>
             </div>
             <dl className="mt-3 space-y-1.5 text-sm">
-              <Row k="Dakshina" v={formatINR(booking.dakshina_amount)} />
-              <Row k="Samagri" v={booking.samagri_amount ? formatINR(booking.samagri_amount) : SAMAGRI_OPTION_LABEL.SELF} />
-              <Row k="Platform fee" v={formatINR(booking.platform_fee)} />
-              <Row k="Total" v={formatINR(booking.total_amount)} strong />
-              <Row k="Paid" v={formatINR(booking.amount_paid)} />
-              {booking.tip_amount > 0 && <Row k="Dakshina tip" v={formatINR(booking.tip_amount)} />}
-              {status !== 'CANCELLED' && due > 0 && <Row k="Balance due" v={formatINR(due)} strong />}
+              <Row k={t.price.dakshina} v={formatINR(booking.dakshina_amount)} />
+              <Row k={t.booking.samagri} v={booking.samagri_amount ? formatINR(booking.samagri_amount) : SAMAGRI_OPTION_LABEL_I18N[locale].SELF} />
+              <Row k={t.price.platformFee} v={formatINR(booking.platform_fee)} />
+              <Row k={t.common.total} v={formatINR(booking.total_amount)} strong />
+              <Row k={tr.paid} v={formatINR(booking.amount_paid)} />
+              {booking.tip_amount > 0 && <Row k={tr.tip} v={formatINR(booking.tip_amount)} />}
+              {status !== 'CANCELLED' && due > 0 && <Row k={tr.balanceDue} v={formatINR(due)} strong />}
             </dl>
             {canPayBalance && (
               <button
@@ -305,11 +310,11 @@ export function BookingTracker({
                 disabled={razorpay.busy}
                 onClick={() => razorpay.pay({ purpose: 'BOOKING_BALANCE', booking_id: booking.id })}
               >
-                Pay balance {formatINR(due)}
+                {fmt(tr.payBalance, { amount: formatINR(due) })}
               </button>
             )}
             {status === 'CANCELLED' && booking.amount_paid > 0 && (
-              <p className="mt-3 text-xs text-sandalwood-soft">A refund of {formatINR(booking.amount_paid)} will be processed by our team to your original payment method.</p>
+              <p className="mt-3 text-xs text-sandalwood-soft">{fmt(tr.refundNote, { amount: formatINR(booking.amount_paid) })}</p>
             )}
           </section>
 
@@ -317,7 +322,7 @@ export function BookingTracker({
 
           {booking.notes && (
             <section className="card px-5 py-4 text-sm">
-              <h2 className="text-xs font-semibold tracking-wider text-gold-deep uppercase">Your notes</h2>
+              <h2 className="text-xs font-semibold tracking-wider text-gold-deep uppercase">{tr.yourNotes}</h2>
               <p className="mt-1 whitespace-pre-line text-sandalwood">{booking.notes}</p>
             </section>
           )}
@@ -342,14 +347,16 @@ function CancelBooking({ bookingId, onCancelled }: { bookingId: string; onCancel
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const REASONS = ['Change of plans', 'Muhurat no longer suitable', 'Booked another Pandit', 'Family emergency'];
+  const { t, err: errText } = useI18n();
+  const tr = t.tracker;
+  const REASONS = tr.reasons;
 
   async function cancel() {
     setBusy(true);
     setError(null);
     const { error: err } = await createClient().rpc('cancel_booking', { p_booking_id: bookingId, p_reason: reason.trim() || null });
     setBusy(false);
-    if (err) return setError(friendlyError(err));
+    if (err) return setError(errText(err));
     setOpen(false);
     onCancelled();
   }
@@ -357,25 +364,25 @@ function CancelBooking({ bookingId, onCancelled }: { bookingId: string; onCancel
   return (
     <>
       <button type="button" className="btn-danger w-full" onClick={() => setOpen(true)}>
-        <XCircle className="h-4 w-4" aria-hidden /> Cancel booking
+        <XCircle className="h-4 w-4" aria-hidden /> {tr.cancelBooking}
       </button>
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="Cancel this booking?"
+        title={tr.cancelTitle}
         size="sm"
         footer={
           <>
             <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>
-              Keep booking
+              {tr.keepBooking}
             </button>
             <button type="button" className="btn-secondary" onClick={cancel} disabled={busy}>
-              {busy ? <Spinner label="Cancelling…" /> : 'Cancel booking'}
+              {busy ? <Spinner label={tr.cancelling} /> : tr.cancelBooking}
             </button>
           </>
         }
       >
-        <p className="text-sm text-sandalwood-soft">Please tell us why — it helps your Pandit plan their day.</p>
+        <p className="text-sm text-sandalwood-soft">{tr.cancelWhy}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {REASONS.map((r) => (
             <button key={r} type="button" className="chip text-xs" aria-pressed={reason === r} onClick={() => setReason(r)}>
@@ -384,7 +391,7 @@ function CancelBooking({ bookingId, onCancelled }: { bookingId: string; onCancel
           ))}
         </div>
         <label htmlFor="cancel-reason" className="label mt-4">
-          Reason
+          {tr.reason}
         </label>
         <textarea id="cancel-reason" rows={3} maxLength={500} className="input" value={reason} onChange={(e) => setReason(e.target.value)} />
         {error && (
@@ -414,6 +421,8 @@ function AfterPooja({
   onTip: (amount: number) => void;
   tipBusy: boolean;
 }) {
+  const { t, fmt, plural, err: errText } = useI18n();
+  const tr = t.tracker;
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
   const [comment, setComment] = useState('');
@@ -423,12 +432,12 @@ function AfterPooja({
   const [custom, setCustom] = useState('');
 
   async function submit() {
-    if (rating < 1) return setError('Please choose a rating.');
+    if (rating < 1) return setError(tr.chooseRating);
     setBusy(true);
     setError(null);
     const { data, error: err } = await createClient().rpc('submit_review', { p_booking_id: bookingId, p_rating: rating, p_comment: comment.trim() || null });
     setBusy(false);
-    if (err) return setError(friendlyError(err));
+    if (err) return setError(errText(err));
     onReviewed(data as Review);
   }
 
@@ -439,29 +448,29 @@ function AfterPooja({
   return (
     <section className="card-arch px-5 pt-7 pb-6" aria-labelledby="after-h">
       <h2 id="after-h" className="text-xl font-bold">
-        May the blessings be with you 🙏
+        {tr.blessings}
       </h2>
 
       <div className="mt-4">
         <h3 className="flex items-center gap-2 text-sm font-bold tracking-wider text-gold-deep uppercase">
-          <Star className="h-4 w-4" aria-hidden /> Rate {priestName}
+          <Star className="h-4 w-4" aria-hidden /> {fmt(tr.rate, { name: priestName })}
         </h3>
         {review ? (
           <div className="mt-2 rounded-xl bg-sand/60 px-4 py-3">
             <Stars value={review.rating} size="md" />
             {review.comment && <p className="mt-1 text-sm text-sandalwood">{review.comment}</p>}
-            <p className="mt-1 text-xs text-muted">Thank you for your review.</p>
+            <p className="mt-1 text-xs text-muted">{tr.thanksReview}</p>
           </div>
         ) : (
           <div className="mt-2">
-            <div role="radiogroup" aria-label="Rating" className="flex gap-1" onMouseLeave={() => setHover(0)}>
+            <div role="radiogroup" aria-label={tr.rating} className="flex gap-1" onMouseLeave={() => setHover(0)}>
               {[1, 2, 3, 4, 5].map((n) => (
                 <button
                   key={n}
                   type="button"
                   role="radio"
                   aria-checked={rating === n}
-                  aria-label={`${n} star${n > 1 ? 's' : ''}`}
+                  aria-label={plural(n, tr.stars)}
                   onMouseEnter={() => setHover(n)}
                   onClick={() => setRating(n)}
                   className="rounded-md p-0.5"
@@ -471,7 +480,7 @@ function AfterPooja({
               ))}
             </div>
             <label htmlFor="review-comment" className="label mt-3">
-              Your experience <span className="font-normal text-muted">(optional)</span>
+              {tr.experience} <span className="font-normal text-muted">{t.common.optionalParen}</span>
             </label>
             <textarea id="review-comment" rows={3} maxLength={1000} className="input" value={comment} onChange={(e) => setComment(e.target.value)} />
             {error && (
@@ -480,7 +489,7 @@ function AfterPooja({
               </Alert>
             )}
             <button type="button" className="btn-primary btn-sm mt-3" onClick={submit} disabled={busy}>
-              {busy ? <Spinner label="Submitting…" /> : 'Submit review'}
+              {busy ? <Spinner label={tr.submitting} /> : tr.submitReview}
             </button>
           </div>
         )}
@@ -488,31 +497,32 @@ function AfterPooja({
 
       <div className="mt-6 border-t border-dashed border-line pt-5">
         <h3 className="flex items-center gap-2 text-sm font-bold tracking-wider text-gold-deep uppercase">
-          <Gift className="h-4 w-4" aria-hidden /> Offer Dakshina
+          <Gift className="h-4 w-4" aria-hidden /> {tr.offerDakshina}
         </h3>
         <p className="mt-1 text-sm text-sandalwood-soft">
-          A heartfelt digital Dakshina goes entirely to {priestName}.{tipTotal > 0 && ` You have offered ${formatINR(tipTotal)} so far.`}
+          {fmt(tr.dakshinaText, { name: priestName })}
+          {tipTotal > 0 && ` ${fmt(tr.dakshinaSoFar, { amount: formatINR(tipTotal) })}`}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
-          {TIP_PRESETS.map((t) => (
+          {TIP_PRESETS.map((preset) => (
             <button
-              key={t}
+              key={preset}
               type="button"
               className="chip"
-              aria-pressed={!custom && tip === t}
+              aria-pressed={!custom && tip === preset}
               onClick={() => {
-                setTip(t);
+                setTip(preset);
                 setCustom('');
               }}
             >
-              {formatINR(t)}
+              {formatINR(preset)}
             </button>
           ))}
         </div>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div className="w-40">
             <label htmlFor="tip-custom" className="label">
-              Custom amount (₹)
+              {tr.customAmount}
             </label>
             <input
               id="tip-custom"
@@ -524,12 +534,12 @@ function AfterPooja({
             />
           </div>
           <button type="button" className="btn-secondary" disabled={!tipValid || tipBusy} onClick={() => tipAmount && onTip(tipAmount)}>
-            Offer {tipValid && tipAmount ? formatINR(tipAmount) : 'Dakshina'}
+            {tipValid && tipAmount ? fmt(tr.offer, { amount: formatINR(tipAmount) }) : tr.offerPlain}
           </button>
         </div>
         {custom && !tipValid && (
           <p className="mt-1 text-xs text-danger">
-            Enter between {formatINR(TIP_MIN)} and {formatINR(TIP_MAX)}.
+            {fmt(tr.tipRange, { min: formatINR(TIP_MIN), max: formatINR(TIP_MAX) })}
           </p>
         )}
       </div>

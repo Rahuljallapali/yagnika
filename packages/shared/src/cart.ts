@@ -1,9 +1,13 @@
+import { localized, type Locale } from './i18n';
 import type { CartLineInput, PlatformSettings, PoojaSamagri, SamagriItem, SamagriOrderStatus } from './types';
 
 /** One line in a devotee's Samagri cart (client state). */
 export interface CartLine {
   itemId: string;
+  /** Name in the cart's locale */
   name: string;
+  /** English name — useful as a subtitle when the locale is not English */
+  nameEnglish?: string;
   nameHindi: string | null;
   category: string;
   packLabel: string;
@@ -21,16 +25,17 @@ export interface CartLine {
 export const CART_MAX_QTY = 99;
 
 /** Builds the starting cart for a pooja: required items ticked, optional items unticked. */
-export function cartFromPooja(rows: Array<PoojaSamagri & { samagri_items: SamagriItem }>): CartLine[] {
+export function cartFromPooja(rows: Array<PoojaSamagri & { samagri_items: SamagriItem }>, locale: Locale = 'en'): CartLine[] {
   return rows
     .filter((r) => r.samagri_items.is_available && r.samagri_items.price > 0)
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((r) => ({
       itemId: r.samagri_item_id,
-      name: r.samagri_items.name,
+      name: localized(r.samagri_items, 'name', locale),
+      nameEnglish: r.samagri_items.name,
       nameHindi: r.samagri_items.name_hindi,
       category: r.samagri_items.category,
-      packLabel: r.samagri_items.pack_label,
+      packLabel: localized(r.samagri_items, 'pack_label', locale),
       unitPrice: r.samagri_items.price,
       qty: Math.max(1, Math.min(CART_MAX_QTY, r.default_qty)),
       selected: !r.is_optional,
@@ -41,13 +46,14 @@ export function cartFromPooja(rows: Array<PoojaSamagri & { samagri_items: Samagr
 }
 
 /** A catalog item added by the devotee. */
-export function cartLineFromItem(item: SamagriItem, qty = 1): CartLine {
+export function cartLineFromItem(item: SamagriItem, qty = 1, locale: Locale = 'en'): CartLine {
   return {
     itemId: item.id,
-    name: item.name,
+    name: localized(item, 'name', locale),
+    nameEnglish: item.name,
     nameHindi: item.name_hindi,
     category: item.category,
-    packLabel: item.pack_label,
+    packLabel: localized(item, 'pack_label', locale),
     unitPrice: item.price,
     qty: Math.max(1, Math.min(CART_MAX_QTY, qty)),
     selected: true,

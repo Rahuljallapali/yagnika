@@ -1,12 +1,14 @@
+'use client';
+
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-
-const STEPS = ['Profile & ID', 'Verification fee', 'Admin review', 'Receive leads'];
+import { useI18n } from '@/lib/i18n/client';
 
 export function OnboardingSteps({ current }: { current: number }) {
+  const { t } = useI18n();
   return (
-    <ol className="mt-6 grid grid-cols-4 gap-2" aria-label="Onboarding progress">
-      {STEPS.map((s, i) => (
+    <ol className="mt-6 grid grid-cols-4 gap-2" aria-label={t.priestForm.progress}>
+      {t.priestForm.steps.map((s, i) => (
         <li key={s} className="flex flex-col items-center text-center" aria-current={i === current ? 'step' : undefined}>
           <span
             className={cn(

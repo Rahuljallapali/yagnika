@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { Check, Plus, Search } from 'lucide-react';
-import { formatINR, SAMAGRI_CATEGORY_ORDER, type SamagriItem } from '@yagnika/shared';
+import { formatINR, localized, SAMAGRI_CATEGORY_ORDER, samagriCategoryLabel, type SamagriItem } from '@yagnika/shared';
+import { useI18n } from '@/lib/i18n/client';
 import { Modal } from '@/components/ui/Modal';
 
 function categoryRank(c: string) {
@@ -24,13 +25,14 @@ export function AddItemsModal({
   inCart: Set<string>;
   onAdd: (item: SamagriItem) => void;
 }) {
+  const { locale, t, fmt } = useI18n();
   const [q, setQ] = useState('');
   const [added, setAdded] = useState<Set<string>>(new Set());
 
   const groups = useMemo(() => {
-    const t = q.trim().toLowerCase();
+    const term = q.trim().toLowerCase();
     const list = catalog.filter(
-      (i) => (!inCart.has(i.id) || added.has(i.id)) && (!t || `${i.name} ${i.name_hindi ?? ''} ${i.category} ${i.description ?? ''}`.toLowerCase().includes(t)),
+      (i) => (!inCart.has(i.id) || added.has(i.id)) && (!term || `${i.name} ${i.name_hindi ?? ''} ${i.category} ${i.description ?? ''} ${JSON.stringify(i.translations ?? {})}`.toLowerCase().includes(term)),
     );
     const map = new Map<string, SamagriItem[]>();
     for (const i of list) map.set(i.category, [...(map.get(i.category) ?? []), i]);
@@ -47,36 +49,36 @@ export function AddItemsModal({
     <Modal
       open={open}
       onClose={close}
-      title="Add more Samagri"
+      title={t.samagri.pickerTitle}
       size="lg"
       footer={
         <button type="button" className="btn-primary" onClick={close}>
-          Done{added.size ? ` · ${added.size} added` : ''}
+          {added.size ? fmt(t.samagri.addedCount, { n: added.size }) : t.common.done}
         </button>
       }
     >
       <div className="relative">
         <label htmlFor="add-items-q" className="sr-only">
-          Search Samagri
+          {t.samagri.pickerSearch}
         </label>
         <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
         <input
           id="add-items-q"
           type="search"
           className="input pl-10"
-          placeholder="Search ghee, flowers, havan…"
+          placeholder={t.samagri.pickerPlaceholder}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           autoFocus
         />
       </div>
       {groups.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted">{q ? 'No items match your search.' : 'Everything we stock is already in your cart.'}</p>
+        <p className="py-8 text-center text-sm text-muted">{q ? t.samagri.pickerNoMatch : t.samagri.pickerAllIn}</p>
       ) : (
         <div className="mt-4 space-y-5">
           {groups.map(([category, items]) => (
-            <section key={category} aria-label={category}>
-              <h3 className="font-heading text-xs font-bold tracking-widest text-saffron-dark uppercase">{category}</h3>
+            <section key={category} aria-label={samagriCategoryLabel(category, locale)}>
+              <h3 className="font-heading text-xs font-bold tracking-widest text-saffron-dark uppercase">{samagriCategoryLabel(category, locale)}</h3>
               <ul className="mt-2 divide-y divide-dashed divide-line rounded-2xl border border-line bg-white/80">
                 {items.map((i) => {
                   const done = added.has(i.id);
@@ -84,11 +86,17 @@ export function AddItemsModal({
                     <li key={i.id} className="flex items-center gap-3 px-3.5 py-2.5">
                       <div className="min-w-0 flex-1">
                         <p className="font-medium text-ink">
-                          {i.name}
-                          {i.name_hindi && <span className="ml-1.5 font-deva text-sm text-sandalwood-soft">{i.name_hindi}</span>}
+                          {localized(i, 'name', locale)}
+                          {locale === 'en'
+                            ? i.name_hindi && <span className="ml-1.5 font-deva text-sm text-sandalwood-soft">{i.name_hindi}</span>
+                            : localized(i, 'name', locale) !== i.name && (
+                                <span lang="en" className="ml-1.5 text-xs text-muted">
+                                  {i.name}
+                                </span>
+                              )}
                         </p>
                         <p className="text-xs text-muted">
-                          {i.pack_label} · {formatINR(i.price)}
+                          {localized(i, 'pack_label', locale)} · {formatINR(i.price)}
                         </p>
                       </div>
                       <button
@@ -99,10 +107,10 @@ export function AddItemsModal({
                           onAdd(i);
                           setAdded((s) => new Set(s).add(i.id));
                         }}
-                        aria-label={done ? `${i.name} added` : `Add ${i.name}`}
+                        aria-label={`${done ? t.samagri.added : t.samagri.add}: ${localized(i, 'name', locale)}`}
                       >
                         {done ? <Check className="h-4 w-4" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />}
-                        {done ? 'Added' : 'Add'}
+                        {done ? t.samagri.added : t.samagri.add}
                       </button>
                     </li>
                   );

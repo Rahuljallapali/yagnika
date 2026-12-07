@@ -1,18 +1,25 @@
 import type { Metadata } from 'next';
-import type { Lead } from '@yagnika/shared';
+import { localized, type Lead } from '@yagnika/shared';
+import { getActivePoojas } from '@/lib/data';
+import { getI18n } from '@/lib/i18n/server';
 import { requireActivePriest } from '@/lib/auth';
 import type { BookingWithPooja } from '@/components/booking/BookingListItem';
 import { LeadsRadar } from './LeadsRadar';
 
-export const metadata: Metadata = { title: 'Leads radar' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.meta.leads };
+}
 
 export default async function PriestHome() {
   const { supabase, priest } = await requireActivePriest('/priest');
-  const [{ data: leads, error }, { data: upcoming }] = await Promise.all([
+  const [{ locale }, poojas, { data: leads, error }, { data: upcoming }] = await Promise.all([
+    getI18n(),
+    getActivePoojas(),
     supabase.rpc('nearby_leads'),
     supabase
       .from('bookings')
-      .select('*, poojas(name, slug, deity)')
+      .select('*, poojas(name, slug, deity, translations)')
       .eq('priest_id', priest.id)
       .in('status', ['ACCEPTED', 'PRIEST_EN_ROUTE', 'IN_PROGRESS'])
       .order('scheduled_start', { ascending: true })
@@ -31,6 +38,7 @@ export default async function PriestHome() {
       }}
       initialLeads={(leads ?? []) as Lead[]}
       upcoming={(upcoming ?? []) as BookingWithPooja[]}
+      poojaNames={Object.fromEntries(poojas.map((p) => [p.id, localized(p, 'name', locale)]))}
     />
   );
 }

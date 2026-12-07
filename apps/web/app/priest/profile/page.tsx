@@ -1,28 +1,33 @@
 import type { Metadata } from 'next';
 import { BadgeCheck, Star } from 'lucide-react';
-import { VERIFICATION_LABEL } from '@yagnika/shared';
+import { localized, VERIFICATION_LABEL_I18N } from '@yagnika/shared';
+import { getI18n } from '@/lib/i18n/server';
 import { requireActivePriest } from '@/lib/auth';
 import { getActivePoojas } from '@/lib/data';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { PriestProfileForm } from '@/components/priest/PriestProfileForm';
 
-export const metadata: Metadata = { title: 'Pandit profile' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.meta.priestProfile };
+}
 
 export default async function PriestProfilePage() {
   const { user, profile, priest } = await requireActivePriest('/priest/profile');
-  const poojas = await getActivePoojas();
+  const [poojas, { locale, t, fmt }] = await Promise.all([getActivePoojas(), getI18n()]);
+  const F = t.priestForm;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      <SectionHeading as="h1" eyebrow="Pandit" title="Your profile" subtitle="This is what devotees see when they browse Pandits near them." />
+      <SectionHeading as="h1" eyebrow={F.profileEyebrow} title={F.profileTitle} subtitle={F.profileSubtitle} />
       <div className="mt-4 flex flex-wrap gap-3 text-sm">
         <span className="badge bg-green-50 text-success ring-1 ring-success/30">
-          <BadgeCheck className="h-3.5 w-3.5" aria-hidden /> {VERIFICATION_LABEL[priest.verification_status]}
+          <BadgeCheck className="h-3.5 w-3.5" aria-hidden /> {VERIFICATION_LABEL_I18N[locale][priest.verification_status]}
         </span>
         <span className="badge bg-sand text-gold-deep">
-          <Star className="h-3.5 w-3.5 fill-gold text-gold" aria-hidden /> {priest.rating_count ? `${Number(priest.rating_avg).toFixed(1)} (${priest.rating_count} reviews)` : 'No reviews yet'}
+          <Star className="h-3.5 w-3.5 fill-gold text-gold" aria-hidden /> {priest.rating_count ? fmt(F.reviewsCount, { rating: Number(priest.rating_avg).toFixed(1), n: priest.rating_count }) : F.noReviews}
         </span>
-        <span className="badge bg-sand text-gold-deep">{priest.completed_count} poojas completed</span>
+        <span className="badge bg-sand text-gold-deep">{fmt(F.poojasCompleted, { n: priest.completed_count })}</span>
       </div>
       <div className="mt-8">
         <PriestProfileForm
@@ -30,7 +35,7 @@ export default async function PriestProfilePage() {
           userId={user.id}
           priest={priest}
           defaults={{ full_name: profile.full_name ?? '', phone: profile.phone ?? '' }}
-          poojas={poojas.map((p) => ({ slug: p.slug, name: p.name }))}
+          poojas={poojas.map((p) => ({ slug: p.slug, name: localized(p, 'name', locale) }))}
         />
       </div>
     </div>

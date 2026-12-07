@@ -6,6 +6,23 @@ import { useState, type FormEvent } from 'react';
 import { Eye, EyeOff, Pencil, Plus } from 'lucide-react';
 import { formatDuration, formatINR, friendlyError, type Pooja, type PoojaCategory } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
+import {
+  CoverageBadges,
+  fromTranslationDraft,
+  toTranslationDraft,
+  TranslationFields,
+  type TranslationDraft,
+  type TranslationFieldSpec,
+} from '../TranslationFields';
+
+const POOJA_TR_FIELDS: TranslationFieldSpec[] = [
+  { key: 'name', label: 'Name' },
+  { key: 'deity', label: 'Deity' },
+  { key: 'occasions', label: 'Occasions', list: true },
+  { key: 'short_description', label: 'Short description', multiline: true },
+  { key: 'description', label: 'Full description', multiline: true },
+  { key: 'significance', label: 'Significance', multiline: true },
+];
 import { Modal } from '@/components/ui/Modal';
 import { Alert, Spinner, StatusBadge } from '@/components/ui/Feedback';
 
@@ -24,6 +41,7 @@ type Draft = {
   image_url: string;
   is_active: boolean;
   sort_order: string;
+  tr: TranslationDraft;
 };
 
 const toDraft = (p: Pooja | null, categories: PoojaCategory[]): Draft => ({
@@ -41,6 +59,7 @@ const toDraft = (p: Pooja | null, categories: PoojaCategory[]): Draft => ({
   image_url: p?.image_url ?? '',
   is_active: p?.is_active ?? true,
   sort_order: String(p?.sort_order ?? 0),
+  tr: toTranslationDraft(p?.translations, POOJA_TR_FIELDS),
 });
 
 const slugify = (s: string) =>
@@ -99,6 +118,7 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
       image_url: d.image_url.trim() || null,
       is_active: d.is_active,
       sort_order: sort,
+      translations: fromTranslationDraft(editing.id ? poojas.find((x) => x.id === editing.id)?.translations : null, d.tr, POOJA_TR_FIELDS),
     };
     setBusy('save');
     const { error: err } = editing.id ? await supabase.from('poojas').update(row).eq('id', editing.id) : await supabase.from('poojas').insert(row);
@@ -182,6 +202,9 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
                   <span className="font-semibold text-sandalwood">{p.name}</span>
                   <span className="block text-xs text-muted">
                     /{p.slug} · {p.deity}
+                  </span>
+                  <span className="mt-1 block">
+                    <CoverageBadges tr={p.translations} fields={POOJA_TR_FIELDS} />
                   </span>
                 </td>
                 <td className="px-4 py-3">{catName.get(p.category_id) ?? '—'}</td>
@@ -267,6 +290,9 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
             {area('description', 'Full description', 5)}
             {area('significance', 'Significance', 3)}
             {input('image_url', 'Image URL (optional)')}
+            <div className="sm:col-span-2">
+              <TranslationFields idPrefix="pj-tr" fields={POOJA_TR_FIELDS} value={editing.draft.tr} onChange={(tr) => set('tr', tr)} />
+            </div>
             <label className="flex items-center gap-2 self-end pb-3 text-sm font-semibold text-sandalwood">
               <input type="checkbox" className="h-4 w-4 accent-saffron" checked={editing.draft.is_active} onChange={(e) => set('is_active', e.target.checked)} />
               Active (visible to devotees)

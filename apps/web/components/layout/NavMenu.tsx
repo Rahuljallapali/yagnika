@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { LogIn, LogOut, Menu, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n/client';
+import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 
 export interface NavLink {
   href: string;
@@ -20,6 +22,7 @@ function isActive(pathname: string, href: string) {
 
 export function NavMenu({ links, signedIn, name, needsRole }: { links: NavLink[]; signedIn: boolean; name: string | null; needsRole: boolean }) {
   const pathname = usePathname();
+  const { t } = useI18n();
   // The menu is open only for the path it was opened on, so navigating closes it.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === pathname;
@@ -28,14 +31,14 @@ export function NavMenu({ links, signedIn, name, needsRole }: { links: NavLink[]
   const signOut = (
     <form action="/auth/signout" method="post">
       <button type="submit" className="btn-ghost btn-sm">
-        <LogOut className="h-4 w-4" aria-hidden /> Sign out
+        <LogOut className="h-4 w-4" aria-hidden /> {t.nav.signOut}
       </button>
     </form>
   );
 
   return (
     <>
-      <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+      <nav aria-label={t.nav.main} className="hidden items-center gap-1 lg:flex">
         {links.map((l) => (
           <Link
             key={l.href}
@@ -51,36 +54,37 @@ export function NavMenu({ links, signedIn, name, needsRole }: { links: NavLink[]
         ))}
         {needsRole && (
           <Link href="/onboarding/role" className="rounded-full px-3.5 py-2 text-sm font-semibold text-saffron hover:bg-sand">
-            Finish setup
+            {t.nav.finishSetup}
           </Link>
         )}
+        <LanguageSwitcher compact className="ml-1" />
         <span className="mx-2 h-6 w-px bg-line" aria-hidden />
         {signedIn ? (
           <div className="flex items-center gap-2">
-            {name && <span className="max-w-40 truncate text-xs text-muted">{name}</span>}
+            {name && <span className="hidden max-w-36 truncate text-xs text-muted xl:inline">{name}</span>}
             {signOut}
           </div>
         ) : (
           <Link href={`/login?next=${encodeURIComponent(pathname || '/')}`} className="btn-primary btn-sm">
-            <LogIn className="h-4 w-4" aria-hidden /> Sign in
+            <LogIn className="h-4 w-4" aria-hidden /> {t.nav.signIn}
           </Link>
         )}
       </nav>
 
       <button
         type="button"
-        className="btn-ghost btn-sm md:hidden"
+        className="btn-ghost btn-sm lg:hidden"
         aria-expanded={open}
         aria-controls="mobile-nav"
         onClick={() => setOpen((v) => !v)}
       >
         {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        <span className="sr-only">{open ? 'Close menu' : 'Open menu'}</span>
+        <span className="sr-only">{open ? t.nav.closeMenu : t.nav.openMenu}</span>
       </button>
 
       {open && (
-        <div id="mobile-nav" className="absolute inset-x-0 top-16 border-b border-line bg-parchment px-4 pt-2 pb-4 shadow-lg md:hidden">
-          <nav aria-label="Mobile" className="flex flex-col">
+        <div id="mobile-nav" className="absolute inset-x-0 top-16 border-b border-line bg-parchment px-4 pt-2 pb-4 shadow-lg lg:hidden">
+          <nav aria-label={t.nav.mobile} className="flex flex-col">
             {links.map((l) => (
               <Link
                 key={l.href}
@@ -93,9 +97,13 @@ export function NavMenu({ links, signedIn, name, needsRole }: { links: NavLink[]
             ))}
             {needsRole && (
               <Link href="/onboarding/role" className="rounded-xl px-3 py-3 font-semibold text-saffron">
-                Finish setup
+                {t.nav.finishSetup}
               </Link>
             )}
+            <div className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-3">
+              <span className="text-sm font-semibold text-sandalwood-soft">{t.common.language}</span>
+              <LanguageSwitcher />
+            </div>
             <div className="mt-2 border-t border-line pt-3">
               {signedIn ? (
                 <div className="flex items-center justify-between gap-2">
@@ -104,7 +112,7 @@ export function NavMenu({ links, signedIn, name, needsRole }: { links: NavLink[]
                 </div>
               ) : (
                 <Link href={`/login?next=${encodeURIComponent(pathname || '/')}`} className="btn-primary w-full">
-                  <LogIn className="h-4 w-4" aria-hidden /> Sign in
+                  <LogIn className="h-4 w-4" aria-hidden /> {t.nav.signIn}
                 </Link>
               )}
             </div>

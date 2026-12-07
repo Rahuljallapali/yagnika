@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { PackageCheck } from 'lucide-react';
-import { SAMAGRI_ORDER_STATUS_META, type SamagriOrder } from '@yagnika/shared';
+import { SAMAGRI_ORDER_STATUS_META_I18N, type SamagriOrder } from '@yagnika/shared';
+import { useI18n } from '@/lib/i18n/client';
 import { createClient } from '@/lib/supabase/client';
 import { OrderItemsTable, OrderStatusBadge, OrderTotals, type OrderWithItems } from '@/components/samagri/OrderParts';
 
@@ -11,6 +12,7 @@ import { OrderItemsTable, OrderStatusBadge, OrderTotals, type OrderWithItems } f
  * delivered when the pooja completes, cancelled with the booking — kept live via realtime.
  */
 export function KitOrderCard({ initialOrder, audience }: { initialOrder: OrderWithItems; audience: 'devotee' | 'priest' }) {
+  const { locale, t, plural } = useI18n();
   const [order, setOrder] = useState<OrderWithItems>(initialOrder);
 
   useEffect(() => {
@@ -32,10 +34,10 @@ export function KitOrderCard({ initialOrder, audience }: { initialOrder: OrderWi
         <div>
           <h2 id={`kit-${order.id}`} className="flex items-center gap-2 text-base font-bold">
             <PackageCheck className="h-4 w-4 text-saffron" aria-hidden />
-            {audience === 'devotee' ? 'Samagri kit — Pandit brings' : 'Samagri kit to bring'}
+            {audience === 'devotee' ? t.orders.kitDevotee : t.orders.kitPriest}
           </h2>
           <p className="text-xs text-muted">
-            {order.order_code} · {count} item{count === 1 ? '' : 's'} · {SAMAGRI_ORDER_STATUS_META[order.status].hint}
+            {order.order_code} · {plural(count, t.common.items)} · {SAMAGRI_ORDER_STATUS_META_I18N[locale][order.status].hint}
           </p>
         </div>
         <OrderStatusBadge status={order.status} />
@@ -44,7 +46,7 @@ export function KitOrderCard({ initialOrder, audience }: { initialOrder: OrderWi
       <div className="mt-3 border-t border-line pt-3">
         <OrderTotals order={order} />
         <p className="mt-2 text-xs text-muted">
-          {audience === 'devotee' ? 'Included in your booking total.' : 'The kit amount is included in the devotee’s booking total.'}
+          {audience === 'devotee' ? t.orders.kitIncludedDevotee : t.orders.kitIncludedPriest}
         </p>
       </div>
     </section>

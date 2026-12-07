@@ -3,6 +3,7 @@
 import { BookOpen, Check, Languages, MapPin, ScrollText, Star } from 'lucide-react';
 import type { NearbyPriest, PriestPublic } from '@yagnika/shared';
 import { cn, initials } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n/client';
 
 export function PriestAvatar({ name, url, size = 56 }: { name: string; url: string | null; size?: number }) {
   if (url) {
@@ -21,7 +22,8 @@ export function PriestAvatar({ name, url, size = 56 }: { name: string; url: stri
 }
 
 export function RatingInline({ avg, count }: { avg: number; count: number }) {
-  if (!count) return <span className="text-xs font-semibold text-gold-deep">New on Yagnika</span>;
+  const { t } = useI18n();
+  if (!count) return <span className="text-xs font-semibold text-gold-deep">{t.priestCard.newOn}</span>;
   return (
     <span className="inline-flex items-center gap-1 text-sm font-semibold text-sandalwood">
       <Star className="h-4 w-4 fill-gold text-gold" aria-hidden />
@@ -41,6 +43,7 @@ export function PriestCard({
   onSelect?: () => void;
   onViewProfile?: () => void;
 }) {
+  const { t, fmt } = useI18n();
   return (
     <div className={cn('card-arch flex flex-col px-4 pt-6 pb-4 transition', selected && 'border-saffron ring-4 ring-saffron/20')}>
       <div className="flex gap-3">
@@ -51,7 +54,7 @@ export function PriestCard({
             <RatingInline avg={priest.rating_avg} count={priest.rating_count} />
             {typeof priest.distance_km === 'number' && (
               <span className="inline-flex items-center gap-1 text-sm text-sandalwood-soft">
-                <MapPin className="h-3.5 w-3.5 text-saffron" aria-hidden /> {Number(priest.distance_km).toFixed(1)} km away
+                <MapPin className="h-3.5 w-3.5 text-saffron" aria-hidden /> {fmt(t.common.kmAway, { n: Number(priest.distance_km).toFixed(1) })}
               </span>
             )}
           </div>
@@ -60,44 +63,45 @@ export function PriestCard({
       <dl className="mt-3 space-y-1.5 text-sm text-sandalwood-soft">
         {priest.vedic_qualification && (
           <div className="flex gap-2">
-            <dt className="sr-only">Qualification / Shakha</dt>
+            <dt className="sr-only">{t.priestCard.qualification}</dt>
             <ScrollText className="mt-0.5 h-4 w-4 shrink-0 text-gold-deep" aria-hidden />
             <dd>{priest.vedic_qualification}</dd>
           </div>
         )}
         {priest.vedic_school && (
           <div className="flex gap-2">
-            <dt className="sr-only">Pathshala</dt>
+            <dt className="sr-only">{t.priestCard.pathshala}</dt>
             <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-gold-deep" aria-hidden />
             <dd className="line-clamp-1">{priest.vedic_school}</dd>
           </div>
         )}
         {priest.languages.length > 0 && (
           <div className="flex gap-2">
-            <dt className="sr-only">Languages</dt>
+            <dt className="sr-only">{t.priestCard.languages}</dt>
             <Languages className="mt-0.5 h-4 w-4 shrink-0 text-gold-deep" aria-hidden />
-            <dd>{priest.languages.join(', ')}</dd>
+            <dd>{priest.languages.map((l) => t.priestForm.languageNames[l] ?? l).join(', ')}</dd>
           </div>
         )}
       </dl>
       <p className="mt-2 text-xs text-muted">
-        {priest.years_experience} yrs experience · {priest.completed_count} poojas on Yagnika{priest.gotra ? ` · ${priest.gotra} gotra` : ''}
+        {fmt(t.priestCard.experience, { years: priest.years_experience })} · {fmt(t.priestCard.poojasDone, { n: priest.completed_count })}
+        {priest.gotra ? ` · ${fmt(t.priestCard.gotra, { gotra: priest.gotra })}` : ''}
       </p>
       {(onSelect || onViewProfile) && (
         <div className="mt-4 flex gap-2">
           {onViewProfile && (
             <button type="button" className="btn-outline btn-sm flex-1" onClick={onViewProfile}>
-              View profile
+              {t.priestCard.viewProfile}
             </button>
           )}
           {onSelect && (
             <button type="button" className={cn(selected ? 'btn-primary' : 'btn-outline', 'btn-sm flex-1')} aria-pressed={selected} onClick={onSelect}>
               {selected ? (
                 <>
-                  <Check className="h-4 w-4" aria-hidden /> Selected
+                  <Check className="h-4 w-4" aria-hidden /> {t.priestCard.selected}
                 </>
               ) : (
-                'Choose'
+                t.priestCard.choose
               )}
             </button>
           )}

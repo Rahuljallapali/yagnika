@@ -1,7 +1,8 @@
 'use client';
 
 import { useId } from 'react';
-import { brand, logoMark } from '@yagnika/shared';
+import { BRAND_NAME, brand, logoMark } from '@yagnika/shared';
+import { useI18n } from '@/lib/i18n/client';
 import { cn } from '@/lib/utils';
 
 /** The Yagnika diya mark, drawn from the shared `logoMark` geometry (identical to mobile). */
@@ -60,15 +61,18 @@ export function LogoMark({ size = 40, className, title = brand.name }: { size?: 
 }
 
 export function Logo({ size = 40, className, showTagline = false }: { size?: number; className?: string; showTagline?: boolean }) {
+  const { locale, t } = useI18n();
   return (
     <span className={cn('inline-flex items-center gap-2.5', className)}>
       <LogoMark size={size} title={null} />
       <span className="flex flex-col leading-none">
-        <span className="font-heading text-xl font-bold tracking-[0.18em] text-vermilion">{brand.name.toUpperCase()}</span>
+        <span lang="en" className="font-[family-name:var(--font-cinzel)] text-xl font-bold tracking-[0.18em] text-vermilion">
+          {brand.name.toUpperCase()}
+        </span>
         {showTagline ? (
-          <span className="mt-1 text-[10px] font-semibold tracking-[0.2em] text-gold-deep uppercase">{brand.tagline}</span>
+          <span className="mt-1 text-[10px] font-semibold tracking-[0.2em] text-gold-deep uppercase">{t.brand.tagline}</span>
         ) : (
-          <span className="mt-0.5 font-deva text-xs text-sandalwood-soft">{brand.nameDevanagari}</span>
+          <span className="mt-0.5 font-deva text-xs text-sandalwood-soft">{locale === 'en' ? brand.nameDevanagari : BRAND_NAME[locale]}</span>
         )}
       </span>
       <span className="sr-only">{brand.name}</span>

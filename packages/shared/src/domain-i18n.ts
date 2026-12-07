@@ -1,0 +1,221 @@
+/**
+ * Translations of shared domain labels (statuses, payment purposes, errors, muhurat reasons).
+ * English originals live next to their definitions (booking.ts, cart.ts, muhurat.ts); these
+ * tables add Telugu and Hindi. Use the `*_I18N[locale]` tables or the helper functions.
+ */
+import {
+  BOOKING_STATUS_META,
+  PAYMENT_PURPOSE_LABEL,
+  PAYMENT_STATUS_LABEL,
+  RPC_ERROR_MESSAGES,
+  SAMAGRI_OPTION_LABEL,
+  VERIFICATION_LABEL,
+} from './booking';
+import { SAMAGRI_ORDER_STATUS_META } from './cart';
+import type { Locale } from './i18n';
+import type { MuhuratQuality, MuhuratReason } from './muhurat';
+import type { BookingPaymentStatus, BookingStatus, PaymentPurpose, SamagriOption, SamagriOrderStatus, VerificationStatus } from './types';
+
+type StatusMeta = (typeof BOOKING_STATUS_META)[BookingStatus];
+
+export const BOOKING_STATUS_META_I18N: Record<Locale, Record<BookingStatus, StatusMeta>> = {
+  en: BOOKING_STATUS_META,
+  te: {
+    PENDING: { label: 'పండితుని కోసం వెతుకుతున్నాం', devoteeHint: 'మీ దగ్గరలోని ధృవీకరించిన పండితుని ఎంపిక చేస్తున్నాం.', priestHint: 'అంగీకారం కోసం వేచి ఉంది.', tone: 'waiting' },
+    ACCEPTED: { label: 'పండితులు నిర్ధారించారు', devoteeHint: 'పండితులు అంగీకరించారు. రాక OTP సిద్ధంగా ఉంచుకోండి.', priestHint: 'ముహూర్త వివరాలు సమన్వయం చేసి, ఆ రోజు ప్రయాణం ప్రారంభించండి.', tone: 'active' },
+    PRIEST_EN_ROUTE: { label: 'పండితులు బయలుదేరారు', devoteeHint: 'పండితులు వచ్చినప్పుడే 4-అంకెల OTP చెప్పండి.', priestHint: 'చేరుకున్నాక భక్తుని నుండి 4-అంకెల OTP అడగండి.', tone: 'active' },
+    IN_PROGRESS: { label: 'పూజ జరుగుతోంది', devoteeHint: 'పవిత్ర కార్యక్రమం జరుగుతోంది.', priestHint: 'పూజ, హారతి పూర్తయ్యాక పూర్తి అని గుర్తించండి.', tone: 'live' },
+    COMPLETED: { label: 'పూజ పూర్తయింది', devoteeHint: 'శుభాశీస్సులు. పండితునికి రేటింగ్ ఇచ్చి దక్షిణ సమర్పించండి.', priestHint: 'పూర్తయింది. దక్షిణ మీ ఆదాయంలో చేరుతుంది.', tone: 'done' },
+    CANCELLED: { label: 'రద్దు చేయబడింది', devoteeHint: 'ఈ బుకింగ్ రద్దు చేయబడింది.', priestHint: 'ఈ బుకింగ్ రద్దు చేయబడింది.', tone: 'cancelled' },
+  },
+  hi: {
+    PENDING: { label: 'पंडित जी की खोज जारी', devoteeHint: 'हम आपके पास के सत्यापित पंडित जी को चुन रहे हैं।', priestHint: 'स्वीकृति की प्रतीक्षा है।', tone: 'waiting' },
+    ACCEPTED: { label: 'पंडित जी पुष्ट', devoteeHint: 'पंडित जी ने स्वीकार कर लिया है। आगमन OTP तैयार रखें।', priestHint: 'मुहूर्त का विवरण तय करें और उस दिन यात्रा शुरू करें।', tone: 'active' },
+    PRIEST_EN_ROUTE: { label: 'पंडित जी रास्ते में हैं', devoteeHint: 'पंडित जी के पहुँचने पर ही 4 अंकों का OTP बताएँ।', priestHint: 'पहुँचने पर भक्त से 4 अंकों का OTP माँगें।', tone: 'active' },
+    IN_PROGRESS: { label: 'पूजा चल रही है', devoteeHint: 'पवित्र अनुष्ठान चल रहा है।', priestHint: 'पूजा और आरती पूर्ण होने पर पूर्ण चिह्नित करें।', tone: 'live' },
+    COMPLETED: { label: 'पूजा सम्पन्न', devoteeHint: 'आप पर आशीर्वाद बना रहे। पंडित जी को रेटिंग दें और दक्षिणा अर्पित करें।', priestHint: 'सम्पन्न। दक्षिणा आपकी आय में जुड़ जाएगी।', tone: 'done' },
+    CANCELLED: { label: 'रद्द', devoteeHint: 'यह बुकिंग रद्द कर दी गई है।', priestHint: 'यह बुकिंग रद्द कर दी गई है।', tone: 'cancelled' },
+  },
+};
+
+export const PAYMENT_STATUS_LABEL_I18N: Record<Locale, Record<BookingPaymentStatus, string>> = {
+  en: PAYMENT_STATUS_LABEL,
+  te: { UNPAID: 'చెల్లించలేదు', ADVANCE_PAID: 'అడ్వాన్స్ చెల్లించారు', PAID: 'పూర్తిగా చెల్లించారు' },
+  hi: { UNPAID: 'भुगतान बाकी', ADVANCE_PAID: 'अग्रिम भुगतान हुआ', PAID: 'पूर्ण भुगतान' },
+};
+
+export const PAYMENT_PURPOSE_LABEL_I18N: Record<Locale, Record<PaymentPurpose, string>> = {
+  en: PAYMENT_PURPOSE_LABEL,
+  te: { PRIEST_ONBOARDING: 'పండితుల నమోదు రుసుము', BOOKING_ADVANCE: 'బుకింగ్ అడ్వాన్స్', BOOKING_BALANCE: 'బుకింగ్ బాకీ', DAKSHINA_TIP: 'దక్షిణ', SAMAGRI_ORDER: 'సామగ్రి ఆర్డర్' },
+  hi: { PRIEST_ONBOARDING: 'पंडित पंजीकरण शुल्क', BOOKING_ADVANCE: 'बुकिंग अग्रिम', BOOKING_BALANCE: 'बुकिंग शेष राशि', DAKSHINA_TIP: 'दक्षिणा', SAMAGRI_ORDER: 'सामग्री ऑर्डर' },
+};
+
+export const SAMAGRI_OPTION_LABEL_I18N: Record<Locale, Record<SamagriOption, string>> = {
+  en: SAMAGRI_OPTION_LABEL,
+  te: { SELF: 'భక్తులే సామగ్రి ఏర్పాటు చేస్తారు', KIT: 'పండితులు సామగ్రి కిట్ తెస్తారు' },
+  hi: { SELF: 'भक्त स्वयं सामग्री की व्यवस्था करेंगे', KIT: 'पंडित जी सामग्री किट लाएँगे' },
+};
+
+export const VERIFICATION_LABEL_I18N: Record<Locale, Record<VerificationStatus, string>> = {
+  en: VERIFICATION_LABEL,
+  te: { PENDING: 'పరిశీలనలో ఉంది', APPROVED: 'ధృవీకరించబడింది', REJECTED: 'తిరస్కరించబడింది' },
+  hi: { PENDING: 'समीक्षा में', APPROVED: 'सत्यापित', REJECTED: 'अस्वीकृत' },
+};
+
+export const SAMAGRI_ORDER_STATUS_META_I18N: Record<Locale, Record<SamagriOrderStatus, { label: string; hint: string }>> = {
+  en: SAMAGRI_ORDER_STATUS_META,
+  te: {
+    PENDING_PAYMENT: { label: 'చెల్లింపు కోసం వేచి ఉంది', hint: 'ఆర్డర్ ఇవ్వడానికి చెల్లింపు పూర్తి చేయండి.' },
+    PLACED: { label: 'ఆర్డర్ ఇవ్వబడింది', hint: 'మీ సామగ్రి సిద్ధం చేస్తున్నాం.' },
+    PACKED: { label: 'ప్యాక్ చేయబడింది', hint: 'మీ సామగ్రి ప్యాక్ చేసి పంపడానికి సిద్ధంగా ఉంది.' },
+    OUT_FOR_DELIVERY: { label: 'డెలివరీకి బయలుదేరింది', hint: 'మీ సామగ్రి దారిలో ఉంది.' },
+    DELIVERED: { label: 'అందజేయబడింది', hint: 'అందజేయబడింది. మీ పూజ శుభప్రదం కావాలి.' },
+    CANCELLED: { label: 'రద్దు చేయబడింది', hint: 'ఈ ఆర్డర్ రద్దు చేయబడింది.' },
+  },
+  hi: {
+    PENDING_PAYMENT: { label: 'भुगतान की प्रतीक्षा', hint: 'ऑर्डर देने के लिए भुगतान पूरा करें।' },
+    PLACED: { label: 'ऑर्डर हो गया', hint: 'हम आपकी सामग्री तैयार कर रहे हैं।' },
+    PACKED: { label: 'पैक हो गया', hint: 'आपकी सामग्री पैक होकर भेजने के लिए तैयार है।' },
+    OUT_FOR_DELIVERY: { label: 'डिलीवरी के लिए निकला', hint: 'आपकी सामग्री रास्ते में है।' },
+    DELIVERED: { label: 'पहुँचा दिया गया', hint: 'पहुँचा दिया गया। आपकी पूजा मंगलमय हो।' },
+    CANCELLED: { label: 'रद्द', hint: 'यह ऑर्डर रद्द कर दिया गया है।' },
+  },
+};
+
+export const MUHURAT_REASON_LABELS: Record<Locale, Record<MuhuratReason, string>> = {
+  en: { SHUBHA: 'Shubha samay', RAHU: 'Rahu Kaal', YAMAGANDA: 'Yamaganda kaal', GULIKA: 'Gulika kaal', ABHIJIT: 'Includes Abhijit Muhurat', BRAHMA: 'Near Brahma Muhurat', BEFORE_RAHU: 'Begins before Rahu Kaal' },
+  te: { SHUBHA: 'శుభ సమయం', RAHU: 'రాహుకాలం', YAMAGANDA: 'యమగండం', GULIKA: 'గుళిక కాలం', ABHIJIT: 'అభిజిత్ ముహూర్తం కలిసి ఉంది', BRAHMA: 'బ్రహ్మ ముహూర్తానికి సమీపం', BEFORE_RAHU: 'రాహుకాలానికి ముందు ప్రారంభం' },
+  hi: { SHUBHA: 'शुभ समय', RAHU: 'राहु काल', YAMAGANDA: 'यमगण्ड काल', GULIKA: 'गुलिक काल', ABHIJIT: 'अभिजित मुहूर्त सहित', BRAHMA: 'ब्रह्म मुहूर्त के निकट', BEFORE_RAHU: 'राहु काल से पहले आरम्भ' },
+};
+
+export const MUHURAT_QUALITY_LABELS: Record<Locale, Record<MuhuratQuality, string>> = {
+  en: { AUSPICIOUS: 'Auspicious', GOOD: 'Good', AVOID: 'Avoid' },
+  te: { AUSPICIOUS: 'శుభప్రదం', GOOD: 'మంచిది', AVOID: 'వద్దు' },
+  hi: { AUSPICIOUS: 'शुभ', GOOD: 'अच्छा', AVOID: 'वर्जित' },
+};
+
+/** Panchang period names used next to times in widgets. */
+export const PANCHANG_LABELS: Record<Locale, Record<'tithi' | 'nakshatra' | 'yoga' | 'karana' | 'vara' | 'paksha' | 'sunrise' | 'sunset' | 'rahuKaal' | 'yamaganda' | 'gulika' | 'abhijit' | 'brahma' | 'moonRashi' | 'sunRashi' | 'until' | 'panchangam', string>> = {
+  en: { tithi: 'Tithi', nakshatra: 'Nakshatra', yoga: 'Yoga', karana: 'Karana', vara: 'Vaaram', paksha: 'Paksha', sunrise: 'Sunrise', sunset: 'Sunset', rahuKaal: 'Rahu Kaal', yamaganda: 'Yamaganda', gulika: 'Gulika Kaal', abhijit: 'Abhijit Muhurat', brahma: 'Brahma Muhurat', moonRashi: 'Moon Rashi', sunRashi: 'Sun Rashi', until: 'until', panchangam: 'Panchangam' },
+  te: { tithi: 'తిథి', nakshatra: 'నక్షత్రం', yoga: 'యోగం', karana: 'కరణం', vara: 'వారం', paksha: 'పక్షం', sunrise: 'సూర్యోదయం', sunset: 'సూర్యాస్తమయం', rahuKaal: 'రాహుకాలం', yamaganda: 'యమగండం', gulika: 'గుళిక కాలం', abhijit: 'అభిజిత్ ముహూర్తం', brahma: 'బ్రహ్మ ముహూర్తం', moonRashi: 'చంద్ర రాశి', sunRashi: 'సూర్య రాశి', until: 'వరకు', panchangam: 'పంచాంగం' },
+  hi: { tithi: 'तिथि', nakshatra: 'नक्षत्र', yoga: 'योग', karana: 'करण', vara: 'वार', paksha: 'पक्ष', sunrise: 'सूर्योदय', sunset: 'सूर्यास्त', rahuKaal: 'राहु काल', yamaganda: 'यमगण्ड', gulika: 'गुलिक काल', abhijit: 'अभिजित मुहूर्त', brahma: 'ब्रह्म मुहूर्त', moonRashi: 'चंद्र राशि', sunRashi: 'सूर्य राशि', until: 'तक', panchangam: 'पंचांग' },
+};
+
+const RPC_ERROR_MESSAGES_TE: Record<string, string> = {
+  NOT_AUTHENTICATED: 'కొనసాగడానికి దయచేసి సైన్ ఇన్ చేయండి.',
+  ROLE_ALREADY_SET: 'మీ ఖాతా రకం ఇప్పటికే నిర్ణయించబడింది.',
+  INVALID_ROLE: 'దయచేసి భక్తులు లేదా పండితులు ఎంచుకోండి.',
+  NOT_A_PRIEST: 'ఈ సౌకర్యం పండితులకు మాత్రమే.',
+  NOT_A_DEVOTEE: 'భక్తుల ఖాతాలు మాత్రమే పూజలు బుక్ చేయగలవు.',
+  PRIEST_NOT_ACTIVE: 'మీ పండిత ఖాతా ఇంకా యాక్టివ్ కాలేదు. చెల్లింపు, ధృవీకరణ పూర్తి చేయండి.',
+  PRIEST_PROFILE_MISSING: 'దయచేసి ముందుగా మీ పండిత ప్రొఫైల్ పూర్తి చేయండి.',
+  POOJA_NOT_FOUND: 'ఈ పూజ ప్రస్తుతం అందుబాటులో లేదు.',
+  INVALID_SCHEDULE: 'కనీసం 2 గంటల తర్వాతి ముహూర్తం ఎంచుకోండి.',
+  INVALID_PHONE: 'సరైన 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి.',
+  INVALID_PINCODE: 'సరైన 6 అంకెల పిన్‌కోడ్ ఇవ్వండి.',
+  INVALID_ADDRESS: 'పూర్తి చిరునామా ఇవ్వండి.',
+  PRIEST_UNAVAILABLE: 'ఈ పండితులు మీ ప్రాంతానికి అందుబాటులో లేరు. ఆటో-అసైన్ ప్రయత్నించండి.',
+  BOOKING_NOT_FOUND: 'బుకింగ్ కనబడలేదు.',
+  BOOKING_NOT_AVAILABLE: 'ఈ లీడ్ ఇప్పటికే తీసుకోబడింది లేదా అందుబాటులో లేదు.',
+  SCHEDULE_CONFLICT: 'ఈ సమయంలో మీకు ఇప్పటికే మరో బుకింగ్ ఉంది.',
+  INVALID_STATUS: 'ప్రస్తుత దశలో ఈ చర్య అనుమతించబడదు.',
+  INVALID_OTP: 'OTP తప్పు. భక్తులను మళ్లీ అడగండి.',
+  OTP_LOCKED: 'చాలా సార్లు తప్పు ప్రయత్నాలు. కొత్త OTP సృష్టించమని భక్తులను అడగండి.',
+  OTP_MISSING: 'ఈ బుకింగ్‌కు రాక OTP లేదు. కొత్తది సృష్టించమని భక్తులను అడగండి.',
+  CONTACT_LOCKED: 'పండితులు బుకింగ్ అంగీకరించిన తర్వాతే సంప్రదింపు వివరాలు కనిపిస్తాయి.',
+  ALREADY_REVIEWED: 'ఈ పూజకు మీరు ఇప్పటికే సమీక్ష ఇచ్చారు.',
+  INVALID_RATING: 'రేటింగ్ 1 నుండి 5 మధ్య ఉండాలి.',
+  FORBIDDEN: 'ఈ చర్యకు మీకు అనుమతి లేదు.',
+  INVALID_RADIUS: 'సేవా పరిధి 1 నుండి 200 కి.మీ. మధ్య ఉండాలి.',
+  INVALID_LOCATION: 'సరైన స్థానాన్ని ఎంచుకోండి.',
+  EMPTY_CART: 'కనీసం ఒక సామగ్రి వస్తువును ఎంచుకోండి.',
+  INVALID_CART: 'మీ కార్ట్ చదవలేకపోయాం. వస్తువులను పరిశీలించి మళ్లీ ప్రయత్నించండి.',
+  ITEM_UNAVAILABLE: 'మీ కార్ట్‌లోని కొన్ని వస్తువులు ఇప్పుడు అందుబాటులో లేవు. దయచేసి కార్ట్ పరిశీలించండి.',
+  ORDER_NOT_FOUND: 'ఆర్డర్ కనబడలేదు.',
+  ALREADY_PAID: 'దీనికి ఇప్పటికే చెల్లించారు.',
+  INVALID_AMOUNT: '₹11 నుండి ₹50,000 మధ్య దక్షిణ మొత్తం ఇవ్వండి.',
+  INVALID_REQUEST: 'అభ్యర్థనలో ఏదో లోపం ఉంది. మళ్లీ ప్రయత్నించండి.',
+  PAYMENT_INIT_FAILED: 'చెల్లింపు ప్రారంభించలేకపోయాం. కొద్దిసేపటి తర్వాత ప్రయత్నించండి.',
+};
+
+const RPC_ERROR_MESSAGES_HI: Record<string, string> = {
+  NOT_AUTHENTICATED: 'आगे बढ़ने के लिए कृपया साइन इन करें।',
+  ROLE_ALREADY_SET: 'आपका खाता प्रकार पहले से तय है।',
+  INVALID_ROLE: 'कृपया भक्त या पंडित चुनें।',
+  NOT_A_PRIEST: 'यह सुविधा केवल पंडितों के लिए है।',
+  NOT_A_DEVOTEE: 'केवल भक्त खाते ही पूजा बुक कर सकते हैं।',
+  PRIEST_NOT_ACTIVE: 'आपका पंडित खाता अभी सक्रिय नहीं है। भुगतान और सत्यापन पूरा करें।',
+  PRIEST_PROFILE_MISSING: 'कृपया पहले अपनी पंडित प्रोफ़ाइल पूरी करें।',
+  POOJA_NOT_FOUND: 'यह पूजा अब उपलब्ध नहीं है।',
+  INVALID_SCHEDULE: 'कृपया अभी से कम से कम 2 घंटे बाद का मुहूर्त चुनें।',
+  INVALID_PHONE: 'कृपया सही 10 अंकों का मोबाइल नंबर दें।',
+  INVALID_PINCODE: 'कृपया सही 6 अंकों का पिनकोड दें।',
+  INVALID_ADDRESS: 'कृपया पूरा पता दें।',
+  PRIEST_UNAVAILABLE: 'ये पंडित जी आपके क्षेत्र में उपलब्ध नहीं हैं। ऑटो-असाइन आज़माएँ।',
+  BOOKING_NOT_FOUND: 'बुकिंग नहीं मिली।',
+  BOOKING_NOT_AVAILABLE: 'यह लीड पहले ही ले ली गई है या अब उपलब्ध नहीं है।',
+  SCHEDULE_CONFLICT: 'इस समय पर आपकी पहले से एक बुकिंग है।',
+  INVALID_STATUS: 'वर्तमान चरण में यह क्रिया संभव नहीं है।',
+  INVALID_OTP: 'गलत OTP। भक्त से फिर पूछें।',
+  OTP_LOCKED: 'बहुत अधिक गलत प्रयास। भक्त से नया OTP बनाने को कहें।',
+  OTP_MISSING: 'इस बुकिंग का आगमन OTP नहीं है। भक्त से नया बनाने को कहें।',
+  CONTACT_LOCKED: 'पंडित जी के बुकिंग स्वीकार करने के बाद ही संपर्क विवरण दिखेंगे।',
+  ALREADY_REVIEWED: 'आप इस पूजा की समीक्षा पहले ही कर चुके हैं।',
+  INVALID_RATING: 'रेटिंग 1 से 5 के बीच होनी चाहिए।',
+  FORBIDDEN: 'आपको यह करने की अनुमति नहीं है।',
+  INVALID_RADIUS: 'सेवा क्षेत्र 1 से 200 कि.मी. के बीच होना चाहिए।',
+  INVALID_LOCATION: 'कृपया सही स्थान चुनें।',
+  EMPTY_CART: 'कम से कम एक सामग्री चुनें।',
+  INVALID_CART: 'आपकी कार्ट पढ़ी नहीं जा सकी। सामान जाँचकर फिर प्रयास करें।',
+  ITEM_UNAVAILABLE: 'आपकी कार्ट की कुछ वस्तुएँ अब उपलब्ध नहीं हैं। कृपया कार्ट जाँचें।',
+  ORDER_NOT_FOUND: 'ऑर्डर नहीं मिला।',
+  ALREADY_PAID: 'इसका भुगतान पहले ही हो चुका है।',
+  INVALID_AMOUNT: 'कृपया ₹11 से ₹50,000 के बीच दक्षिणा राशि दें।',
+  INVALID_REQUEST: 'अनुरोध में कुछ कमी थी। कृपया फिर प्रयास करें।',
+  PAYMENT_INIT_FAILED: 'भुगतान शुरू नहीं हो सका। कृपया थोड़ी देर बाद प्रयास करें।',
+};
+
+export const RPC_ERROR_MESSAGES_I18N: Record<Locale, Record<string, string>> = {
+  en: RPC_ERROR_MESSAGES,
+  te: RPC_ERROR_MESSAGES_TE,
+  hi: RPC_ERROR_MESSAGES_HI,
+};
+
+/** Common Supabase Auth messages (matched on the English text / error code Supabase returns). */
+const AUTH_ERRORS: Array<{ match: RegExp; text: Record<Locale, string> }> = [
+  {
+    match: /otp_expired|expired or is invalid|token has expired/i,
+    text: { en: 'That code has expired or is incorrect. Please request a new one.', te: 'ఆ కోడ్ గడువు ముగిసింది లేదా తప్పు. దయచేసి కొత్త కోడ్ పొందండి.', hi: 'यह कोड समाप्त हो गया है या गलत है। कृपया नया कोड मँगाएँ।' },
+  },
+  {
+    match: /over_email_send_rate_limit|email rate limit/i,
+    text: { en: 'Too many emails were sent recently. Please wait a few minutes and try again.', te: 'ఇటీవల చాలా ఈమెయిల్స్ పంపబడ్డాయి. కొన్ని నిమిషాలు ఆగి మళ్లీ ప్రయత్నించండి.', hi: 'हाल में बहुत अधिक ईमेल भेजे गए हैं। कुछ मिनट रुककर फिर प्रयास करें।' },
+  },
+  {
+    match: /only request this after|over_request_rate_limit|rate limit/i,
+    text: { en: 'Please wait a minute before requesting another code.', te: 'మరో కోడ్ కోసం ఒక నిమిషం ఆగండి.', hi: 'दूसरा कोड मँगाने से पहले एक मिनट रुकें।' },
+  },
+  {
+    match: /sms_send_failed|phone provider|unsupported phone provider/i,
+    text: { en: 'SMS sign-in is not available right now. Please use Email or Google.', te: 'ప్రస్తుతం SMS సైన్ ఇన్ అందుబాటులో లేదు. ఈమెయిల్ లేదా Google ఉపయోగించండి.', hi: 'अभी SMS साइन-इन उपलब्ध नहीं है। कृपया ईमेल या Google का उपयोग करें।' },
+  },
+];
+
+/** Localised friendly error for an RPC / edge-function / auth error (falls back to the raw message). */
+export function friendlyErrorI18n(err: unknown, locale: Locale): string {
+  const raw =
+    typeof err === 'string'
+      ? err
+      : err && typeof err === 'object' && 'message' in err
+        ? String((err as { message: unknown }).message)
+        : err && typeof err === 'object' && 'error' in err
+          ? String((err as { error: unknown }).error)
+          : '';
+  const code0 = err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : '';
+  const table = RPC_ERROR_MESSAGES_I18N[locale];
+  const code = Object.keys(table).find((k) => raw.includes(k));
+  if (code) return table[code];
+  const auth = AUTH_ERRORS.find((a) => a.match.test(raw) || (code0 && a.match.test(code0)));
+  if (auth) return auth.text[locale];
+  return raw || { en: 'Something went wrong', te: 'ఏదో పొరపాటు జరిగింది', hi: 'कुछ गलत हो गया' }[locale];
+}

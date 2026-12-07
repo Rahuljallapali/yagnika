@@ -6,7 +6,6 @@ import { ArrowRight, ShoppingBasket, Truck, UserRoundCheck } from 'lucide-react'
 import {
   cartTotals,
   computeQuote,
-  formatDuration,
   formatINR,
   type CartLine,
   type PlatformSettings,
@@ -15,6 +14,9 @@ import {
   type SamagriItem,
 } from '@yagnika/shared';
 import { usePoojaCart } from '@/lib/cart';
+import { samagriCategoryLabel } from '@yagnika/shared';
+import { useI18n } from '@/lib/i18n/client';
+import { formatDurationL } from '@/lib/i18n/format';
 import { CartEditor } from '@/components/samagri/CartEditor';
 import { SamagriActions } from '@/components/pooja/SamagriActions';
 import { PriceBreakdown } from '@/components/pooja/PriceBreakdown';
@@ -38,7 +40,10 @@ export function PoojaDetailClient({
   settings: Settings;
   children: ReactNode;
 }) {
+  const { locale, t, fmt } = useI18n();
   const cart = usePoojaCart(pooja.slug, defaultCart, catalog);
+  // Items Yagnika doesn't sell (price 0): the devotee keeps them ready at home.
+  const keepReady = groups.flatMap((g) => g.items.filter((i) => i.price <= 0));
   const totals = useMemo(() => cartTotals(cart.lines, settings, false), [cart.lines, settings]);
   const hasItems = totals.itemCount > 0;
   const quote = useMemo(
@@ -60,15 +65,15 @@ export function PoojaDetailClient({
         tabIndex={hasItems ? undefined : -1}
         onClick={(e) => !hasItems && e.preventDefault()}
       >
-        <UserRoundCheck className="h-4 w-4" aria-hidden /> Book Pandit with these items
+        <UserRoundCheck className="h-4 w-4" aria-hidden /> {t.pooja.bookWithItems}
       </Link>
       <Link href={buyOnly} className="btn-outline w-full" aria-disabled={!hasItems} tabIndex={hasItems ? undefined : -1} onClick={(e) => !hasItems && e.preventDefault()}>
-        <Truck className="h-4 w-4" aria-hidden /> Buy items only — home delivery
+        <Truck className="h-4 w-4" aria-hidden /> {t.pooja.buyOnly}
       </Link>
       <a href="#arrange-myself" className="btn-ghost w-full">
-        <ShoppingBasket className="h-4 w-4" aria-hidden /> I’ll arrange myself
+        <ShoppingBasket className="h-4 w-4" aria-hidden /> {t.pooja.arrangeMyself}
       </a>
-      {!hasItems && <p className="text-center text-xs text-muted">Tick at least one item to book with Samagri or buy it for delivery.</p>}
+      {!hasItems && <p className="text-center text-xs text-muted">{t.pooja.tickToContinue}</p>}
     </div>
   );
 
@@ -80,13 +85,12 @@ export function PoojaDetailClient({
         <Ornament />
 
         <section aria-labelledby="samagri">
-          <p className="eyebrow">Samagri</p>
+          <p className="eyebrow">{t.pooja.samagriEyebrow}</p>
           <h2 id="samagri" className="mt-1 text-xl font-bold">
-            Your Samagri cart
+            {t.pooja.cartTitle}
           </h2>
           <p className="mt-1 text-sm text-sandalwood-soft">
-            Everything this pooja needs is ticked at the right quantity. Untick what you already have, change quantities, or add more — then have Panditji bring it,
-            or get it delivered home.
+            {t.pooja.cartIntro}
           </p>
           <div className="mt-4">
             {shopAvailable || defaultCart.length > 0 ? (
@@ -101,13 +105,18 @@ export function PoojaDetailClient({
               />
             ) : (
               <p className="rounded-2xl border border-dashed border-line bg-white/60 px-4 py-6 text-center text-sm text-muted">
-                Samagri for this pooja is not available to order right now. Use the checklist below to arrange it yourself.
+                {t.pooja.notOrderable}
               </p>
             )}
           </div>
+          {keepReady.length > 0 && (
+            <p className="mt-4 rounded-xl bg-sand/60 px-4 py-3 text-sm text-sandalwood">
+              <span className="font-semibold">{samagriCategoryLabel('Keep Ready at Home', locale)}:</span> {keepReady.map((i) => i.name).join(', ')}
+            </p>
+          )}
           <div className="card mt-4 p-4 lg:hidden">
             <p className="flex justify-between text-sm">
-              <span className="text-sandalwood-soft">{totals.itemCount} items</span>
+              <span className="text-sandalwood-soft">{fmt(t.pooja.itemsShort, { n: totals.itemCount })}</span>
               <span className="font-bold text-vermilion">{formatINR(totals.subtotal)}</span>
             </p>
             <div className="mt-3">{actions}</div>
@@ -117,27 +126,36 @@ export function PoojaDetailClient({
         <section id="arrange-myself" aria-labelledby="self-h" className="mt-10 scroll-mt-24">
           <div className="surface p-5">
             <h2 id="self-h" className="text-lg font-bold">
-              I’ll arrange the Samagri myself
+              {t.pooja.selfTitle}
             </h2>
-            <p className="mt-1 text-sm text-sandalwood-soft">
-              Share the full checklist with family or print it as a PDF for the shop, then book a Pandit without a kit.
-            </p>
+            <p className="mt-1 text-sm text-sandalwood-soft">{t.pooja.selfText}</p>
             <SamagriActions pooja={pooja} groups={groups} className="mt-3" />
-            <ul className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-              {groups.flatMap((g) =>
-                g.items.map((i) => (
-                  <li key={i.id} className="flex justify-between gap-2 border-b border-dashed border-line py-1">
-                    <span>
-                      {i.name}
-                      {i.optional && <span className="ml-1 text-xs text-muted">(optional)</span>}
-                    </span>
-                    <span className="shrink-0 font-semibold text-sandalwood">{i.quantity}</span>
-                  </li>
-                )),
-              )}
-            </ul>
+            <div className="mt-2 space-y-4">
+              {groups.map((g) => (
+                <div key={g.category}>
+                  <h3 className="font-heading text-xs font-bold tracking-widest text-saffron-dark uppercase">{g.label}</h3>
+                  <ul className="mt-1 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+                    {g.items.map((i) => (
+                      <li key={i.id} className="flex justify-between gap-2 border-b border-dashed border-line py-1">
+                        <span>
+                          {i.name}
+                          {locale !== 'en' && i.nameEnglish !== i.name && (
+                            <span lang="en" className="ml-1 text-xs text-muted">
+                              ({i.nameEnglish})
+                            </span>
+                          )}
+                          {i.optional && <span className="ml-1 text-xs text-muted">({t.common.optional})</span>}
+                          {i.price <= 0 && <span className="badge ml-1.5 bg-sand text-gold-deep">{t.pooja.keepReady}</span>}
+                        </span>
+                        <span className="shrink-0 font-semibold text-sandalwood">{i.quantity}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
             <Link href={bookSelf} className="btn-outline mt-4">
-              Book Pandit — I’ll arrange Samagri <ArrowRight className="h-4 w-4" aria-hidden />
+              {t.pooja.bookSelf} <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
           </div>
         </section>
@@ -146,21 +164,21 @@ export function PoojaDetailClient({
       {/* Desktop sticky summary */}
       <aside className="hidden lg:block">
         <div className="card-arch sticky top-24 px-5 pt-7 pb-5">
-          <p className="eyebrow">Your cart</p>
+          <p className="eyebrow">{t.pooja.yourCart}</p>
           <p className="mt-1 font-heading text-lg font-bold">{pooja.name}</p>
-          <p className="text-sm text-muted">{formatDuration(pooja.duration_minutes)}</p>
+          <p className="text-sm text-muted">{formatDurationL(pooja.duration_minutes, locale)}</p>
           <dl className="mt-4 space-y-1.5 text-sm">
             <div className="flex justify-between">
-              <dt className="text-sandalwood-soft">Samagri items</dt>
+              <dt className="text-sandalwood-soft">{t.pooja.samagriItems}</dt>
               <dd className="font-semibold">{totals.itemCount}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-sandalwood-soft">Samagri subtotal</dt>
+              <dt className="text-sandalwood-soft">{t.pooja.samagriSubtotal}</dt>
               <dd className="font-semibold">{formatINR(totals.subtotal)}</dd>
             </div>
           </dl>
           <div className="mt-4 border-t border-dashed border-line pt-3">
-            <p className="text-xs font-semibold tracking-wider text-gold-deep uppercase">With a Pandit</p>
+            <p className="text-xs font-semibold tracking-wider text-gold-deep uppercase">{t.pooja.withPandit}</p>
             <PriceBreakdown quote={quote} className="mt-2" />
           </div>
           <div className="mt-5">{actions}</div>
@@ -171,15 +189,15 @@ export function PoojaDetailClient({
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-parchment/95 px-4 py-3 backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
           <div>
-            <p className="text-xs text-muted">{totals.itemCount} Samagri items</p>
+            <p className="text-xs text-muted">{fmt(t.pooja.itemsShort, { n: totals.itemCount })}</p>
             <p className="text-lg font-bold text-vermilion">{formatINR(totals.subtotal)}</p>
           </div>
           <div className="flex gap-2">
             <Link href={buyOnly} className="btn-outline btn-sm" aria-disabled={!hasItems} onClick={(e) => !hasItems && e.preventDefault()}>
-              <Truck className="h-4 w-4" aria-hidden /> Buy
+              <Truck className="h-4 w-4" aria-hidden /> {t.pooja.buy}
             </Link>
             <Link href={hasItems ? bookWithItems : bookSelf} className="btn-primary btn-sm">
-              Book Pandit
+              {t.pooja.bookPandit}
             </Link>
           </div>
         </div>

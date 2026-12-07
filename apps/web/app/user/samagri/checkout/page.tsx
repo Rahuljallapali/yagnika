@@ -2,18 +2,23 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
-import { cartFromPooja, type Address } from '@yagnika/shared';
+import { cartFromPooja, localized, type Address } from '@yagnika/shared';
+import { getI18n } from '@/lib/i18n/server';
 import { requireRole } from '@/lib/auth';
 import { getPlatformSettings, getPoojaBySlug, getPoojaSamagri, getSamagriCatalog } from '@/lib/data';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { CheckoutClient } from './CheckoutClient';
 
-export const metadata: Metadata = { title: 'Samagri checkout' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.meta.checkout };
+}
 
 export default async function SamagriCheckoutPage({ searchParams }: { searchParams: Promise<{ pooja?: string }> }) {
   const sp = await searchParams;
   const slug = sp.pooja ?? '';
   const { supabase, user, profile } = await requireRole(['USER', 'ADMIN'], `/user/samagri/checkout${slug ? `?pooja=${encodeURIComponent(slug)}` : ''}`);
+  const { locale, t, fmt } = await getI18n();
   const pooja = slug ? await getPoojaBySlug(slug) : null;
   if (!pooja) redirect('/poojas');
 
@@ -28,13 +33,13 @@ export default async function SamagriCheckoutPage({ searchParams }: { searchPara
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <Link href={`/poojas/${pooja.slug}`} className="inline-flex items-center gap-1 text-sm font-semibold text-sandalwood-soft hover:text-saffron">
-        <ChevronLeft className="h-4 w-4" aria-hidden /> {pooja.name}
+        <ChevronLeft className="h-4 w-4" aria-hidden /> {localized(pooja, 'name', locale)}
       </Link>
-      <SectionHeading as="h1" eyebrow="Samagri · Home delivery" title={`Samagri for ${pooja.name}`} className="mt-3" />
+      <SectionHeading as="h1" eyebrow={t.checkout.eyebrow} title={fmt(t.checkout.title, { name: localized(pooja, 'name', locale) })} className="mt-3" />
       <CheckoutClient
         userId={user.id}
-        pooja={{ id: pooja.id, slug: pooja.slug, name: pooja.name }}
-        defaultCart={cartFromPooja(rows)}
+        pooja={{ id: pooja.id, slug: pooja.slug, name: localized(pooja, 'name', locale) }}
+        defaultCart={cartFromPooja(rows, locale)}
         catalog={catalog}
         settings={{ delivery_fee: settings.delivery_fee, free_delivery_min: settings.free_delivery_min }}
         addresses={(addresses ?? []) as Address[]}

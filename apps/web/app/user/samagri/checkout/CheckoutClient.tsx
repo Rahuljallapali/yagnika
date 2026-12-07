@@ -7,7 +7,6 @@ import {
   cartToInput,
   cartTotals,
   formatINR,
-  friendlyError,
   normalizeIndianMobile,
   type Address,
   type CartLine,
@@ -20,6 +19,7 @@ import { clearStoredCart, usePoojaCart } from '@/lib/cart';
 import { useAddressPicker } from '@/components/address/useAddressPicker';
 import { CartEditor } from '@/components/samagri/CartEditor';
 import { useRazorpay } from '@/components/payments/useRazorpay';
+import { useI18n } from '@/lib/i18n/client';
 import { Alert, Spinner } from '@/components/ui/Feedback';
 
 type Settings = Pick<PlatformSettings, 'delivery_fee' | 'free_delivery_min'>;
@@ -42,6 +42,8 @@ export function CheckoutClient({
   defaults: { name: string; phone: string };
 }) {
   const router = useRouter();
+  const { t, fmt, err: errText } = useI18n();
+  const c = t.checkout;
   const cart = usePoojaCart(pooja.slug, defaultCart, catalog);
   const totals = useMemo(() => cartTotals(cart.lines, settings, true), [cart.lines, settings]);
   const picker = useAddressPicker({ userId, initial: addresses, defaults });
@@ -61,9 +63,9 @@ export function CheckoutClient({
       void razorpay.pay({ purpose: 'SAMAGRI_ORDER', order_id: created.id });
       return;
     }
-    if (totals.itemCount === 0) return setError('Select at least one Samagri item.');
+    if (totals.itemCount === 0) return setError(c.selectItem);
     const problem = picker.validate();
-    if (problem || !picker.address) return setError(problem ?? 'Please add a delivery address.');
+    if (problem || !picker.address) return setError(problem ?? c.addAddress);
     const a = picker.address;
 
     setBusy(true);
@@ -86,7 +88,7 @@ export function CheckoutClient({
       p_notes: notes.trim() || null,
     });
     setBusy(false);
-    if (rpcError || !data) return setError(friendlyError(rpcError ?? 'Could not place the order.'));
+    if (rpcError || !data) return setError(rpcError ? errText(rpcError) : c.failed);
     const order = data as SamagriOrder;
     setCreated(order);
     clearStoredCart(pooja.slug);
@@ -103,14 +105,14 @@ export function CheckoutClient({
       {razorpay.dialog}
       <div className="min-w-0 space-y-8">
         {created ? (
-          <Alert tone="success" title={`Order ${created.order_code} created`}>
-            Complete the payment to place it. If you close the payment window, you can pay from the order page.
+          <Alert tone="success" title={fmt(c.created, { code: created.order_code })}>
+            {c.createdText}
           </Alert>
         ) : (
           <>
             <section aria-labelledby="co-items" className="card-arch px-5 pt-7 pb-6 sm:px-6">
               <h2 id="co-items" className="flex items-center gap-2 text-lg font-bold">
-                <PackageCheck className="h-5 w-5 text-saffron" aria-hidden /> Items
+                <PackageCheck className="h-5 w-5 text-saffron" aria-hidden /> {c.items}
               </h2>
               <div className="mt-4">
                 <CartEditor
@@ -128,19 +130,19 @@ export function CheckoutClient({
 
             <section aria-labelledby="co-addr" className="card-arch px-5 pt-7 pb-6 sm:px-6">
               <h2 id="co-addr" className="flex items-center gap-2 text-lg font-bold">
-                <Truck className="h-5 w-5 text-saffron" aria-hidden /> Delivery address
+                <Truck className="h-5 w-5 text-saffron" aria-hidden /> {c.address}
               </h2>
               <div className="mt-4">{picker.element}</div>
               <div className="mt-5">
                 <label htmlFor="co-notes" className="label">
-                  Delivery notes <span className="font-normal text-muted">(optional)</span>
+                  {c.notes} <span className="font-normal text-muted">{t.common.optionalParen}</span>
                 </label>
                 <textarea
                   id="co-notes"
                   rows={3}
                   maxLength={500}
                   className="input"
-                  placeholder="Landmark, gate code, preferred delivery time…"
+                  placeholder={c.notesPlaceholder}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                 />
@@ -152,31 +154,31 @@ export function CheckoutClient({
 
       <aside className="lg:sticky lg:top-24 lg:self-start">
         <div className="card-arch px-5 pt-7 pb-5">
-          <p className="eyebrow">Order summary</p>
+          <p className="eyebrow">{c.summary}</p>
           <p className="mt-1 font-heading text-lg font-bold">{pooja.name}</p>
           <dl className="mt-4 space-y-2 text-sm">
             <div className="flex justify-between">
-              <dt className="text-sandalwood-soft">Items ({created ? 'as ordered' : totals.itemCount})</dt>
+              <dt className="text-sandalwood-soft">{created ? c.itemsAsOrdered : fmt(c.itemsLine, { n: totals.itemCount })}</dt>
               <dd className="font-semibold">{formatINR(shown.subtotal)}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-sandalwood-soft">Delivery</dt>
-              <dd className="font-semibold">{shown.delivery > 0 ? formatINR(shown.delivery) : shown.subtotal > 0 ? <span className="text-success">Free</span> : '—'}</dd>
+              <dt className="text-sandalwood-soft">{c.delivery}</dt>
+              <dd className="font-semibold">{shown.delivery > 0 ? formatINR(shown.delivery) : shown.subtotal > 0 ? <span className="text-success">{t.common.free}</span> : '—'}</dd>
             </div>
             {shown.discount > 0 && (
               <div className="flex justify-between text-success">
-                <dt>Discount</dt>
+                <dt>{c.discount}</dt>
                 <dd className="font-semibold">−{formatINR(shown.discount)}</dd>
               </div>
             )}
             <div className="flex justify-between border-t border-dashed border-gold/60 pt-2 text-base">
-              <dt className="font-bold text-sandalwood">Total</dt>
+              <dt className="font-bold text-sandalwood">{t.common.total}</dt>
               <dd className="font-bold text-vermilion">{formatINR(shown.total)}</dd>
             </div>
           </dl>
           {!created && shown.toFree > 0 && shown.subtotal > 0 && (
             <p className="mt-3 rounded-xl bg-sand/70 px-3 py-2 text-xs text-sandalwood">
-              Add <strong>{formatINR(shown.toFree)}</strong> more for free delivery.
+              {fmt(c.toFree, { amount: formatINR(shown.toFree) })}
             </p>
           )}
           {error && (
@@ -186,14 +188,14 @@ export function CheckoutClient({
           )}
           <button type="button" className="btn-primary mt-5 w-full" onClick={placeOrder} disabled={busy || razorpay.busy || (!created && totals.itemCount === 0)}>
             {busy ? (
-              <Spinner label="Placing order…" />
+              <Spinner label={c.placing} />
             ) : (
               <>
-                <IndianRupee className="h-4 w-4" aria-hidden /> {created ? `Pay ${formatINR(created.total_amount)}` : `Place order & pay ${formatINR(shown.total)}`}
+                <IndianRupee className="h-4 w-4" aria-hidden /> {created ? fmt(c.pay, { amount: formatINR(created.total_amount) }) : fmt(c.placeAndPay, { amount: formatINR(shown.total) })}
               </>
             )}
           </button>
-          <p className="mt-2 text-center text-xs text-muted">Prices are confirmed by Yagnika when the order is placed. Payments are processed securely by Razorpay.</p>
+          <p className="mt-2 text-center text-xs text-muted">{c.note}</p>
         </div>
       </aside>
     </div>

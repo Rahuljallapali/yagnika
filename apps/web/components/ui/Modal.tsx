@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n/client';
 
 /** Accessible modal built on the native <dialog> element (focus trap + Esc handled by the browser). */
 export function Modal({
@@ -22,6 +23,7 @@ export function Modal({
   size?: 'sm' | 'md' | 'lg' | 'xl';
   dismissible?: boolean;
 }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -64,7 +66,7 @@ export function Modal({
               {title}
             </h2>
             {dismissible && (
-              <button type="button" onClick={onClose} className="btn-ghost btn-sm -mt-1 -mr-2 !px-2" aria-label="Close">
+              <button type="button" onClick={onClose} className="btn-ghost btn-sm -mt-1 -mr-2 !px-2" aria-label={t.common.close}>
                 <X className="h-5 w-5" />
               </button>
             )}

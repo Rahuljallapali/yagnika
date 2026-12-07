@@ -7,13 +7,14 @@ import {
   colors,
   formatINR,
   logoMarkSvg,
-  PAYMENT_PURPOSE_LABEL,
+  PAYMENT_PURPOSE_LABEL_I18N,
   type CreatePaymentResponse,
   type PaymentPurpose,
   type PaymentStatus,
 } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
-import { functionErrorMessage, errorMessage } from '@/lib/utils';
+import { functionErrorMessage } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n/client';
 import { Modal } from '@/components/ui/Modal';
 import { Diya } from '@/components/brand/Diya';
 
@@ -73,7 +74,7 @@ function waitForRazorpay(timeoutMs = 15000): Promise<NonNullable<Window['Razorpa
         resolve(window.Razorpay);
       } else if (Date.now() - started > timeoutMs) {
         window.clearInterval(t);
-        reject(new Error('Could not load the Razorpay checkout. Check your connection or disable content blockers and try again.'));
+        reject(new Error('RAZORPAY_LOAD_FAILED'));
       }
     }, 150);
   });
@@ -93,6 +94,7 @@ export function useRazorpay(
   } = {},
 ) {
   const supabase = createClient();
+  const { locale, t } = useI18n();
   const [phase, setPhase] = useState<PayPhase>('idle');
   const [error, setError] = useState<string | null>(null);
   const [failureReason, setFailureReason] = useState<string | null>(null);
@@ -179,12 +181,12 @@ export function useRazorpay(
         body: { ...req, channel: 'web' },
       });
       if (fnError || !data) {
-        setError(fnError ? await functionErrorMessage(fnError) : 'Could not start the payment.');
+        setError(fnError ? await functionErrorMessage(fnError, locale) : t.payment.startFailed);
         setPhase('error');
         return;
       }
       if (data.channel !== 'web') {
-        setError('Unexpected payment channel. Please try again.');
+        setError(t.payment.unexpected);
         setPhase('error');
         return;
       }
@@ -193,8 +195,8 @@ export function useRazorpay(
       let Razorpay: NonNullable<Window['Razorpay']>;
       try {
         Razorpay = await waitForRazorpay();
-      } catch (e) {
-        setError(errorMessage(e));
+      } catch {
+        setError(t.payment.loadFailed);
         setPhase('error');
         return;
       }
@@ -217,7 +219,7 @@ export function useRazorpay(
       rzp.on('payment.failed', (resp) => setFailureReason(resp.error?.description ?? resp.error?.reason ?? null));
       rzp.open();
     },
-    [stopWatching, supabase, watch],
+    [stopWatching, supabase, watch, locale, t],
   );
 
   const reset = useCallback(() => {
@@ -232,64 +234,62 @@ export function useRazorpay(
   const busy = phase === 'creating' || phase === 'checkout' || phase === 'confirming';
   const showDialog = phase === 'creating' || phase === 'confirming' || phase === 'captured' || phase === 'failed' || phase === 'pending' || phase === 'not_completed' || phase === 'error';
   const dismissible = phase !== 'creating' && phase !== 'confirming';
-  const label = info ? PAYMENT_PURPOSE_LABEL[info.purpose] : 'Payment';
+  const label = info ? PAYMENT_PURPOSE_LABEL_I18N[locale][info.purpose] : t.payment.title;
 
   const dialog = (
     <>
       <Script src={CHECKOUT_SRC} strategy="lazyOnload" />
       <Modal open={showDialog} onClose={reset} title={label} size="sm" dismissible={dismissible}
-        footer={dismissible ? <button type="button" className="btn-primary" onClick={reset}>{phase === 'captured' ? 'Done' : 'Close'}</button> : undefined}
+        footer={dismissible ? <button type="button" className="btn-primary" onClick={reset}>{phase === 'captured' ? t.payment.done : t.common.close}</button> : undefined}
       >
         <div className="flex flex-col items-center py-4 text-center" aria-live="polite">
           {phase === 'creating' && (
             <>
-              <Diya size={56} label="Preparing payment" />
-              <p className="mt-4 font-semibold">Preparing secure checkout…</p>
+              <Diya size={56} label={t.payment.preparing} />
+              <p className="mt-4 font-semibold">{t.payment.preparing}</p>
             </>
           )}
           {phase === 'confirming' && (
             <>
-              <Diya size={56} label="Confirming payment" />
-              <p className="mt-4 font-semibold">Confirming payment…</p>
-              <p className="mt-1 text-sm text-muted">We are waiting for Razorpay to confirm. Please keep this page open.</p>
+              <Diya size={56} label={t.payment.confirming} />
+              <p className="mt-4 font-semibold">{t.payment.confirming}</p>
+              <p className="mt-1 text-sm text-muted">{t.payment.confirmingText}</p>
             </>
           )}
           {phase === 'captured' && (
             <>
               <CheckCircle2 className="h-14 w-14 text-success" aria-hidden />
-              <p className="mt-3 text-lg font-bold">Payment received 🙏</p>
-              {info && <p className="mt-1 text-sm text-sandalwood-soft">{formatINR(info.amount)} · {info.description}</p>}
+              <p className="mt-3 text-lg font-bold">{t.payment.received}</p>
+              {info && <p className="mt-1 text-sm text-sandalwood-soft">{formatINR(info.amount)} · {label}</p>}
             </>
           )}
           {phase === 'failed' && (
             <>
               <XCircle className="h-14 w-14 text-danger" aria-hidden />
-              <p className="mt-3 text-lg font-bold">Payment failed</p>
-              <p className="mt-1 text-sm text-sandalwood-soft">{failureReason ?? 'The payment did not go through. No money was taken — you can try again.'}</p>
+              <p className="mt-3 text-lg font-bold">{t.payment.failed}</p>
+              <p className="mt-1 text-sm text-sandalwood-soft">{failureReason ?? t.payment.failedText}</p>
             </>
           )}
           {phase === 'not_completed' && (
             <>
               <CircleAlert className="h-14 w-14 text-marigold" aria-hidden />
-              <p className="mt-3 text-lg font-bold">Payment not completed</p>
+              <p className="mt-3 text-lg font-bold">{t.payment.notCompleted}</p>
               <p className="mt-1 text-sm text-sandalwood-soft">
-                {failureReason ?? 'The checkout was closed before payment. If money was debited, it will reflect here automatically within a few minutes.'}
+                {failureReason ?? t.payment.notCompletedText}
               </p>
             </>
           )}
           {phase === 'pending' && (
             <>
               <Clock3 className="h-14 w-14 text-marigold" aria-hidden />
-              <p className="mt-3 text-lg font-bold">Still confirming</p>
-              <p className="mt-1 text-sm text-sandalwood-soft">
-                Razorpay has not confirmed this payment yet. It will update on this page automatically as soon as it does — please don’t pay again.
-              </p>
+              <p className="mt-3 text-lg font-bold">{t.payment.stillConfirming}</p>
+              <p className="mt-1 text-sm text-sandalwood-soft">{t.payment.stillConfirmingText}</p>
             </>
           )}
           {phase === 'error' && (
             <>
               <XCircle className="h-14 w-14 text-danger" aria-hidden />
-              <p className="mt-3 text-lg font-bold">Could not start payment</p>
+              <p className="mt-3 text-lg font-bold">{t.payment.couldNotStart}</p>
               <p className="mt-1 text-sm text-sandalwood-soft">{error}</p>
             </>
           )}

@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, ChevronRight, Package } from 'lucide-react';
-import { formatDateTimeIST, formatINR, isActiveBooking, todayIST, type SamagriOrder } from '@yagnika/shared';
+import { formatINR, isActiveBooking, localized, todayIST, type SamagriOrder, type Translations } from '@yagnika/shared';
+import { getI18n } from '@/lib/i18n/server';
+import { formatDateTimeL } from '@/lib/i18n/format';
 import { requireRole } from '@/lib/auth';
 import { getActivePoojas } from '@/lib/data';
 import { defaultLocation } from '@/lib/location';
@@ -12,24 +14,28 @@ import { EmptyState } from '@/components/ui/Feedback';
 import { LiveBookingsRefresher } from '@/components/booking/LiveBookingsRefresher';
 import { OrderStatusBadge } from '@/components/samagri/OrderParts';
 
-export const metadata: Metadata = { title: 'My bookings' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.meta.myBookings };
+}
 
 export default async function UserDashboard() {
   const { supabase, user, profile } = await requireRole(['USER', 'ADMIN'], '/user');
+  const { locale, t, fmt } = await getI18n();
   const [{ data, error }, poojas, loc, { data: orderRows }] = await Promise.all([
-    supabase.from('bookings').select('*, poojas(name, slug, deity)').eq('user_id', user.id).order('scheduled_start', { ascending: false }).limit(100),
+    supabase.from('bookings').select('*, poojas(name, slug, deity, translations)').eq('user_id', user.id).order('scheduled_start', { ascending: false }).limit(100),
     getActivePoojas(),
-    defaultLocation(),
+    defaultLocation(t.panchang.newDelhi),
     supabase
       .from('samagri_orders')
-      .select('*, poojas(name)')
+      .select('*, poojas(name, translations)')
       .eq('user_id', user.id)
       .eq('fulfilment', 'DELIVERY')
       .in('status', ['PENDING_PAYMENT', 'PLACED', 'PACKED', 'OUT_FOR_DELIVERY'])
       .order('created_at', { ascending: false })
       .limit(5),
   ]);
-  const openOrders = (orderRows ?? []) as (SamagriOrder & { poojas: { name: string } | null })[];
+  const openOrders = (orderRows ?? []) as (SamagriOrder & { poojas: { name: string; translations?: Translations | null } | null })[];
   if (error) throw new Error(`Could not load your bookings: ${error.message}`);
   const bookings = (data ?? []) as BookingWithPooja[];
   const active = bookings.filter((b) => isActiveBooking(b.status)).sort((a, b) => a.scheduled_start.localeCompare(b.scheduled_start));
@@ -40,9 +46,9 @@ export default async function UserDashboard() {
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <LiveBookingsRefresher filter={`user_id=eq.${user.id}`} />
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <SectionHeading as="h1" eyebrow="Devotee" title={firstName ? `Namaste, ${firstName}` : 'Namaste'} subtitle="Your poojas, live status and today’s Panchang." />
+        <SectionHeading as="h1" eyebrow={t.dashboard.eyebrow} title={firstName ? fmt(t.dashboard.namasteName, { name: firstName }) : t.dashboard.namaste} subtitle={t.dashboard.subtitle} />
         <Link href="/poojas" className="btn-primary">
-          Book a pooja <ArrowRight className="h-4 w-4" aria-hidden />
+          {t.dashboard.bookPooja} <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
       </div>
 
@@ -50,19 +56,19 @@ export default async function UserDashboard() {
         <div className="space-y-10">
           <section aria-labelledby="active-h">
             <h2 id="active-h" className="text-xl font-bold">
-              Active bookings
+              {t.dashboard.active}
             </h2>
             {active.length === 0 ? (
               <div className="mt-4">
                 <EmptyState
-                  title="No upcoming poojas"
+                  title={t.dashboard.noUpcomingTitle}
                   action={
                     <Link href="/poojas" className="btn-primary">
-                      Explore poojas
+                      {t.dashboard.explore}
                     </Link>
                   }
                 >
-                  When you book a pooja, you can follow your Pandit here in real time.
+                  {t.dashboard.noUpcomingText}
                 </EmptyState>
               </div>
             ) : (
@@ -77,7 +83,7 @@ export default async function UserDashboard() {
           {past.length > 0 && (
             <section aria-labelledby="past-h">
               <h2 id="past-h" className="text-xl font-bold">
-                Past bookings
+                {t.dashboard.past}
               </h2>
               <ul className="mt-4 space-y-3">
                 {past.map((b) => (
@@ -91,14 +97,14 @@ export default async function UserDashboard() {
           <section aria-labelledby="orders-h" className="card px-5 py-5">
             <div className="flex items-center justify-between gap-2">
               <h2 id="orders-h" className="flex items-center gap-2 text-base font-bold">
-                <Package className="h-4 w-4 text-saffron" aria-hidden /> My Samagri orders
+                <Package className="h-4 w-4 text-saffron" aria-hidden /> {t.orders.dashboardTitle}
               </h2>
               <Link href="/user/orders" className="text-xs font-semibold text-saffron hover:underline">
-                All orders
+                {t.orders.dashboardAll}
               </Link>
             </div>
             {openOrders.length === 0 ? (
-              <p className="mt-2 text-sm text-muted">No open orders. Buy a pooja’s Samagri for home delivery from any pooja page.</p>
+              <p className="mt-2 text-sm text-muted">{t.orders.dashboardEmpty}</p>
             ) : (
               <ul className="mt-2 divide-y divide-dashed divide-line">
                 {openOrders.map((o) => (
@@ -106,10 +112,10 @@ export default async function UserDashboard() {
                     <Link href={`/user/orders/${o.id}`} className="group flex items-center gap-2 py-2">
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-sandalwood group-hover:text-vermilion">
-                          {o.poojas?.name ?? 'Samagri'} · {formatINR(o.total_amount)}
+                          {o.poojas ? localized(o.poojas, 'name', locale) : t.orders.samagriOrder} · {formatINR(o.total_amount)}
                         </span>
                         <span className="block text-xs text-muted">
-                          {o.order_code} · {formatDateTimeIST(o.created_at)}
+                          {o.order_code} · {formatDateTimeL(o.created_at, locale)}
                         </span>
                       </span>
                       <OrderStatusBadge status={o.status} />
@@ -120,7 +126,7 @@ export default async function UserDashboard() {
               </ul>
             )}
           </section>
-          <PanchangWidget compact isoDate={todayIST()} initialLocation={loc} poojas={poojas.map((p) => ({ slug: p.slug, name: p.name }))} />
+          <PanchangWidget compact isoDate={todayIST()} initialLocation={loc} poojas={poojas.map((p) => ({ slug: p.slug, name: localized(p, 'name', locale) }))} />
         </div>
       </div>
     </div>

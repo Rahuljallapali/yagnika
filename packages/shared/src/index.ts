@@ -8,3 +8,5 @@ export * from './booking';
 export * from './contact';
 export * from './samagri';
 export * from './cart';
+export * from './i18n';
+export * from './domain-i18n';

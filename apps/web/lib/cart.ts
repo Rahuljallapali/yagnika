@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { CART_MAX_QTY, cartLineFromItem, type CartLine, type SamagriItem } from '@yagnika/shared';
 import { useLocalStorage } from '@/lib/storage';
+import { useI18n } from '@/lib/i18n/client';
 
 const VERSION = 1;
 export const cartStorageKey = (slug: string) => `yagnika.cart.${slug}`;
@@ -42,6 +43,7 @@ export function clearStoredCart(slug: string) {
  * edits anything, the cart simply *is* the pooja default.
  */
 export function usePoojaCart(slug: string, defaults: CartLine[], catalog: SamagriItem[]) {
+  const { locale } = useI18n();
   const [stored, setStored] = useLocalStorage(cartStorageKey(slug));
   // In-memory copy so the cart still works when storage is blocked.
   const [memory, setMemory] = useState<string | null>(null);
@@ -55,7 +57,7 @@ export function usePoojaCart(slug: string, defaults: CartLine[], catalog: Samagr
     const seen = new Set<string>();
     for (const s of saved.lines) {
       if (seen.has(s.itemId)) continue;
-      const base = byDefault.get(s.itemId) ?? (byCatalog.get(s.itemId) ? cartLineFromItem(byCatalog.get(s.itemId)!) : null);
+      const base = byDefault.get(s.itemId) ?? (byCatalog.get(s.itemId) ? cartLineFromItem(byCatalog.get(s.itemId)!, 1, locale) : null);
       if (!base) continue; // no longer sold
       seen.add(s.itemId);
       out.push({ ...base, qty: Math.max(1, Math.min(CART_MAX_QTY, Math.round(s.qty) || 1)), selected: !!s.selected });
@@ -63,7 +65,7 @@ export function usePoojaCart(slug: string, defaults: CartLine[], catalog: Samagr
     // Checklist items introduced after the cart was saved appear unticked so nothing is hidden.
     for (const d of defaults) if (!seen.has(d.itemId)) out.push({ ...d, selected: false });
     return out;
-  }, [saved, defaults, catalog]);
+  }, [saved, defaults, catalog, locale]);
 
   const write = useCallback(
     (next: CartLine[]) => {
@@ -91,9 +93,9 @@ export function usePoojaCart(slug: string, defaults: CartLine[], catalog: Samagr
     (item: SamagriItem, qty = 1) => {
       const existing = lines.find((l) => l.itemId === item.id);
       if (existing) return update(item.id, { selected: true, qty: existing.selected ? existing.qty + qty : qty });
-      write([...lines, cartLineFromItem(item, qty)]);
+      write([...lines, cartLineFromItem(item, qty, locale)]);
     },
-    [lines, update, write],
+    [lines, update, write, locale],
   );
 
   const remove = useCallback((itemId: string) => write(lines.filter((l) => l.itemId !== itemId || l.fromPooja)), [lines, write]);

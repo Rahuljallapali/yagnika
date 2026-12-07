@@ -8,6 +8,20 @@ import { createClient } from '@/lib/supabase/client';
 import { Modal } from '@/components/ui/Modal';
 import { Alert, Spinner, StatusBadge } from '@/components/ui/Feedback';
 
+import {
+  CoverageBadges,
+  fromTranslationDraft,
+  toTranslationDraft,
+  TranslationFields,
+  type TranslationDraft,
+  type TranslationFieldSpec,
+} from '../TranslationFields';
+
+const ITEM_TR_FIELDS: TranslationFieldSpec[] = [
+  { key: 'name', label: 'Name' },
+  { key: 'pack_label', label: 'Pack' },
+];
+
 type Draft = {
   slug: string;
   name: string;
@@ -18,6 +32,7 @@ type Draft = {
   pack_label: string;
   is_available: boolean;
   sort_order: string;
+  tr: TranslationDraft;
 };
 
 const toDraft = (i: SamagriItem | null, category: string): Draft => ({
@@ -30,6 +45,7 @@ const toDraft = (i: SamagriItem | null, category: string): Draft => ({
   pack_label: i?.pack_label ?? '1 pack',
   is_available: i?.is_available ?? true,
   sort_order: String(i?.sort_order ?? 0),
+  tr: toTranslationDraft(i?.translations, ITEM_TR_FIELDS),
 });
 
 const slugify = (s: string) =>
@@ -77,6 +93,7 @@ export function SamagriMaster({ items, categories }: { items: SamagriItem[]; cat
       pack_label: d.pack_label.trim(),
       is_available: d.is_available,
       sort_order: sort,
+      translations: fromTranslationDraft(editing.id ? items.find((x) => x.id === editing.id)?.translations : null, d.tr, ITEM_TR_FIELDS),
     };
     setBusy('save');
     const { error: err } = editing.id ? await supabase.from('samagri_items').update(row).eq('id', editing.id) : await supabase.from('samagri_items').insert(row);
@@ -157,6 +174,9 @@ export function SamagriMaster({ items, categories }: { items: SamagriItem[]; cat
                   <span className="font-semibold text-sandalwood">{i.name}</span>
                   {i.name_hindi && <span className="ml-1.5 font-deva text-sandalwood-soft">{i.name_hindi}</span>}
                   <span className="block text-xs text-muted">{i.slug}</span>
+                  <span className="mt-1 block">
+                    <CoverageBadges tr={i.translations} fields={ITEM_TR_FIELDS} />
+                  </span>
                 </td>
                 <td className="px-4 py-2.5 text-xs">{i.category}</td>
                 <td className="px-4 py-2.5 text-right font-semibold">{i.price > 0 ? formatINR(i.price) : <span className="text-muted">—</span>}</td>
@@ -284,6 +304,7 @@ export function SamagriMaster({ items, categories }: { items: SamagriItem[]; cat
               Available in the shop
             </label>
             <p className="hint -mt-2">Kit prices of every pooja that uses this item update automatically.</p>
+            <TranslationFields idPrefix="si-tr" fields={ITEM_TR_FIELDS} value={editing.draft.tr} onChange={(tr) => setEditing({ ...editing, draft: { ...editing.draft, tr } })} />
             <div>
               <label htmlFor="si-desc" className="label">
                 Description

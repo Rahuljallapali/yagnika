@@ -3,6 +3,7 @@
 import { PackageCheck, ShoppingBasket } from 'lucide-react';
 import { formatINR, type SamagriOption } from '@yagnika/shared';
 import { cn } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n/client';
 
 export function SamagriOptionToggle({
   value,
@@ -19,18 +20,20 @@ export function SamagriOptionToggle({
   kitAvailable?: boolean;
   name?: string;
 }) {
+  const { t, fmt } = useI18n();
+  const S = t.samagri;
   const options: { v: SamagriOption; title: string; sub: string; Icon: typeof PackageCheck; disabled?: boolean }[] = [
-    { v: 'SELF', title: 'I will arrange Samagri myself', sub: 'Share or print the checklist from the pooja page.', Icon: ShoppingBasket },
+    { v: 'SELF', title: S.selfOption, sub: S.selfOptionSub, Icon: ShoppingBasket },
     {
       v: 'KIT',
-      title: `Pandit brings the Samagri${kitPrice > 0 ? ` (+${formatINR(kitPrice)})` : ''}`,
-      sub: kitAvailable ? 'Your chosen items, fresh and complete — Panditji brings them along.' : 'Samagri cannot be ordered for this pooja right now.',
+      title: kitPrice > 0 ? fmt(S.kitOptionPrice, { price: formatINR(kitPrice) }) : S.kitOption,
+      sub: kitAvailable ? S.kitOptionSub : S.kitUnavailable,
       Icon: PackageCheck,
       disabled: !kitAvailable,
     },
   ];
   return (
-    <div role="radiogroup" aria-label="Samagri arrangement" className="grid gap-3 sm:grid-cols-2">
+    <div role="radiogroup" aria-label={S.arrangement} className="grid gap-3 sm:grid-cols-2">
       {options.map(({ v, title, sub, Icon, disabled }) => {
         const selected = value === v;
         return (

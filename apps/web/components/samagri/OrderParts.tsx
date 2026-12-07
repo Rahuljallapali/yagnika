@@ -1,28 +1,27 @@
+'use client';
+
 import { Check, X } from 'lucide-react';
 import {
-  formatDateTimeIST,
   formatINR,
   formatTimeIST,
+  localized,
   SAMAGRI_ORDER_FLOW,
-  SAMAGRI_ORDER_STATUS_META,
+  SAMAGRI_ORDER_STATUS_META_I18N,
   type SamagriOrder,
   type SamagriOrderItem,
   type SamagriOrderStatus,
 } from '@yagnika/shared';
 import { cn } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n/client';
+import { formatDateTimeL } from '@/lib/i18n/format';
+import type { Translations } from '@yagnika/shared';
 import { Diya } from '@/components/brand/Diya';
 import { StatusBadge } from '@/components/ui/Feedback';
 
-export type OrderWithItems = SamagriOrder & { samagri_order_items: SamagriOrderItem[] };
+/** Order line with the catalog item (for its name in the active language). */
+export type OrderItemRow = SamagriOrderItem & { samagri_items?: { name: string; pack_label: string; translations?: Translations | null } | null };
+export type OrderWithItems = SamagriOrder & { samagri_order_items: OrderItemRow[] };
 
-const SHORT: Record<SamagriOrderStatus, string> = {
-  PENDING_PAYMENT: 'Payment',
-  PLACED: 'Placed',
-  PACKED: 'Packed',
-  OUT_FOR_DELIVERY: 'On the way',
-  DELIVERED: 'Delivered',
-  CANCELLED: 'Cancelled',
-};
 
 export function orderTone(s: SamagriOrderStatus): 'waiting' | 'active' | 'live' | 'done' | 'cancelled' {
   if (s === 'PENDING_PAYMENT') return 'waiting';
@@ -33,7 +32,8 @@ export function orderTone(s: SamagriOrderStatus): 'waiting' | 'active' | 'live' 
 }
 
 export function OrderStatusBadge({ status }: { status: SamagriOrderStatus }) {
-  return <StatusBadge tone={orderTone(status)}>{SAMAGRI_ORDER_STATUS_META[status].label}</StatusBadge>;
+  const { locale } = useI18n();
+  return <StatusBadge tone={orderTone(status)}>{SAMAGRI_ORDER_STATUS_META_I18N[locale][status].label}</StatusBadge>;
 }
 
 function stamp(o: SamagriOrder, s: SamagriOrderStatus): string | null {
@@ -43,7 +43,17 @@ function stamp(o: SamagriOrder, s: SamagriOrderStatus): string | null {
 
 /** Order lifecycle stepper over SAMAGRI_ORDER_FLOW with a lit diya on the live stage. */
 export function OrderStatusStepper({ order }: { order: SamagriOrder }) {
-  const meta = SAMAGRI_ORDER_STATUS_META[order.status];
+  const { locale, t, fmt } = useI18n();
+  const o = t.orders;
+  const SHORT: Record<SamagriOrderStatus, string> = {
+    PENDING_PAYMENT: o.stepPayment,
+    PLACED: o.stepPlaced,
+    PACKED: o.stepPacked,
+    OUT_FOR_DELIVERY: o.stepOnTheWay,
+    DELIVERED: o.stepDelivered,
+    CANCELLED: t.stepper.cancelled,
+  };
+  const meta = SAMAGRI_ORDER_STATUS_META_I18N[locale][order.status];
   const cancelled = order.status === 'CANCELLED';
   const current = SAMAGRI_ORDER_FLOW.indexOf(order.status); // -1 while awaiting payment
   const done = order.status === 'DELIVERED';
@@ -55,7 +65,7 @@ export function OrderStatusStepper({ order }: { order: SamagriOrder }) {
             <X className="h-5 w-5" aria-hidden />
           </span>
         ) : (
-          <Diya size={40} lit={!done} label={done ? undefined : 'Live'} />
+          <Diya size={40} lit={!done} label={done ? undefined : t.common.live} />
         )}
         <div>
           <p className="font-heading text-lg font-bold text-sandalwood" aria-live="polite">
@@ -65,7 +75,7 @@ export function OrderStatusStepper({ order }: { order: SamagriOrder }) {
         </div>
       </div>
       {!cancelled && (
-        <ol className="mt-6 grid grid-cols-4 gap-1" aria-label="Order progress">
+        <ol className="mt-6 grid grid-cols-4 gap-1" aria-label={o.progress}>
           {SAMAGRI_ORDER_FLOW.map((s, i) => {
             const isDone = i < current || done;
             const active = i === current && !done;
@@ -92,7 +102,7 @@ export function OrderStatusStepper({ order }: { order: SamagriOrder }) {
       )}
       {cancelled && (
         <p className="mt-3 rounded-xl bg-stone-100 px-3 py-2 text-sm text-muted">
-          Cancelled{order.cancelled_at ? ` on ${formatDateTimeIST(order.cancelled_at)}` : ''}
+          {order.cancelled_at ? fmt(o.cancelledOn, { date: formatDateTimeL(order.cancelled_at, locale) }) : t.stepper.cancelled}
           {order.cancel_reason ? ` · ${order.cancel_reason}` : ''}
         </p>
       )}
@@ -100,24 +110,27 @@ export function OrderStatusStepper({ order }: { order: SamagriOrder }) {
   );
 }
 
-export function OrderItemsTable({ items, className }: { items: SamagriOrderItem[]; className?: string }) {
-  const sorted = [...items].sort((a, b) => a.item_name.localeCompare(b.item_name));
+export function OrderItemsTable({ items, className }: { items: OrderItemRow[]; className?: string }) {
+  const { locale, t, fmt } = useI18n();
+  const nameOf = (i: OrderItemRow) => (i.samagri_items ? localized(i.samagri_items, 'name', locale) : i.item_name);
+  const packOf = (i: OrderItemRow) => (i.samagri_items && i.samagri_items.pack_label === i.pack_label ? localized(i.samagri_items, 'pack_label', locale) : i.pack_label);
+  const sorted = [...items].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
   return (
     <table className={cn('w-full text-left text-sm', className)}>
       <thead className="text-xs tracking-wider text-gold-deep uppercase">
         <tr>
-          <th className="py-2 pr-2 font-semibold">Item</th>
-          <th className="py-2 pr-2 text-right font-semibold">Qty</th>
-          <th className="py-2 text-right font-semibold">Amount</th>
+          <th className="py-2 pr-2 font-semibold">{t.orders.itemCol}</th>
+          <th className="py-2 pr-2 text-right font-semibold">{t.orders.qtyCol}</th>
+          <th className="py-2 text-right font-semibold">{t.orders.amountCol}</th>
         </tr>
       </thead>
       <tbody className="divide-y divide-dashed divide-line">
         {sorted.map((i) => (
           <tr key={i.samagri_item_id}>
             <td className="py-2 pr-2">
-              <span className="font-medium text-ink">{i.item_name}</span>
+              <span className="font-medium text-ink">{nameOf(i)}</span>
               <span className="block text-xs text-muted">
-                {i.pack_label} · {formatINR(i.unit_price)} each
+                {packOf(i)} · {fmt(t.samagri.each, { price: formatINR(i.unit_price) })}
               </span>
             </td>
             <td className="py-2 pr-2 text-right">× {i.qty}</td>
@@ -130,26 +143,27 @@ export function OrderItemsTable({ items, className }: { items: SamagriOrderItem[
 }
 
 export function OrderTotals({ order }: { order: SamagriOrder }) {
+  const { t } = useI18n();
   return (
     <dl className="space-y-1.5 text-sm">
       <div className="flex justify-between">
-        <dt className="text-sandalwood-soft">Items</dt>
+        <dt className="text-sandalwood-soft">{t.orders.itemsRow}</dt>
         <dd className="font-semibold">{formatINR(order.items_subtotal)}</dd>
       </div>
       {order.fulfilment === 'DELIVERY' && (
         <div className="flex justify-between">
-          <dt className="text-sandalwood-soft">Delivery</dt>
-          <dd className="font-semibold">{order.delivery_fee > 0 ? formatINR(order.delivery_fee) : <span className="text-success">Free</span>}</dd>
+          <dt className="text-sandalwood-soft">{t.orders.delivery}</dt>
+          <dd className="font-semibold">{order.delivery_fee > 0 ? formatINR(order.delivery_fee) : <span className="text-success">{t.common.free}</span>}</dd>
         </div>
       )}
       {order.discount_amount > 0 && (
         <div className="flex justify-between text-success">
-          <dt>Discount{order.coupon_code ? ` (${order.coupon_code})` : ''}</dt>
+          <dt>{t.orders.discount}{order.coupon_code ? ` (${order.coupon_code})` : ''}</dt>
           <dd className="font-semibold">−{formatINR(order.discount_amount)}</dd>
         </div>
       )}
       <div className="flex justify-between border-t border-dashed border-line pt-1.5 font-bold">
-        <dt className="text-sandalwood">Total</dt>
+        <dt className="text-sandalwood">{t.common.total}</dt>
         <dd className="text-vermilion">{formatINR(order.total_amount)}</dd>
       </div>
     </dl>

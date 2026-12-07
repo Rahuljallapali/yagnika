@@ -1,12 +1,16 @@
+'use client';
+
 import type { ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, Info, Loader2, Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n/client';
 
 export function Spinner({ className, label }: { className?: string; label?: string }) {
+  const { t } = useI18n();
   return (
     <span className="inline-flex items-center gap-2" role="status">
       <Loader2 className={cn('h-4 w-4 animate-spin', className)} aria-hidden />
-      {label ? <span>{label}</span> : <span className="sr-only">Loading</span>}
+      {label ? <span>{label}</span> : <span className="sr-only">{t.common.loading}</span>}
     </span>
   );
 }
@@ -54,9 +58,10 @@ export function EmptyState({ title, children, action }: { title: string; childre
 }
 
 export function Stars({ value, size = 'sm', className }: { value: number; size?: 'sm' | 'md'; className?: string }) {
+  const { t, fmt } = useI18n();
   const s = size === 'md' ? 'h-5 w-5' : 'h-3.5 w-3.5';
   return (
-    <span className={cn('inline-flex items-center gap-0.5', className)} aria-label={`${value.toFixed(1)} out of 5`}>
+    <span className={cn('inline-flex items-center gap-0.5', className)} aria-label={fmt(t.priestCard.outOf5, { n: value.toFixed(1) })}>
       {[1, 2, 3, 4, 5].map((i) => (
         <Star key={i} aria-hidden className={cn(s, i <= Math.round(value) ? 'fill-gold text-gold' : 'text-line')} />
       ))}

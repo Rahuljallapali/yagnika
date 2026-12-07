@@ -4,7 +4,8 @@ import { useState, type FormEvent } from 'react';
 import { ArrowLeft, Mail, Smartphone } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { homeForRole } from '@/lib/roles';
-import { errorMessage, cn } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n/client';
 import { Alert, Spinner } from '@/components/ui/Feedback';
 import type { UserRole } from '@yagnika/shared';
 
@@ -29,6 +30,7 @@ function isSmsUnavailable(err: { message?: string; code?: string } | null): bool
 
 export function LoginForm({ next, initialError }: { next: string; initialError: string | null }) {
   const supabase = createClient();
+  const { t, fmt, err: errText } = useI18n();
   const [method, setMethod] = useState<Method>('email');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -45,7 +47,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) {
-      setError('Sign-in did not complete. Please try again.');
+      setError(t.auth.errIncomplete);
       return;
     }
     const { data } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
@@ -63,7 +65,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
       options: { redirectTo: callbackUrl() },
     });
     if (err) {
-      setError(errorMessage(err));
+      setError(errText(err));
       setBusy(null);
     }
   }
@@ -75,7 +77,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
     if (method === 'email') {
       const value = email.trim().toLowerCase();
       if (!/^\S+@\S+\.\S+$/.test(value)) {
-        setError('Please enter a valid email address.');
+        setError(t.auth.errEmail);
         return;
       }
       setBusy('send');
@@ -85,15 +87,15 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
       });
       setBusy(null);
       if (err) {
-        setError(errorMessage(err));
+        setError(errText(err));
         return;
       }
       setSentTo(value);
-      setInfo(`We emailed ${value}. Tap the sign-in link in that email (open it in this browser), or enter the 6-digit code if the email shows one.`);
+      setInfo(fmt(t.auth.emailSent, { email: value }));
     } else {
       const digits = phone.replace(/\D/g, '').slice(-10);
       if (!/^[6-9]\d{9}$/.test(digits)) {
-        setError('Please enter a valid 10-digit Indian mobile number.');
+        setError(t.auth.errPhone);
         return;
       }
       setBusy('send');
@@ -102,13 +104,13 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
       if (err) {
         setError(
           isSmsUnavailable(err)
-            ? 'SMS sign-in is not available right now — the SMS provider has not been configured for this deployment. Please use Email or Google instead.'
-            : errorMessage(err),
+            ? t.auth.errSms
+            : errText(err),
         );
         return;
       }
       setSentTo(`+91${digits}`);
-      setInfo(`We sent a 6-digit code by SMS to +91 ${digits.slice(0, 5)} ${digits.slice(5)}.`);
+      setInfo(fmt(t.auth.smsSent, { phone: `${digits.slice(0, 5)} ${digits.slice(5)}` }));
     }
     setCode('');
   }
@@ -118,7 +120,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
     if (!sentTo) return;
     const token = code.replace(/\D/g, '');
     if (token.length !== 6) {
-      setError('Enter the 6-digit code.');
+      setError(t.auth.errCode);
       return;
     }
     setError(null);
@@ -129,7 +131,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
         : await supabase.auth.verifyOtp({ phone: sentTo, token, type: 'sms' });
     if (err) {
       setBusy(null);
-      setError(/expired|invalid/i.test(err.message) ? 'That code is invalid or has expired. Please request a new one.' : errorMessage(err));
+      setError(/expired|invalid/i.test(err.message) ? t.auth.errCodeInvalid : errText(err));
       return;
     }
     await routeAfterSignIn();
@@ -140,16 +142,16 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
       {error && <Alert tone="error">{error}</Alert>}
 
       <button type="button" onClick={signInWithGoogle} disabled={busy !== null} className="btn-outline w-full">
-        {busy === 'google' ? <Spinner /> : <GoogleIcon />} Continue with Google
+        {busy === 'google' ? <Spinner /> : <GoogleIcon />} {t.auth.google}
       </button>
 
       <div className="ornament text-xs text-muted">
-        <span>or use a one-time code</span>
+        <span>{t.auth.orCode}</span>
       </div>
 
       {!sentTo ? (
         <form onSubmit={sendCode} className="space-y-4" noValidate>
-          <div role="tablist" aria-label="Sign-in method" className="grid grid-cols-2 gap-1 rounded-full bg-sand p-1">
+          <div role="tablist" aria-label={t.auth.method} className="grid grid-cols-2 gap-1 rounded-full bg-sand p-1">
             {(['email', 'phone'] as const).map((m) => (
               <button
                 key={m}
@@ -166,7 +168,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
                 )}
               >
                 {m === 'email' ? <Mail className="h-4 w-4" aria-hidden /> : <Smartphone className="h-4 w-4" aria-hidden />}
-                {m === 'email' ? 'Email' : 'Phone'}
+                {m === 'email' ? t.auth.email : t.auth.phone}
               </button>
             ))}
           </div>
@@ -174,7 +176,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
           {method === 'email' ? (
             <div>
               <label htmlFor="email" className="label">
-                Email address
+                {t.auth.emailLabel}
               </label>
               <input
                 id="email"
@@ -191,7 +193,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
           ) : (
             <div>
               <label htmlFor="phone" className="label">
-                Mobile number
+                {t.auth.phoneLabel}
               </label>
               <div className="flex">
                 <span className="inline-flex items-center rounded-l-xl border border-r-0 border-line bg-sand px-3 text-sm font-semibold text-sandalwood">
@@ -210,12 +212,12 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
                   required
                 />
               </div>
-              <p className="hint">Requires SMS to be configured for this deployment.</p>
+              <p className="hint">{t.auth.smsHint}</p>
             </div>
           )}
 
           <button type="submit" className="btn-primary w-full" disabled={busy !== null}>
-            {busy === 'send' ? <Spinner label="Sending…" /> : 'Send code'}
+            {busy === 'send' ? <Spinner label={t.auth.sending} /> : t.auth.sendCode}
           </button>
         </form>
       ) : (
@@ -223,7 +225,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
           {info && <Alert tone="success">{info}</Alert>}
           <div>
             <label htmlFor="otp" className="label">
-              6-digit code
+              {t.auth.codeLabel}
             </label>
             <input
               id="otp"
@@ -237,7 +239,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
             />
           </div>
           <button type="submit" className="btn-primary w-full" disabled={busy !== null || code.length !== 6}>
-            {busy === 'verify' ? <Spinner label="Verifying…" /> : 'Verify & sign in'}
+            {busy === 'verify' ? <Spinner label={t.auth.verifying} /> : t.auth.verify}
           </button>
           <div className="flex items-center justify-between text-sm">
             <button
@@ -249,10 +251,10 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
                 setError(null);
               }}
             >
-              <ArrowLeft className="h-4 w-4" aria-hidden /> Change {method === 'email' ? 'email' : 'number'}
+              <ArrowLeft className="h-4 w-4" aria-hidden /> {method === 'email' ? t.auth.changeEmail : t.auth.changeNumber}
             </button>
             <button type="button" className="font-semibold text-saffron hover:underline" onClick={sendCode} disabled={busy !== null}>
-              Resend code
+              {t.auth.resend}
             </button>
           </div>
         </form>

@@ -3,7 +3,7 @@ import { cache } from 'react';
 import type { PlatformSettings, Pooja, PoojaCategory, PoojaSamagri, SamagriItem } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/server';
 
-export type PoojaWithCategory = Pooja & { pooja_categories: Pick<PoojaCategory, 'id' | 'slug' | 'name'> | null };
+export type PoojaWithCategory = Pooja & { pooja_categories: Pick<PoojaCategory, 'id' | 'slug' | 'name' | 'translations'> | null };
 export type SamagriRow = PoojaSamagri & { samagri_items: SamagriItem };
 
 export const getCategories = cache(async (): Promise<PoojaCategory[]> => {
@@ -18,7 +18,7 @@ export const getActivePoojas = cache(async (): Promise<PoojaWithCategory[]> => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('poojas')
-    .select('*, pooja_categories(id, slug, name)')
+    .select('*, pooja_categories(id, slug, name, translations)')
     .eq('is_active', true)
     .order('sort_order')
     .order('name');
@@ -30,7 +30,7 @@ export const getPoojaBySlug = cache(async (slug: string): Promise<PoojaWithCateg
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('poojas')
-    .select('*, pooja_categories(id, slug, name)')
+    .select('*, pooja_categories(id, slug, name, translations)')
     .eq('slug', slug)
     .eq('is_active', true)
     .maybeSingle();

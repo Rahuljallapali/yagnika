@@ -1,16 +1,11 @@
+'use client';
+
 import { Check, X } from 'lucide-react';
-import { BOOKING_FLOW, BOOKING_STATUS_META, bookingStep, formatTimeIST, type Booking, type BookingStatus } from '@yagnika/shared';
+import { BOOKING_FLOW, BOOKING_STATUS_META_I18N, bookingStep, formatTimeIST, type Booking, type BookingStatus } from '@yagnika/shared';
+import { useI18n } from '@/lib/i18n/client';
 import { cn } from '@/lib/utils';
 import { Diya } from '@/components/brand/Diya';
 
-const SHORT_LABEL: Record<BookingStatus, string> = {
-  PENDING: 'Requested',
-  ACCEPTED: 'Accepted',
-  PRIEST_EN_ROUTE: 'On the way',
-  IN_PROGRESS: 'In progress',
-  COMPLETED: 'Completed',
-  CANCELLED: 'Cancelled',
-};
 
 function stampFor(b: Booking, s: BookingStatus): string | null {
   const t = { PENDING: b.created_at, ACCEPTED: b.accepted_at, PRIEST_EN_ROUTE: b.en_route_at, IN_PROGRESS: b.started_at, COMPLETED: b.completed_at, CANCELLED: b.cancelled_at }[s];
@@ -20,7 +15,17 @@ function stampFor(b: Booking, s: BookingStatus): string | null {
 /** Booking lifecycle stepper with a lit diya marking the live stage. */
 export function StatusStepper({ booking, audience = 'devotee' }: { booking: Booking; audience?: 'devotee' | 'priest' }) {
   const current = bookingStep(booking.status);
-  const meta = BOOKING_STATUS_META[booking.status];
+  const { locale, t, fmt } = useI18n();
+  const st = t.stepper;
+  const SHORT_LABEL: Record<BookingStatus, string> = {
+    PENDING: st.requested,
+    ACCEPTED: st.accepted,
+    PRIEST_EN_ROUTE: st.onTheWay,
+    IN_PROGRESS: st.inProgress,
+    COMPLETED: st.completed,
+    CANCELLED: st.cancelled,
+  };
+  const meta = BOOKING_STATUS_META_I18N[locale][booking.status];
   const cancelled = booking.status === 'CANCELLED';
 
   return (
@@ -31,7 +36,7 @@ export function StatusStepper({ booking, audience = 'devotee' }: { booking: Book
             <X className="h-5 w-5" aria-hidden />
           </span>
         ) : (
-          <Diya size={40} lit={booking.status !== 'COMPLETED'} label={booking.status === 'COMPLETED' ? undefined : 'Live'} />
+          <Diya size={40} lit={booking.status !== 'COMPLETED'} label={booking.status === 'COMPLETED' ? undefined : t.common.live} />
         )}
         <div>
           <p className="font-heading text-lg font-bold text-sandalwood" aria-live="polite">
@@ -42,7 +47,7 @@ export function StatusStepper({ booking, audience = 'devotee' }: { booking: Book
       </div>
 
       {!cancelled && (
-        <ol className="mt-6 grid grid-cols-5 gap-1" aria-label="Booking progress">
+        <ol className="mt-6 grid grid-cols-5 gap-1" aria-label={st.progress}>
           {BOOKING_FLOW.map((s, i) => {
             const done = i < current || booking.status === 'COMPLETED';
             const active = i === current && booking.status !== 'COMPLETED';
@@ -74,7 +79,7 @@ export function StatusStepper({ booking, audience = 'devotee' }: { booking: Book
           })}
         </ol>
       )}
-      {cancelled && booking.cancel_reason && <p className="mt-3 rounded-xl bg-stone-100 px-3 py-2 text-sm text-muted">Reason: {booking.cancel_reason}</p>}
+      {cancelled && booking.cancel_reason && <p className="mt-3 rounded-xl bg-stone-100 px-3 py-2 text-sm text-muted">{fmt(st.reason, { reason: booking.cancel_reason })}</p>}
     </div>
   );
 }

@@ -1,41 +1,24 @@
-import { friendlyError } from '@yagnika/shared';
+import { friendlyErrorI18n, type Locale } from '@yagnika/shared';
 
 export function cn(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' ');
 }
 
-/** Extra codes returned by the create-payment edge function (not raised by SQL RPCs). */
-const EDGE_ERROR_MESSAGES: Record<string, string> = {
-  ALREADY_PAID: 'This has already been paid.',
-  INVALID_AMOUNT: 'Please enter an amount within the allowed range.',
-  INVALID_REQUEST: 'The payment request was incomplete. Please try again.',
-  PAYMENT_INIT_FAILED: 'We could not start the payment. Please try again in a moment.',
-  METHOD_NOT_ALLOWED: 'Something went wrong. Please try again.',
-};
-
-export function errorMessage(err: unknown): string {
-  const raw =
-    typeof err === 'string' ? err : err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : '';
-  const code = Object.keys(EDGE_ERROR_MESSAGES).find((k) => raw.includes(k));
-  if (code) return EDGE_ERROR_MESSAGES[code];
-  return friendlyError(err);
-}
-
 /**
  * supabase.functions.invoke() wraps non-2xx responses in FunctionsHttpError whose `context` is the
- * raw Response. Pull the `{ error: CODE }` body out so it can be mapped to friendly copy.
+ * raw Response. Pull the `{ error: CODE }` body out and map it to friendly copy in `locale`.
  */
-export async function functionErrorMessage(error: unknown): Promise<string> {
+export async function functionErrorMessage(error: unknown, locale: Locale): Promise<string> {
   const ctx = (error as { context?: unknown } | null)?.context;
   if (ctx && typeof (ctx as Response).clone === 'function') {
     try {
       const body = (await (ctx as Response).clone().json()) as { error?: string };
-      if (body?.error) return errorMessage(body.error);
+      if (body?.error) return friendlyErrorI18n(body.error, locale);
     } catch {
       // body was not JSON — fall through to the generic message
     }
   }
-  return errorMessage(error);
+  return friendlyErrorI18n(error, locale);
 }
 
 export function initials(name: string | null | undefined): string {
@@ -44,11 +27,9 @@ export function initials(name: string | null | undefined): string {
     .replace(/^(pt\.|pandit|shri|sri)\s+/i, '')
     .split(/\s+/)
     .filter(Boolean);
-  return (parts[0]?.[0] ?? '').toUpperCase() + (parts[1]?.[0] ?? '').toUpperCase();
-}
-
-export function plural(n: number, one: string, many = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
+  // Array.from keeps a code point together (Latin); Indic names show their first letter.
+  const first = (p?: string) => (p ? Array.from(p)[0].toUpperCase() : '');
+  return first(parts[0]) + first(parts[1]);
 }
 
 /** Display form of a 10-digit Indian mobile: "98450 12345". */

@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { MessageCircle, Send } from 'lucide-react';
-import { formatDateTimeIST, formatTimeIST, friendlyError, type Message } from '@yagnika/shared';
+import { formatTimeIST, type Message } from '@yagnika/shared';
+import { useI18n } from '@/lib/i18n/client';
+import { formatDateTimeL } from '@/lib/i18n/format';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { LiveDot } from '@/components/brand/Diya';
@@ -23,6 +25,7 @@ export function Chat({
   lockedReason?: string;
 }) {
   const supabase = createClient();
+  const { locale, t, fmt, err: errText } = useI18n();
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
@@ -40,7 +43,7 @@ export function Chat({
       .limit(500)
       .then(({ data, error: err }) => {
         if (cancelled) return;
-        if (err) setError(friendlyError(err));
+        if (err) setError(errText(err));
         setMessages((data ?? []) as Message[]);
       });
 
@@ -56,7 +59,7 @@ export function Chat({
       cancelled = true;
       void supabase.removeChannel(channel);
     };
-  }, [bookingId, supabase]);
+  }, [bookingId, supabase, errText]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -72,7 +75,7 @@ export function Chat({
     const { data, error: err } = await supabase.from('messages').insert({ booking_id: bookingId, sender_id: meId, body: text.slice(0, 2000) }).select('*').single();
     setSending(false);
     if (err) {
-      setError(friendlyError(err).includes('row-level security') ? 'Chat is not available at this stage of the booking.' : friendlyError(err));
+      setError(err.message.includes('row-level security') ? t.chat.closedStage : errText(err));
       return;
     }
     setBody('');
@@ -84,19 +87,19 @@ export function Chat({
     <section aria-labelledby={`chat-${bookingId}-h`} className="card flex flex-col overflow-hidden">
       <div className="flex items-center justify-between gap-2 border-b border-line bg-sand/50 px-4 py-3">
         <h2 id={`chat-${bookingId}-h`} className="flex items-center gap-2 text-base font-bold">
-          <MessageCircle className="h-4 w-4 text-saffron" aria-hidden /> Chat with {counterpartName}
+          <MessageCircle className="h-4 w-4 text-saffron" aria-hidden /> {fmt(t.chat.with, { name: counterpartName })}
         </h2>
         <span className="inline-flex items-center gap-1.5 text-xs text-muted">
-          <LiveDot tone={live ? 'green' : 'grey'} className="!h-2 !w-2" /> {live ? 'Live' : 'Connecting'}
+          <LiveDot tone={live ? 'green' : 'grey'} className="!h-2 !w-2" /> {live ? t.common.live : t.common.connecting}
         </span>
       </div>
-      <div ref={listRef} className="h-72 space-y-2 overflow-y-auto px-4 py-3" aria-live="polite" aria-label="Messages">
+      <div ref={listRef} className="h-72 space-y-2 overflow-y-auto px-4 py-3" aria-live="polite" aria-label={t.chat.messages}>
         {messages === null && (
           <p className="text-center text-sm text-muted">
-            <Spinner label="Loading messages…" />
+            <Spinner label={t.chat.loading} />
           </p>
         )}
-        {messages?.length === 0 && <p className="pt-10 text-center text-sm text-muted">No messages yet. Say namaste 🙏</p>}
+        {messages?.length === 0 && <p className="pt-10 text-center text-sm text-muted">{t.chat.empty}</p>}
         {messages?.map((m) => {
           const mine = m.sender_id === meId;
           return (
@@ -108,7 +111,7 @@ export function Chat({
                 )}
               >
                 <p className="break-words whitespace-pre-wrap">{m.body}</p>
-                <p className={cn('mt-0.5 text-right text-[10px]', mine ? 'text-white/75' : 'text-muted')} title={formatDateTimeIST(m.created_at)}>
+                <p className={cn('mt-0.5 text-right text-[10px]', mine ? 'text-white/75' : 'text-muted')} title={formatDateTimeL(m.created_at, locale)}>
                   {formatTimeIST(m.created_at)}
                 </p>
               </div>
@@ -120,23 +123,23 @@ export function Chat({
       {canSend ? (
         <form onSubmit={send} className="flex gap-2 border-t border-line p-3">
           <label htmlFor={`msg-${bookingId}`} className="sr-only">
-            Message
+            {t.chat.message}
           </label>
           <input
             id={`msg-${bookingId}`}
             className="input"
-            placeholder="Type a message…"
+            placeholder={t.chat.placeholder}
             value={body}
             maxLength={2000}
             onChange={(e) => setBody(e.target.value)}
             autoComplete="off"
           />
-          <button type="submit" className="btn-primary !px-4" disabled={sending || !body.trim()} aria-label="Send message">
+          <button type="submit" className="btn-primary !px-4" disabled={sending || !body.trim()} aria-label={t.chat.send}>
             {sending ? <Spinner /> : <Send className="h-4 w-4" aria-hidden />}
           </button>
         </form>
       ) : (
-        <p className="border-t border-line px-4 py-3 text-sm text-muted">{lockedReason ?? 'Chat opens once a Pandit accepts this booking.'}</p>
+        <p className="border-t border-line px-4 py-3 text-sm text-muted">{lockedReason ?? t.chat.opensLater}</p>
       )}
     </section>
   );

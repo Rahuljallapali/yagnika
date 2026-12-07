@@ -2,17 +2,22 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
-import { cartFromPooja, type Address } from '@yagnika/shared';
+import { cartFromPooja, localized, type Address } from '@yagnika/shared';
+import { getI18n } from '@/lib/i18n/server';
 import { requireRole } from '@/lib/auth';
 import { getPlatformSettings, getPoojaBySlug, getPoojaSamagri, getSamagriCatalog } from '@/lib/data';
 import { BookingWizard } from './BookingWizard';
 
-export const metadata: Metadata = { title: 'Book a pooja' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.meta.bookPooja };
+}
 
 export default async function BookPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ samagri?: string }> }) {
   const { slug } = await params;
   const sp = await searchParams;
   const { supabase, user, profile } = await requireRole(['USER', 'ADMIN'], `/user/book/${slug}`);
+  const { locale } = await getI18n();
   const pooja = await getPoojaBySlug(slug);
   if (!pooja) notFound();
   const [settings, rows, catalog, { data: addresses, error }] = await Promise.all([
@@ -26,20 +31,20 @@ export default async function BookPage({ params, searchParams }: { params: Promi
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <Link href={`/poojas/${pooja.slug}`} className="inline-flex items-center gap-1 text-sm font-semibold text-sandalwood-soft hover:text-saffron">
-        <ChevronLeft className="h-4 w-4" aria-hidden /> {pooja.name}
+        <ChevronLeft className="h-4 w-4" aria-hidden /> {localized(pooja, 'name', locale)}
       </Link>
       <BookingWizard
         userId={user.id}
         pooja={{
           id: pooja.id,
           slug: pooja.slug,
-          name: pooja.name,
+          name: localized(pooja, 'name', locale),
           name_sanskrit: pooja.name_sanskrit,
           deity: pooja.deity,
           duration_minutes: pooja.duration_minutes,
           base_dakshina: pooja.base_dakshina,
         }}
-        defaultCart={cartFromPooja(rows)}
+        defaultCart={cartFromPooja(rows, locale)}
         catalog={catalog}
         settings={{ platform_fee: settings.platform_fee, advance_percent: settings.advance_percent, min_advance: settings.min_advance }}
         addresses={(addresses ?? []) as Address[]}

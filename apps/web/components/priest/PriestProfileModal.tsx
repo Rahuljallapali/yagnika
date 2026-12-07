@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { MapPin } from 'lucide-react';
-import { formatDateIST, type NearbyPriest, type PriestPublic, type Review } from '@yagnika/shared';
+import { localized, type NearbyPriest, type Pooja, type PriestPublic, type Review } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
-import { errorMessage } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n/client';
+import { formatDateL } from '@/lib/i18n/format';
 import { Modal } from '@/components/ui/Modal';
 import { Alert, Spinner, Stars } from '@/components/ui/Feedback';
 import { PriestAvatar, RatingInline } from '@/components/priest/PriestCard';
@@ -18,33 +19,50 @@ export function PriestProfileModal({
   onClose: () => void;
   footer?: React.ReactNode;
 }) {
+  const { locale, t, fmt, err: errText } = useI18n();
+  const pc = t.priestCard;
   // Results are tagged with the priest they belong to, so switching profiles never shows stale reviews.
-  const [loaded, setLoaded] = useState<{ priestId: string; reviews: Review[] | null; error: string | null } | null>(null);
+  const [loaded, setLoaded] = useState<{
+    priestId: string;
+    reviews: Review[] | null;
+    error: string | null;
+    poojas: Pick<Pooja, 'slug' | 'name' | 'translations'>[];
+  } | null>(null);
   const priestId = priest?.id ?? null;
   const current = loaded && loaded.priestId === priestId ? loaded : null;
   const reviews = current?.reviews ?? null;
   const error = current?.error ?? null;
+  const specSlugs = priest?.specializations.join(',') ?? '';
 
   useEffect(() => {
     if (!priestId) return;
     let cancelled = false;
-    createClient()
-      .from('reviews')
-      .select('*')
-      .eq('priest_id', priestId)
-      .order('created_at', { ascending: false })
-      .limit(30)
-      .then(({ data, error: err }) => {
-        if (cancelled) return;
-        setLoaded({ priestId, reviews: err ? null : ((data ?? []) as Review[]), error: err ? errorMessage(err) : null });
+    const supabase = createClient();
+    const slugs = specSlugs ? specSlugs.split(',') : [];
+    Promise.all([
+      supabase.from('reviews').select('*').eq('priest_id', priestId).order('created_at', { ascending: false }).limit(30),
+      // Specialisations are pooja slugs — look up their names in the active language.
+      slugs.length ? supabase.from('poojas').select('slug, name, translations').in('slug', slugs) : Promise.resolve({ data: [] }),
+    ]).then(([{ data, error: err }, { data: poojaRows }]) => {
+      if (cancelled) return;
+      setLoaded({
+        priestId,
+        reviews: err ? null : ((data ?? []) as Review[]),
+        error: err ? errText(err) : null,
+        poojas: (poojaRows ?? []) as Pick<Pooja, 'slug' | 'name' | 'translations'>[],
       });
+    });
     return () => {
       cancelled = true;
     };
-  }, [priestId]);
+  }, [priestId, specSlugs, errText]);
+  const specName = (slug: string) => {
+    const row = current?.poojas.find((p) => p.slug === slug);
+    return row ? localized(row, 'name', locale) : slug.replace(/-/g, ' ');
+  };
 
   return (
-    <Modal open={!!priest} onClose={onClose} title={priest?.full_name ?? 'Pandit profile'} size="lg" footer={footer}>
+    <Modal open={!!priest} onClose={onClose} title={priest?.full_name ?? pc.profileTitle} size="lg" footer={footer}>
       {priest && (
         <div>
           <div className="flex items-center gap-4">
@@ -52,23 +70,23 @@ export function PriestProfileModal({
             <div>
               <RatingInline avg={priest.rating_avg} count={priest.rating_count} />
               <p className="mt-1 text-sm text-sandalwood-soft">
-                {priest.years_experience} years experience · {priest.completed_count} poojas on Yagnika
+                {fmt(pc.experienceLine, { years: priest.years_experience, n: priest.completed_count })}
               </p>
               <p className="mt-0.5 inline-flex items-center gap-1 text-sm text-sandalwood-soft">
                 <MapPin className="h-3.5 w-3.5 text-saffron" aria-hidden /> {priest.base_city}
-                {typeof priest.distance_km === 'number' && ` · ${Number(priest.distance_km).toFixed(1)} km from you`}
+                {typeof priest.distance_km === 'number' && ` · ${fmt(pc.fromYou, { n: Number(priest.distance_km).toFixed(1) })}`}
               </p>
             </div>
           </div>
 
           <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
             {[
-              ['Vedic qualification / Shakha', priest.vedic_qualification],
-              ['Pathshala / Gurukula', priest.vedic_school],
-              ['Gotra', priest.gotra],
-              ['Languages', priest.languages.join(', ')],
-              ['Specialisations', priest.specializations.length ? priest.specializations.map((s) => s.replace(/-/g, ' ')).join(', ') : 'Performs all poojas'],
-              ['Service radius', `${priest.service_radius_km} km`],
+              [pc.fields.qualification, priest.vedic_qualification],
+              [pc.fields.pathshala, priest.vedic_school],
+              [pc.fields.gotra, priest.gotra],
+              [pc.fields.languages, priest.languages.map((l) => t.priestForm.languageNames[l] ?? l).join(', ')],
+              [pc.fields.specialisations, priest.specializations.length ? priest.specializations.map(specName).join(', ') : pc.allPoojas],
+              [pc.fields.radius, fmt(t.common.km, { n: priest.service_radius_km })],
             ]
               .filter(([, v]) => v)
               .map(([k, v]) => (
@@ -81,14 +99,14 @@ export function PriestProfileModal({
 
           {priest.bio && <p className="mt-4 font-display text-sandalwood italic">“{priest.bio}”</p>}
 
-          <h3 className="mt-6 text-base font-bold">Reviews</h3>
+          <h3 className="mt-6 text-base font-bold">{pc.reviews}</h3>
           {error && <Alert tone="error">{error}</Alert>}
           {!reviews && !error && (
             <p className="mt-2 text-sm text-muted">
-              <Spinner label="Loading reviews…" />
+              <Spinner label={pc.loadingReviews} />
             </p>
           )}
-          {reviews && reviews.length === 0 && <p className="mt-2 text-sm text-muted">No reviews yet.</p>}
+          {reviews && reviews.length === 0 && <p className="mt-2 text-sm text-muted">{pc.noReviews}</p>}
           {reviews && reviews.length > 0 && (
             <ul className="mt-2 space-y-3">
               {reviews.map((r) => (
@@ -98,7 +116,7 @@ export function PriestProfileModal({
                     <Stars value={r.rating} />
                   </div>
                   {r.comment && <p className="mt-1 text-sm text-ink/85">{r.comment}</p>}
-                  <p className="mt-1 text-xs text-muted">{formatDateIST(r.created_at)}</p>
+                  <p className="mt-1 text-xs text-muted">{formatDateL(r.created_at, locale)}</p>
                 </li>
               ))}
             </ul>

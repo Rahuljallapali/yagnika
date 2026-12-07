@@ -48,11 +48,31 @@
   }
 }
 
+/* Font stacks switch per UI language (html[lang]). Latin fonts stay first so English words keep
+   their look; Telugu / Devanagari glyphs fall through to the Noto families. */
+:root {
+  --stack-sans: var(--font-jakarta), var(--font-te-sans), var(--font-deva-sans), ui-sans-serif, system-ui, sans-serif;
+  --stack-heading: var(--font-cinzel), var(--font-te-serif), var(--font-deva-serif), Georgia, serif;
+  --stack-display: var(--font-playfair), var(--font-te-serif), var(--font-deva-serif), Georgia, serif;
+  --stack-script: var(--font-deva-serif), var(--font-te-serif), serif;
+}
+:root:lang(te) {
+  --stack-sans: var(--font-jakarta), var(--font-te-sans), ui-sans-serif, system-ui, sans-serif;
+  /* Cinzel is all-caps Latin; Telugu headings read best entirely in Noto Serif Telugu */
+  --stack-heading: var(--font-te-serif), var(--font-cinzel), Georgia, serif;
+  --stack-display: var(--font-te-serif), var(--font-playfair), Georgia, serif;
+}
+:root:lang(hi) {
+  --stack-sans: var(--font-jakarta), var(--font-deva-sans), ui-sans-serif, system-ui, sans-serif;
+  --stack-heading: var(--font-deva-serif), var(--font-cinzel), Georgia, serif;
+  --stack-display: var(--font-deva-serif), var(--font-playfair), Georgia, serif;
+}
+
 @theme inline {
-  --font-sans: var(--font-jakarta), var(--font-deva-serif), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-cinzel), var(--font-deva-serif), Georgia, serif;
-  --font-display: var(--font-playfair), var(--font-deva-serif), Georgia, serif;
-  --font-deva: var(--font-deva-serif), serif;
+  --font-sans: var(--stack-sans);
+  --font-heading: var(--stack-heading);
+  --font-display: var(--stack-display);
+  --font-deva: var(--stack-script);
 }
 
 @layer base {
@@ -208,4 +228,29 @@
   header, footer, nav, .no-print {
     display: none !important;
   }
+}
+
+/* Indic scripts: taller line boxes for vowel signs / conjuncts, and never letter-spacing or
+   all-caps (they break shaping). Elements explicitly marked lang="en" keep the Latin styling. */
+:root:lang(te) body,
+:root:lang(hi) body {
+  line-height: 1.7;
+}
+:root:lang(te) :is(h1, h2, h3),
+:root:lang(hi) :is(h1, h2, h3) {
+  line-height: 1.45;
+  letter-spacing: normal;
+}
+:root:lang(te) :not(:lang(en)):is([class*='tracking-'], .eyebrow),
+:root:lang(hi) :not(:lang(en)):is([class*='tracking-'], .eyebrow) {
+  letter-spacing: normal;
+  text-transform: none;
+}
+:root:lang(te) :not(:lang(en)).uppercase,
+:root:lang(hi) :not(:lang(en)).uppercase {
+  text-transform: none;
+}
+:root:lang(te) :not(:lang(en)):is(.leading-none, .leading-tight, .leading-snug),
+:root:lang(hi) :not(:lang(en)):is(.leading-none, .leading-tight, .leading-snug) {
+  line-height: 1.45;
 }

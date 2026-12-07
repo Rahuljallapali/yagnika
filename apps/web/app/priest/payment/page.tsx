@@ -3,10 +3,14 @@ import { redirect } from 'next/navigation';
 import { getMyPriest, requireRole } from '@/lib/auth';
 import { getPlatformSettings } from '@/lib/data';
 import { priestStage } from '@/lib/roles';
+import { getI18n } from '@/lib/i18n/server';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { PriestGate } from './PriestGate';
 
-export const metadata: Metadata = { title: 'Pandit verification' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.meta.priestVerification };
+}
 
 export default async function PriestPaymentPage() {
   const { user } = await requireRole(['PRIEST'], '/priest/payment');
@@ -17,7 +21,7 @@ export default async function PriestPaymentPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      <SectionHeading as="h1" eyebrow="Pandit verification" title="Activate your Yagnika account" />
+      <SectionHeading as="h1" eyebrow={(await getI18n()).t.gate.eyebrow} title={(await getI18n()).t.gate.title} />
       <PriestGate userId={user.id} initialPriest={priest} fee={settings.priest_onboarding_fee} />
     </div>
   );

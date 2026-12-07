@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type FormEvent } from 'react';
 import { BadgeCheck, FileCheck2, LocateFixed, Upload } from 'lucide-react';
-import { friendlyError, INDIAN_LANGUAGES, normalizeIndianMobile, VEDIC_SHAKHAS, type Priest } from '@yagnika/shared';
+import { INDIAN_LANGUAGES, normalizeIndianMobile, VEDIC_SHAKHAS, type Priest } from '@yagnika/shared';
+import { useI18n } from '@/lib/i18n/client';
 import { createClient } from '@/lib/supabase/client';
 import { useGeolocation } from '@/lib/geo';
 import { cn } from '@/lib/utils';
@@ -34,6 +35,8 @@ export function PriestProfileForm({
   poojas: { slug: string; name: string }[];
 }) {
   const router = useRouter();
+  const { t, fmt, err: errText } = useI18n();
+  const F = t.priestForm;
   const supabase = createClient();
   const geo = useGeolocation();
   const initialQ = splitQualification(priest?.vedic_qualification ?? null);
@@ -74,8 +77,8 @@ export function PriestProfileForm({
   function pickFile(f: File | null) {
     setError(null);
     if (!f) return setFile(null);
-    if (!ACCEPTED[f.type]) return setError('ID proof must be a JPG, PNG, WebP image or a PDF.');
-    if (f.size > MAX_FILE_BYTES) return setError('ID proof must be 5 MB or smaller.');
+    if (!ACCEPTED[f.type]) return setError(F.errType);
+    if (f.size > MAX_FILE_BYTES) return setError(F.errSize);
     setFile(f);
   }
 
@@ -85,31 +88,31 @@ export function PriestProfileForm({
     setSuccess(null);
     const normalized = normalizeIndianMobile(phone);
     const yrs = years === '' ? 0 : Number(years);
-    if (fullName.trim().length < 3) return setError('Please enter your full name.');
-    if (!normalized) return setError('Please enter a valid 10-digit mobile number.');
-    if (!shakha) return setError('Please choose your Veda / Shakha.');
-    if (shakha === OTHER && qualDetail.trim().length < 2) return setError('Please describe your Vedic qualification.');
-    if (languages.length === 0) return setError('Choose at least one language.');
-    if (!Number.isInteger(yrs) || yrs < 0 || yrs > 80) return setError('Experience must be between 0 and 80 years.');
-    if (city.trim().length < 2) return setError('Please enter your base city.');
-    if (lat === null || lng === null) return setError('Set your base location with “Use my current location”.');
-    if (radius < 1 || radius > 200) return setError('Service radius must be between 1 and 200 km.');
-    if (needsIdProof && !file) return setError(rejected ? 'Please upload a fresh, clear ID proof for re-verification.' : 'Please upload your ID proof.');
+    if (fullName.trim().length < 3) return setError(F.errName);
+    if (!normalized) return setError(F.errPhone);
+    if (!shakha) return setError(F.errShakha);
+    if (shakha === OTHER && qualDetail.trim().length < 2) return setError(F.errQual);
+    if (languages.length === 0) return setError(F.errLang);
+    if (!Number.isInteger(yrs) || yrs < 0 || yrs > 80) return setError(F.errYears);
+    if (city.trim().length < 2) return setError(F.errCity);
+    if (lat === null || lng === null) return setError(F.errLocation);
+    if (radius < 1 || radius > 200) return setError(F.errRadius);
+    if (needsIdProof && !file) return setError(rejected ? F.errIdRejected : F.errId);
 
     let idProofPath: string | null = null;
     if (file) {
-      setBusy('Uploading ID proof…');
+      setBusy(F.uploading);
       const ext = ACCEPTED[file.type];
       const path = `${userId}/id-proof-${Date.now()}.${ext}`;
       const { error: upErr } = await supabase.storage.from('priest-documents').upload(path, file, { contentType: file.type, upsert: false });
       if (upErr) {
         setBusy(null);
-        return setError(`Upload failed: ${upErr.message}`);
+        return setError(fmt(F.errUpload, { error: upErr.message }));
       }
       idProofPath = path;
     }
 
-    setBusy('Saving profile…');
+    setBusy(F.savingProfile);
     const qualification = shakha === OTHER ? qualDetail.trim() : qualDetail.trim() ? `${shakha}, ${qualDetail.trim()}` : shakha;
     const { error: rpcErr } = await supabase.rpc('upsert_my_priest_profile', {
       p_full_name: fullName.trim(),
@@ -128,78 +131,78 @@ export function PriestProfileForm({
       p_id_proof_path: idProofPath,
     });
     setBusy(null);
-    if (rpcErr) return setError(friendlyError(rpcErr));
+    if (rpcErr) return setError(errText(rpcErr));
 
     if (mode === 'onboarding') {
-      setBusy('Continuing…');
+      setBusy(F.continuing);
       router.push('/priest/payment');
       return;
     }
     setFile(null);
-    setSuccess('Profile updated.');
+    setSuccess(F.updated);
     router.refresh();
   }
 
   return (
     <form onSubmit={submit} noValidate className="space-y-8">
       {rejected && priest?.verification_notes && (
-        <Alert tone="error" title="Your verification was not approved">
+        <Alert tone="error" title={F.rejectedTitle}>
           {priest.verification_notes}
-          <p className="mt-1">Update your details and upload a fresh ID proof to re-submit.</p>
+          <p className="mt-1">{F.rejectedText}</p>
         </Alert>
       )}
 
       <fieldset className="card-arch space-y-4 px-5 pt-7 pb-6 sm:px-7">
-        <legend className="sr-only">Personal details</legend>
-        <h2 className="text-lg font-bold">Personal details</h2>
+        <legend className="sr-only">{F.personal}</legend>
+        <h2 className="text-lg font-bold">{F.personal}</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField id="pp-name" label="Full name (as on ID)" value={fullName} onChange={setFullName} autoComplete="name" />
-          <TextField id="pp-phone" label="Mobile number" value={phone} onChange={(v) => setPhone(v.replace(/[^\d+ ]/g, ''))} type="tel" inputMode="tel" />
-          <TextField id="pp-gotra" label="Gotra" value={gotra} onChange={setGotra} placeholder="e.g. Bharadwaja" />
-          <TextField id="pp-years" label="Years of experience" value={years} onChange={(v) => setYears(v.replace(/\D/g, '').slice(0, 2))} inputMode="numeric" />
+          <TextField id="pp-name" label={F.fullName} value={fullName} onChange={setFullName} autoComplete="name" />
+          <TextField id="pp-phone" label={F.mobile} value={phone} onChange={(v) => setPhone(v.replace(/[^\d+ ]/g, ''))} type="tel" inputMode="tel" />
+          <TextField id="pp-gotra" label={F.gotra} value={gotra} onChange={setGotra} placeholder={F.gotraPlaceholder} />
+          <TextField id="pp-years" label={F.years} value={years} onChange={(v) => setYears(v.replace(/\D/g, '').slice(0, 2))} inputMode="numeric" />
         </div>
       </fieldset>
 
       <fieldset className="card-arch space-y-4 px-5 pt-7 pb-6 sm:px-7">
-        <legend className="sr-only">Vedic training</legend>
-        <h2 className="text-lg font-bold">Vedic training</h2>
-        <TextField id="pp-school" label="Vedic Pathshala / Gurukula" value={school} onChange={setSchool} placeholder="e.g. Sri Shankara Veda Pathashala, Sringeri" />
+        <legend className="sr-only">{F.training}</legend>
+        <h2 className="text-lg font-bold">{F.training}</h2>
+        <TextField id="pp-school" label={F.pathshala} value={school} onChange={setSchool} placeholder={F.pathshalaPlaceholder} />
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="pp-shakha" className="label">
-              Veda / Shakha
+              {F.shakha}
             </label>
             <select id="pp-shakha" className="input" value={shakha} onChange={(e) => setShakha(e.target.value)}>
-              <option value="">Select…</option>
+              <option value="">{F.select}</option>
               {VEDIC_SHAKHAS.map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>
               ))}
-              <option value={OTHER}>Other (describe)</option>
+              <option value={OTHER}>{F.other}</option>
             </select>
           </div>
           <TextField
             id="pp-qual"
-            label={shakha === OTHER ? 'Qualification' : 'Level / qualification'}
+            label={shakha === OTHER ? F.qualification : F.level}
             value={qualDetail}
             onChange={setQualDetail}
-            placeholder={shakha === OTHER ? 'Describe your training' : 'e.g. Kramanta, Ghanapathi, Shrauta'}
+            placeholder={shakha === OTHER ? F.describe : F.levelPlaceholder}
           />
         </div>
         <fieldset>
-          <legend className="label">Languages</legend>
+          <legend className="label">{F.languages}</legend>
           <div className="flex flex-wrap gap-2">
             {knownLanguages.map((l) => (
               <button key={l} type="button" className="chip text-xs" aria-pressed={languages.includes(l)} onClick={() => setLanguages(toggle(languages, l))}>
-                {l}
+                {t.priestForm.languageNames[l] ?? l}
               </button>
             ))}
           </div>
         </fieldset>
         <fieldset>
-          <legend className="label">Specialisations</legend>
-          <p className="hint -mt-1 mb-2">Leave all unselected to receive leads for every pooja.</p>
+          <legend className="label">{F.specialisations}</legend>
+          <p className="hint -mt-1 mb-2">{F.specialisationsHint}</p>
           <div className="flex flex-wrap gap-2">
             {poojas.map((p) => (
               <button key={p.slug} type="button" className="chip text-xs" aria-pressed={specs.includes(p.slug)} onClick={() => setSpecs(toggle(specs, p.slug))}>
@@ -210,7 +213,7 @@ export function PriestProfileForm({
         </fieldset>
         <div>
           <label htmlFor="pp-bio" className="label">
-            About you
+            {F.about}
           </label>
           <textarea
             id="pp-bio"
@@ -219,54 +222,54 @@ export function PriestProfileForm({
             className="input"
             value={bio}
             onChange={(e) => setBio(e.target.value)}
-            placeholder="Your parampara, the rituals you specialise in, and how you guide families through them."
+            placeholder={F.aboutPlaceholder}
           />
         </div>
       </fieldset>
 
       <fieldset className="card-arch space-y-4 px-5 pt-7 pb-6 sm:px-7">
-        <legend className="sr-only">Service area</legend>
-        <h2 className="text-lg font-bold">Service area</h2>
-        <TextField id="pp-city" label="Base city" value={city} onChange={setCity} autoComplete="address-level2" />
+        <legend className="sr-only">{F.area}</legend>
+        <h2 className="text-lg font-bold">{F.area}</h2>
+        <TextField id="pp-city" label={F.city} value={city} onChange={setCity} autoComplete="address-level2" />
         <div className="surface flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
           <div>
-            <p className="font-semibold text-sandalwood">Base location</p>
+            <p className="font-semibold text-sandalwood">{F.base}</p>
             {lat !== null && lng !== null ? (
               <p className="inline-flex items-center gap-1 text-success">
-                <BadgeCheck className="h-4 w-4" aria-hidden /> Set ({lat.toFixed(5)}, {lng.toFixed(5)})
+                <BadgeCheck className="h-4 w-4" aria-hidden /> {fmt(F.baseSet, { lat: lat.toFixed(5), lng: lng.toFixed(5) })}
               </p>
             ) : (
-              <p className="text-muted">Required — distance to each lead is measured from here.</p>
+              <p className="text-muted">{F.baseRequired}</p>
             )}
-            {geo.state.status === 'error' && <p className="mt-1 text-danger">{geo.state.message}</p>}
+            {geo.state.status === 'error' && <p className="mt-1 text-danger">{t.geo[geo.state.code]}</p>}
           </div>
           <button type="button" className="btn-outline btn-sm" onClick={pin} disabled={geo.state.status === 'locating'}>
             {geo.state.status === 'locating' ? <Spinner /> : <LocateFixed className="h-4 w-4" aria-hidden />}
-            {lat !== null ? 'Update to current location' : 'Use my current location'}
+            {lat !== null ? F.updateLocation : F.useLocation}
           </button>
         </div>
         <div>
           <label htmlFor="pp-radius" className="label flex justify-between">
-            <span>Service radius</span>
-            <span className="text-saffron-dark">{radius} km</span>
+            <span>{F.radius}</span>
+            <span className="text-saffron-dark">{fmt(t.common.km, { n: radius })}</span>
           </label>
           <input id="pp-radius" type="range" min={1} max={200} value={radius} onChange={(e) => setRadius(Number(e.target.value))} className="w-full accent-saffron" />
           <div className="flex justify-between text-xs text-muted">
-            <span>1 km</span>
-            <span>200 km</span>
+            <span>{fmt(t.common.km, { n: 1 })}</span>
+            <span>{fmt(t.common.km, { n: 200 })}</span>
           </div>
         </div>
       </fieldset>
 
       <fieldset className="card-arch space-y-3 px-5 pt-7 pb-6 sm:px-7">
-        <legend className="sr-only">ID proof</legend>
-        <h2 className="text-lg font-bold">ID proof</h2>
+        <legend className="sr-only">{F.idProof}</legend>
+        <h2 className="text-lg font-bold">{F.idProof}</h2>
         <p className="text-sm text-sandalwood-soft">
-          Aadhaar, PAN, Passport, Voter ID or Driving Licence. JPG, PNG, WebP or PDF up to 5 MB. Stored privately — only our verification team can view it.
+          {F.idHint}
         </p>
         {priest?.id_proof_path && !file && (
           <p className="inline-flex items-center gap-1.5 text-sm text-success">
-            <FileCheck2 className="h-4 w-4" aria-hidden /> ID proof on file{rejected ? ' (rejected — please upload a new one)' : ''}
+            <FileCheck2 className="h-4 w-4" aria-hidden /> {rejected ? F.onFileRejected : F.onFile}
           </p>
         )}
         <label
@@ -282,7 +285,7 @@ export function PriestProfileForm({
               {file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB
             </span>
           ) : (
-            <span className="font-semibold text-sandalwood">{priest?.id_proof_path && !rejected ? 'Replace ID proof (optional)' : 'Choose a file to upload'}</span>
+            <span className="font-semibold text-sandalwood">{priest?.id_proof_path && !rejected ? F.replace : F.choose}</span>
           )}
           <input id="pp-file" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" className="sr-only" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} />
         </label>
@@ -293,7 +296,7 @@ export function PriestProfileForm({
 
       <div className="flex justify-end">
         <button type="submit" className="btn-primary min-w-52" disabled={busy !== null}>
-          {busy ? <Spinner label={busy} /> : mode === 'onboarding' ? 'Save & continue to verification' : 'Save profile'}
+          {busy ? <Spinner label={busy} /> : mode === 'onboarding' ? F.saveContinue : F.saveProfile}
         </button>
       </div>
     </form>

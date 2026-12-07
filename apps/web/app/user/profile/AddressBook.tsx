@@ -2,7 +2,9 @@
 
 import { useState, type FormEvent } from 'react';
 import { BadgeCheck, Home, LocateFixed, Pencil, Plus, Star, Trash2 } from 'lucide-react';
-import { friendlyError, isValidPincode, normalizeIndianMobile, type Address } from '@yagnika/shared';
+import { normalizeIndianMobile, type Address } from '@yagnika/shared';
+import { useI18n } from '@/lib/i18n/client';
+import { validateAddress } from '@/components/address/useAddressPicker';
 import { createClient } from '@/lib/supabase/client';
 import { useGeolocation } from '@/lib/geo';
 import { Alert, EmptyState, Spinner } from '@/components/ui/Feedback';
@@ -10,10 +12,13 @@ import { Modal } from '@/components/ui/Modal';
 
 type Draft = Omit<Address, 'id' | 'user_id' | 'created_at' | 'is_default' | 'lat' | 'lng'> & { lat: number | null; lng: number | null };
 
-const EMPTY: Draft = { label: 'Home', contact_name: '', contact_phone: '', address_line: '', locality: '', city: '', pincode: '', lat: null, lng: null };
+const EMPTY: Draft = { label: '', contact_name: '', contact_phone: '', address_line: '', locality: '', city: '', pincode: '', lat: null, lng: null };
 
 export function AddressBook({ userId, initial }: { userId: string; initial: Address[] }) {
   const supabase = createClient();
+  const { t, fmt, err: errText } = useI18n();
+  const A = t.address;
+  const B = A.book;
   const [list, setList] = useState<Address[]>(initial);
   const [editing, setEditing] = useState<{ id: string | null; draft: Draft } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -31,15 +36,11 @@ export function AddressBook({ userId, initial }: { userId: string; initial: Addr
     if (!editing) return;
     const d = editing.draft;
     setFormError(null);
-    if (d.lat === null || d.lng === null) return setFormError('Pin the location with “Use my current location”.');
+    const problem = validateAddress(d, true, A);
+    if (problem) return setFormError(problem);
     const phone = normalizeIndianMobile(d.contact_phone);
-    if (d.contact_name.trim().length < 2) return setFormError('Enter the contact name.');
-    if (!phone) return setFormError('Enter a valid 10-digit mobile number.');
-    if (d.address_line.trim().length < 5) return setFormError('Enter the house / flat and street.');
-    if (d.locality.trim().length < 2 || d.city.trim().length < 2) return setFormError('Enter the locality and city.');
-    if (!isValidPincode(d.pincode)) return setFormError('Enter a valid 6-digit pincode.');
     const row = {
-      label: d.label.trim() || 'Home',
+      label: d.label.trim() || A.homeLabel,
       contact_name: d.contact_name.trim(),
       contact_phone: phone,
       address_line: d.address_line.trim(),
@@ -54,13 +55,13 @@ export function AddressBook({ userId, initial }: { userId: string; initial: Addr
       ? await supabase.from('addresses').update(row).eq('id', editing.id)
       : await supabase.from('addresses').insert({ ...row, user_id: userId, is_default: list.length === 0 });
     setBusy(null);
-    if (err) return setFormError(friendlyError(err));
+    if (err) return setFormError(errText(err));
     setEditing(null);
     await reload();
   }
 
   async function remove(a: Address) {
-    if (!window.confirm(`Delete the address “${a.label}”?`)) return;
+    if (!window.confirm(fmt(B.confirmDelete, { label: a.label }))) return;
     setBusy(a.id);
     setError(null);
     const { error: err } = await supabase.from('addresses').delete().eq('id', a.id);
@@ -69,7 +70,7 @@ export function AddressBook({ userId, initial }: { userId: string; initial: Addr
       if (next) await supabase.from('addresses').update({ is_default: true }).eq('id', next.id);
     }
     setBusy(null);
-    if (err) return setError(friendlyError(err));
+    if (err) return setError(errText(err));
     await reload();
   }
 
@@ -79,7 +80,7 @@ export function AddressBook({ userId, initial }: { userId: string; initial: Addr
     const { error: e1 } = await supabase.from('addresses').update({ is_default: false }).eq('user_id', userId).neq('id', a.id);
     const { error: e2 } = e1 ? { error: e1 } : await supabase.from('addresses').update({ is_default: true }).eq('id', a.id);
     setBusy(null);
-    if (e2) return setError(friendlyError(e2));
+    if (e2) return setError(errText(e2));
     await reload();
   }
 
@@ -108,17 +109,17 @@ export function AddressBook({ userId, initial }: { userId: string; initial: Addr
     <section aria-labelledby="addr-h">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="addr-h" className="text-xl font-bold">
-          Saved addresses
+          {B.title}
         </h2>
         <button
           type="button"
           className="btn-outline btn-sm"
           onClick={() => {
             setFormError(null);
-            setEditing({ id: null, draft: { ...EMPTY } });
+            setEditing({ id: null, draft: { ...EMPTY, label: A.homeLabel } });
           }}
         >
-          <Plus className="h-4 w-4" aria-hidden /> Add address
+          <Plus className="h-4 w-4" aria-hidden /> {B.add}
         </button>
       </div>
       {error && (
@@ -128,7 +129,7 @@ export function AddressBook({ userId, initial }: { userId: string; initial: Addr
       )}
       {list.length === 0 ? (
         <div className="mt-4">
-          <EmptyState title="No saved addresses">Save your home address once and book poojas in a couple of taps.</EmptyState>
+          <EmptyState title={B.emptyTitle}>{B.emptyText}</EmptyState>
         </div>
       ) : (
         <ul className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -136,7 +137,7 @@ export function AddressBook({ userId, initial }: { userId: string; initial: Addr
             <li key={a.id} className="card flex flex-col p-4">
               <p className="flex items-center gap-2 font-semibold text-sandalwood">
                 <Home className="h-4 w-4 text-saffron" aria-hidden /> {a.label}
-                {a.is_default && <span className="badge bg-sand text-gold-deep">Default</span>}
+                {a.is_default && <span className="badge bg-sand text-gold-deep">{A.default}</span>}
               </p>
               <p className="mt-1 text-sm text-sandalwood-soft">
                 {a.address_line}, {a.locality}, {a.city} – {a.pincode}
@@ -153,15 +154,15 @@ export function AddressBook({ userId, initial }: { userId: string; initial: Addr
                     setEditing({ id: a.id, draft: { ...a } });
                   }}
                 >
-                  <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
+                  <Pencil className="h-3.5 w-3.5" aria-hidden /> {t.common.edit}
                 </button>
                 {!a.is_default && (
                   <button type="button" className="btn-ghost btn-sm" onClick={() => makeDefault(a)} disabled={busy === a.id}>
-                    <Star className="h-3.5 w-3.5" aria-hidden /> Make default
+                    <Star className="h-3.5 w-3.5" aria-hidden /> {B.makeDefault}
                   </button>
                 )}
                 <button type="button" className="btn-ghost btn-sm text-danger" onClick={() => remove(a)} disabled={busy === a.id}>
-                  {busy === a.id ? <Spinner /> : <Trash2 className="h-3.5 w-3.5" aria-hidden />} Delete
+                  {busy === a.id ? <Spinner /> : <Trash2 className="h-3.5 w-3.5" aria-hidden />} {t.common.delete}
                 </button>
               </div>
             </li>
@@ -169,38 +170,38 @@ export function AddressBook({ userId, initial }: { userId: string; initial: Addr
         </ul>
       )}
 
-      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'Edit address' : 'Add address'} size="lg">
+      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? B.editTitle : B.addTitle} size="lg">
         {editing && (
           <form onSubmit={save} noValidate className="space-y-4">
             <div className="surface flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
               {editing.draft.lat !== null && editing.draft.lng !== null ? (
                 <span className="inline-flex items-center gap-1 text-success">
-                  <BadgeCheck className="h-4 w-4" aria-hidden /> Pinned ({editing.draft.lat.toFixed(5)}, {editing.draft.lng.toFixed(5)})
+                  <BadgeCheck className="h-4 w-4" aria-hidden /> {fmt(A.pinned, { lat: editing.draft.lat.toFixed(5), lng: editing.draft.lng.toFixed(5) })}
                 </span>
               ) : (
-                <span className="text-muted">Location pin required</span>
+                <span className="text-muted">{B.pinRequired}</span>
               )}
               <button type="button" className="btn-outline btn-sm" onClick={pin} disabled={geo.state.status === 'locating'}>
-                {geo.state.status === 'locating' ? <Spinner /> : <LocateFixed className="h-4 w-4" aria-hidden />} Use my current location
+                {geo.state.status === 'locating' ? <Spinner /> : <LocateFixed className="h-4 w-4" aria-hidden />} {A.useLocation}
               </button>
-              {geo.state.status === 'error' && <p className="w-full text-danger">{geo.state.message}</p>}
+              {geo.state.status === 'error' && <p className="w-full text-danger">{t.geo[geo.state.code]}</p>}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              {field('label', 'Label', { placeholder: 'Home, Office…' })}
-              {field('contact_name', 'Contact name', { autoComplete: 'name' })}
-              {field('contact_phone', 'Contact mobile', { type: 'tel', inputMode: 'tel' })}
-              {field('pincode', 'Pincode', { inputMode: 'numeric', maxLength: 6 })}
-              <div className="sm:col-span-2">{field('address_line', 'House / flat, building, street')}</div>
-              {field('locality', 'Locality / area')}
-              {field('city', 'City')}
+              {field('label', B.labelField, { placeholder: B.labelPlaceholder })}
+              {field('contact_name', A.contactName, { autoComplete: 'name' })}
+              {field('contact_phone', A.contactPhone, { type: 'tel', inputMode: 'tel' })}
+              {field('pincode', A.pincode, { inputMode: 'numeric', maxLength: 6 })}
+              <div className="sm:col-span-2">{field('address_line', A.line)}</div>
+              {field('locality', A.locality)}
+              {field('city', A.city)}
             </div>
             {formError && <Alert tone="error">{formError}</Alert>}
             <div className="flex justify-end gap-2">
               <button type="button" className="btn-ghost" onClick={() => setEditing(null)}>
-                Cancel
+                {t.common.cancel}
               </button>
               <button type="submit" className="btn-primary" disabled={busy === 'save'}>
-                {busy === 'save' ? <Spinner label="Saving…" /> : 'Save address'}
+                {busy === 'save' ? <Spinner label={t.common.saving} /> : B.saveAddress}
               </button>
             </div>
           </form>

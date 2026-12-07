@@ -8,35 +8,46 @@ export interface GeoPoint {
   accuracy?: number;
 }
 
+/** Translatable failure reasons (see `geo.*` in the dictionaries). */
+export type GeoErrorCode = 'denied' | 'unavailable' | 'timeout' | 'unsupported' | 'failed';
+
+export class GeoError extends Error {
+  constructor(public code: GeoErrorCode) {
+    super(code);
+  }
+}
+
 export type GeoState =
   | { status: 'idle' }
   | { status: 'locating' }
   | { status: 'ok'; point: GeoPoint }
-  | { status: 'error'; message: string };
+  | { status: 'error'; code: GeoErrorCode };
 
-function geoErrorMessage(err: GeolocationPositionError): string {
+function codeFor(err: GeolocationPositionError): GeoErrorCode {
   switch (err.code) {
     case err.PERMISSION_DENIED:
-      return 'Location permission was denied. Allow location access in your browser settings to continue.';
+      return 'denied';
     case err.POSITION_UNAVAILABLE:
-      return 'Your location is unavailable right now. Please try again.';
+      return 'unavailable';
     case err.TIMEOUT:
-      return 'Locating took too long. Please try again.';
+      return 'timeout';
     default:
-      return 'Could not read your location.';
+      return 'failed';
   }
 }
 
-/** Promise wrapper around the browser Geolocation API. */
+export const geoErrorCode = (e: unknown): GeoErrorCode => (e instanceof GeoError ? e.code : 'failed');
+
+/** Promise wrapper around the browser Geolocation API. Rejects with a GeoError. */
 export function getBrowserLocation(): Promise<GeoPoint> {
   return new Promise((resolve, reject) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      reject(new Error('This browser does not support location. Please use a recent browser.'));
+      reject(new GeoError('unsupported'));
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }),
-      (err) => reject(new Error(geoErrorMessage(err))),
+      (err) => reject(new GeoError(codeFor(err))),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
     );
   });
@@ -51,7 +62,7 @@ export function useGeolocation() {
       setState({ status: 'ok', point });
       return point;
     } catch (e) {
-      setState({ status: 'error', message: e instanceof Error ? e.message : 'Could not read your location.' });
+      setState({ status: 'error', code: geoErrorCode(e) });
       return null;
     }
   }, []);

@@ -1,4 +1,5 @@
-/** Row types mirroring supabase/migrations/20261204000000_yagnika_core.sql */
+/** Row types mirroring supabase/migrations/*.sql */
+import type { Translations } from './i18n';
 
 export type UserRole = 'USER' | 'PRIEST' | 'ADMIN';
 export type VerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -20,6 +21,7 @@ export interface Profile {
   email: string | null;
   phone: string | null;
   avatar_url: string | null;
+  preferred_language: 'en' | 'te' | 'hi';
   created_at: string;
   updated_at: string;
 }
@@ -83,6 +85,8 @@ export interface PoojaCategory {
   name: string;
   description: string | null;
   sort_order: number;
+  /** { te: { name, description }, hi: {...} } */
+  translations: Translations;
 }
 
 export interface Pooja {
@@ -103,6 +107,8 @@ export interface Pooja {
   is_active: boolean;
   sort_order: number;
   created_at: string;
+  /** { te: { name, deity, short_description, description, significance, occasions[] }, hi: {...} } */
+  translations: Translations;
 }
 
 export interface SamagriItem {
@@ -118,6 +124,8 @@ export interface SamagriItem {
   pack_label: string;
   is_available: boolean;
   sort_order: number;
+  /** { te: { name, pack_label }, hi: {...} } */
+  translations: Translations;
 }
 
 export interface PoojaSamagri {

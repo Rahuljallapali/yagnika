@@ -5,6 +5,7 @@ import { istDateTime, formatTimeIST } from './time';
 export const MUHURAT_START_TIMES = ['05:30', '07:00', '08:30', '10:00', '11:30', '13:00', '14:30', '16:00', '17:30', '19:00'] as const;
 
 export type MuhuratQuality = 'AUSPICIOUS' | 'GOOD' | 'AVOID';
+export type MuhuratReason = 'SHUBHA' | 'RAHU' | 'YAMAGANDA' | 'GULIKA' | 'ABHIJIT' | 'BRAHMA' | 'BEFORE_RAHU';
 
 export interface MuhuratSlot {
   /** "HH:MM" IST */
@@ -13,7 +14,9 @@ export interface MuhuratSlot {
   end: Date;
   label: string;
   quality: MuhuratQuality;
+  /** English reason (kept for compatibility); translate via `reasonCode` + MUHURAT_REASON_LABELS */
   reason: string;
+  reasonCode: MuhuratReason;
   /** false when the slot is in the past / too soon, or overlaps Rahu Kaal at its start */
   selectable: boolean;
 }
@@ -43,23 +46,30 @@ export function muhuratSlots(
     const end = new Date(start.getTime() + durationMinutes * 60000);
     let quality: MuhuratQuality = 'GOOD';
     let reason = 'Shubha samay';
+    let reasonCode: MuhuratReason = 'SHUBHA';
 
     if (contains(panchang.rahuKaal, start)) {
       quality = 'AVOID';
+      reasonCode = 'RAHU';
       reason = `Rahu Kaal (${formatTimeIST(panchang.rahuKaal.start)} – ${formatTimeIST(panchang.rahuKaal.end)})`;
     } else if (contains(panchang.yamaganda, start)) {
       quality = 'AVOID';
+      reasonCode = 'YAMAGANDA';
       reason = 'Yamaganda kaal';
     } else if (contains(panchang.gulikaKaal, start)) {
       quality = 'AVOID';
+      reasonCode = 'GULIKA';
       reason = 'Gulika kaal';
     } else if (overlaps(panchang.abhijitMuhurat, start, end)) {
       quality = 'AUSPICIOUS';
+      reasonCode = 'ABHIJIT';
       reason = 'Includes Abhijit Muhurat';
     } else if (start < panchang.sunrise && overlaps(panchang.brahmaMuhurat, start, new Date(start.getTime() + 60 * 60000))) {
       quality = 'AUSPICIOUS';
+      reasonCode = 'BRAHMA';
       reason = 'Near Brahma Muhurat';
     } else if (overlaps(panchang.rahuKaal, start, end)) {
+      reasonCode = 'BEFORE_RAHU';
       reason = 'Begins before Rahu Kaal';
     }
 
@@ -70,6 +80,7 @@ export function muhuratSlots(
       label: `${formatTimeIST(start)} – ${formatTimeIST(end)}`,
       quality,
       reason,
+      reasonCode,
       selectable: quality !== 'AVOID' && start >= earliest,
     };
   });

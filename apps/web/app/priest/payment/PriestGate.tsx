@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { BadgeCheck, CheckCircle2, FileWarning, Hourglass, IndianRupee, Pencil, ShieldCheck } from 'lucide-react';
-import { formatDateTimeIST, formatINR, type Priest } from '@yagnika/shared';
+import { formatINR, type Priest } from '@yagnika/shared';
+import { useI18n } from '@/lib/i18n/client';
+import { formatDateTimeL } from '@/lib/i18n/format';
 import { createClient } from '@/lib/supabase/client';
 import { priestStage } from '@/lib/roles';
 import { useRazorpay } from '@/components/payments/useRazorpay';
@@ -18,6 +20,8 @@ import { Diya } from '@/components/brand/Diya';
  */
 export function PriestGate({ userId, initialPriest, fee }: { userId: string; initialPriest: Priest; fee: number }) {
   const supabase = createClient();
+  const { locale, t, fmt } = useI18n();
+  const G = t.gate;
   const router = useRouter();
   const [priest, setPriest] = useState<Priest>(initialPriest);
   const [awaitingActivation, setAwaitingActivation] = useState(false);
@@ -70,46 +74,47 @@ export function PriestGate({ userId, initialPriest, fee }: { userId: string; ini
         {stage === 'UNPAID' && !awaitingActivation && (
           <section className="card-arch px-6 pt-8 pb-6 text-center">
             <ShieldCheck className="mx-auto h-12 w-12 text-saffron" aria-hidden />
-            <h2 className="mt-3 text-2xl font-bold">One-time verification fee</h2>
+            <h2 className="mt-3 text-2xl font-bold">{G.feeTitle}</h2>
             <p className="mx-auto mt-2 max-w-md text-sandalwood-soft">
-              Covers background and credential verification of your Vedic training and ID. Paid once — your profile then goes to our review team.
+              {G.feeText}
             </p>
             <p className="mt-5 font-heading text-4xl font-bold text-vermilion">{formatINR(fee)}</p>
             <button type="button" className="btn-primary mt-6 min-w-60" disabled={razorpay.busy} onClick={() => razorpay.pay({ purpose: 'PRIEST_ONBOARDING' })}>
-              <IndianRupee className="h-4 w-4" aria-hidden /> Pay {formatINR(fee)} securely
+              <IndianRupee className="h-4 w-4" aria-hidden /> {fmt(G.pay, { amount: formatINR(fee) })}
             </button>
-            <p className="mt-3 text-xs text-muted">Payments are processed by Razorpay. UPI, cards and net-banking accepted.</p>
+            <p className="mt-3 text-xs text-muted">{G.razorpay}</p>
             <Link href="/priest/onboarding" className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-sandalwood-soft hover:text-saffron">
-              <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit profile before paying
+              <Pencil className="h-3.5 w-3.5" aria-hidden /> {G.editFirst}
             </Link>
           </section>
         )}
 
         {stage === 'UNPAID' && awaitingActivation && (
           <section className="card-arch flex flex-col items-center px-6 pt-8 pb-6 text-center" aria-live="polite">
-            <Diya size={64} label="Activating" />
-            <h2 className="mt-4 text-xl font-bold">Payment received — activating your account…</h2>
-            <p className="mt-1 text-sm text-sandalwood-soft">This usually takes a few seconds. You can keep this page open.</p>
+            <Diya size={64} label={G.activating} />
+            <h2 className="mt-4 text-xl font-bold">{G.activating}</h2>
+            <p className="mt-1 text-sm text-sandalwood-soft">{G.activatingText}</p>
           </section>
         )}
 
         {stage === 'PENDING' && (
           <section className="card-arch px-6 pt-8 pb-6 text-center" aria-live="polite">
             <Hourglass className="mx-auto h-12 w-12 text-gold-deep" aria-hidden />
-            <h2 className="mt-3 text-2xl font-bold">Under admin review</h2>
+            <h2 className="mt-3 text-2xl font-bold">{G.reviewTitle}</h2>
             <p className="mx-auto mt-2 max-w-md text-sandalwood-soft">
-              Your fee is paid{priest.paid_at ? ` (${formatDateTimeIST(priest.paid_at)})` : ''} and your credentials are with our verification team. You’ll be activated here automatically once approved.
+              {G.reviewText}
+              {priest.paid_at ? ` ${fmt(G.paidOn, { date: formatDateTimeL(priest.paid_at, locale) })}` : ''}
             </p>
             {!priest.id_proof_path && (
-              <Alert tone="warning" className="mt-5 text-left" title="ID proof missing">
-                Upload your ID proof so the team can complete the review.{' '}
+              <Alert tone="warning" className="mt-5 text-left" title={G.idMissing}>
+                {G.idMissingText}{' '}
                 <Link href="/priest/onboarding" className="font-semibold underline">
-                  Upload now
+                  {G.uploadNow}
                 </Link>
               </Alert>
             )}
             <Link href="/priest/onboarding" className="btn-outline btn-sm mt-6">
-              <Pencil className="h-3.5 w-3.5" aria-hidden /> Update profile
+              <Pencil className="h-3.5 w-3.5" aria-hidden /> {G.update}
             </Link>
           </section>
         )}
@@ -117,16 +122,16 @@ export function PriestGate({ userId, initialPriest, fee }: { userId: string; ini
         {stage === 'REJECTED' && (
           <section className="card-arch px-6 pt-8 pb-6 text-center">
             <FileWarning className="mx-auto h-12 w-12 text-danger" aria-hidden />
-            <h2 className="mt-3 text-2xl font-bold">Verification not approved</h2>
+            <h2 className="mt-3 text-2xl font-bold">{G.rejectedTitle}</h2>
             <div className="mx-auto mt-4 max-w-md rounded-xl border border-danger/30 bg-red-50 px-4 py-3 text-left text-sm text-red-900">
-              <p className="font-semibold">Reviewer notes</p>
-              <p className="mt-1 whitespace-pre-line">{priest.verification_notes ?? 'No notes were provided. Please contact support.'}</p>
+              <p className="font-semibold">{G.notes}</p>
+              <p className="mt-1 whitespace-pre-line">{priest.verification_notes ?? G.noNotes}</p>
             </div>
             <p className="mx-auto mt-4 max-w-md text-sm text-sandalwood-soft">
-              Correct your details and re-upload a clear ID proof — your profile goes straight back into the review queue. No additional fee is needed.
+              {G.rejectedText}
             </p>
             <Link href="/priest/onboarding" className="btn-primary mt-6">
-              Re-upload ID proof
+              {G.reupload}
             </Link>
           </section>
         )}
@@ -134,13 +139,13 @@ export function PriestGate({ userId, initialPriest, fee }: { userId: string; ini
         {stage === 'ACTIVE' && (
           <section className="card-arch px-6 pt-8 pb-6 text-center" aria-live="polite">
             <CheckCircle2 className="mx-auto h-12 w-12 text-success" aria-hidden />
-            <h2 className="mt-3 text-2xl font-bold">You’re verified 🙏</h2>
+            <h2 className="mt-3 text-2xl font-bold">{G.verified}</h2>
             <p className="mt-2 inline-flex items-center gap-1 text-sandalwood-soft">
-              <BadgeCheck className="h-4 w-4 text-success" aria-hidden /> Taking you to your leads radar…
+              <BadgeCheck className="h-4 w-4 text-success" aria-hidden /> {G.taking}
             </p>
             <div className="mt-5">
               <Link href="/priest" className="btn-primary">
-                Open leads radar
+                {G.openRadar}
               </Link>
             </div>
           </section>

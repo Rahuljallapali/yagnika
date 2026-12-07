@@ -324,34 +324,65 @@ export function getPanchang(isoDate: string, lat = 28.6139, lng = 77.209): Panch
 
 export interface PoojaRecommendation {
   slug: string;
+  /** English reason (kept for compatibility) */
   reason: string;
+  /** Reason in each supported language: { en, te, hi } */
+  reasons: { en: string; te: string; hi: string };
 }
 
 /**
- * Traditional day-level guidance for the six core poojas, derived from the day's Panchang.
+ * Traditional day-level guidance derived from the day's Panchang. Slugs refer to poojas in the
+ * catalog (see supabase/seed_catalog_v2.sql). The client should hide slugs that are inactive.
  */
 export function recommendPoojas(p: Panchang): PoojaRecommendation[] {
   const recs: PoojaRecommendation[] = [];
+  const add = (slug: string, en: string, te: string, hi: string) => recs.push({ slug, reason: en, reasons: { en, te, hi } });
   const t = p.tithi.index; // 1..30
   const tInPaksha = ((t - 1) % 15) + 1;
   const rikta = tInPaksha === 4 || tInPaksha === 9 || tInPaksha === 14;
   const sthiraNakshatras = new Set(['Rohini', 'Uttara Phalguni', 'Uttara Ashadha', 'Uttara Bhadrapada']);
   const mriduNakshatras = new Set(['Mrigashira', 'Chitra', 'Anuradha', 'Revati']);
 
-  if (t === 15) recs.push({ slug: 'satyanarayana-puja', reason: 'Purnima is the most auspicious day for Satyanarayana Vrat Katha.' });
-  if (t === 11 || t === 26) recs.push({ slug: 'satyanarayana-puja', reason: 'Ekadashi is sacred to Lord Vishnu.' });
-  if (tInPaksha === 4) recs.push({ slug: 'ganapati-homam', reason: `${p.tithi.paksha === 'Shukla' ? 'Vinayaka' : 'Sankashti'} Chaturthi is dedicated to Lord Ganesha.` });
-  if (p.weekday === 1) recs.push({ slug: 'rudrabhishekam', reason: 'Somavara (Monday) is sacred to Lord Shiva.' });
-  if (tInPaksha === 13) recs.push({ slug: 'rudrabhishekam', reason: 'Trayodashi is Pradosha — ideal for Shiva abhishekam.' });
-  if (t === 29) recs.push({ slug: 'rudrabhishekam', reason: 'Masik Shivaratri (Krishna Chaturdashi).' });
-  if (p.weekday === 6) recs.push({ slug: 'navagraha-shanti', reason: 'Shanivara is favoured for graha shanti remedies.' });
-  if (t === 30) recs.push({ slug: 'navagraha-shanti', reason: 'Amavasya is traditionally observed for dosha nivarana.' });
+  if (t === 15) {
+    add('satyanarayana-puja', 'Purnima is the most auspicious day for Sri Satyanarayana Swamy Vratham.', 'శ్రీ సత్యనారాయణ స్వామి వ్రతానికి పౌర్ణమి అత్యంత శుభప్రదమైన రోజు.', 'श्री सत्यनारायण व्रत के लिए पूर्णिमा सबसे शुभ दिन है।');
+  }
+  if (t === 11 || t === 26) {
+    add('satyanarayana-puja', 'Ekadashi is sacred to Lord Vishnu.', 'ఏకాదశి శ్రీ మహావిష్ణువుకు ప్రీతికరమైనది.', 'एकादशी भगवान विष्णु को प्रिय है।');
+  }
+  if (tInPaksha === 4) {
+    add('ganapathi-pooja', `${p.tithi.paksha === 'Shukla' ? 'Vinayaka' : 'Sankashti'} Chaturthi is dedicated to Lord Ganesha.`, `${p.tithi.paksha === 'Shukla' ? 'వినాయక' : 'సంకష్టహర'} చవితి గణపతికి అంకితం.`, `${p.tithi.paksha === 'Shukla' ? 'विनायक' : 'संकष्टी'} चतुर्थी भगवान गणेश को समर्पित है।`);
+    add('ganapati-homam', 'Chaturthi is ideal for Ganapathi Homam before new beginnings.', 'కొత్త పనుల ముందు గణపతి హోమానికి చవితి అనువైనది.', 'नए कार्य से पहले गणपति होम के लिए चतुर्थी उत्तम है।');
+  }
+  if (p.weekday === 1) {
+    add('rudrabhishekam', 'Somavaram (Monday) is sacred to Lord Shiva.', 'సోమవారం పరమశివునికి ప్రీతికరం.', 'सोमवार भगवान शिव को प्रिय है।');
+  }
+  if (tInPaksha === 13) {
+    add('rudrabhishekam', 'Trayodashi is Pradosha — ideal for Shiva abhishekam.', 'త్రయోదశి ప్రదోషం — శివాభిషేకానికి శ్రేష్ఠం.', 'त्रयोदशी प्रदोष है — शिव अभिषेक के लिए श्रेष्ठ।');
+  }
+  if (t === 29) {
+    add('linga-aaradhana', 'Masa Shivaratri (Krishna Chaturdashi) — ideal for Linga Aaradhana.', 'మాస శివరాత్రి (కృష్ణ చతుర్దశి) — లింగారాధనకు శ్రేష్ఠం.', 'मासिक शिवरात्रि (कृष्ण चतुर्दशी) — लिंग आराधना के लिए श्रेष्ठ।');
+  }
+  if (p.weekday === 2 || p.weekday === 6) {
+    add('anjaneya-swamy-abhishekam', `${p.weekday === 2 ? 'Mangalavaram' : 'Shanivaram'} is dear to Sri Anjaneya Swamy.`, `${p.weekday === 2 ? 'మంగళవారం' : 'శనివారం'} శ్రీ ఆంజనేయ స్వామికి ప్రీతికరం.`, `${p.weekday === 2 ? 'मंगलवार' : 'शनिवार'} श्री हनुमान जी को प्रिय है।`);
+  }
+  if (p.weekday === 5) {
+    add('lakshmi-devi-pooja', 'Shukravaram (Friday) is sacred to Sri Lakshmi Devi.', 'శుక్రవారం శ్రీ లక్ష్మీదేవికి ప్రీతికరం.', 'शुक्रवार श्री लक्ष्मी देवी को प्रिय है।');
+  }
+  if (tInPaksha === 8 || tInPaksha === 9) {
+    add('durga-pooja', `${tInPaksha === 8 ? 'Ashtami' : 'Navami'} is sacred to Sri Durga Devi.`, `${tInPaksha === 8 ? 'అష్టమి' : 'నవమి'} శ్రీ దుర్గాదేవికి ప్రీతికరం.`, `${tInPaksha === 8 ? 'अष्टमी' : 'नवमी'} श्री दुर्गा देवी को प्रिय है।`);
+  }
+  if (p.weekday === 6) {
+    add('navagraha-shanti', 'Shanivaram is favoured for Navagraha pooja and graha shanti.', 'నవగ్రహ పూజ, గ్రహ శాంతికి శనివారం అనుకూలం.', 'नवग्रह पूजा और ग्रह शांति के लिए शनिवार उत्तम है।');
+  }
+  if (t === 30) {
+    add('pitru-tarpanam', 'Amavasya is traditionally observed for Pitru Tarpanam.', 'పితృ తర్పణానికి అమావాస్య సంప్రదాయ దినం.', 'पितृ तर्पण के लिए अमावस्या परंपरागत दिन है।');
+  }
 
   const goodForHome =
     !rikta && t !== 30 && p.tithi.paksha === 'Shukla' && (sthiraNakshatras.has(p.nakshatra.name) || mriduNakshatras.has(p.nakshatra.name));
   if (goodForHome) {
-    recs.push({ slug: 'griha-pravesh', reason: `${p.nakshatra.name} nakshatra in Shukla Paksha favours Griha Pravesh.` });
-    recs.push({ slug: 'vastu-shanti', reason: `${p.nakshatra.name} nakshatra is a sthira/mridu nakshatra suited to Vastu Shanti.` });
+    add('griha-pravesh', `${p.nakshatra.name} nakshatra in Shukla Paksha favours Gruhapravesam.`, `శుక్ల పక్షంలో ఈ నక్షత్రం గృహప్రవేశానికి అనుకూలం.`, `शुक्ल पक्ष में यह नक्षत्र गृह प्रवेश के लिए शुभ है।`);
+    add('shankusthapana', `${p.nakshatra.name} is a sthira/mridu nakshatra suited to Shankusthapana (Bhoomi Pooja).`, `ఇది స్థిర/మృదు నక్షత్రం — శంకుస్థాపనకు అనుకూలం.`, `यह स्थिर/मृदु नक्षत्र है — भूमि पूजन (शंकुस्थापना) के लिए उपयुक्त।`);
   }
   return recs;
 }

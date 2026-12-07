@@ -5,11 +5,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Banknote, CalendarDays, CheckCircle2, KeyRound, MapPin, MessageSquare, Navigation, PackageCheck, Phone, Play, Undo2 } from 'lucide-react';
 import {
   contactUnlocked,
-  formatDateIST,
+  localized,
   formatINR,
-  friendlyError,
   mapsLink,
-  PAYMENT_STATUS_LABEL,
+  PAYMENT_STATUS_LABEL_I18N,
   telLink,
   whatsappLink,
   type BookingContact,
@@ -18,6 +17,8 @@ import {
 } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
 import { formatPhone } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n/client';
+import { formatDateL, muhuratLabelL } from '@/lib/i18n/format';
 import type { BookingWithPooja } from '@/components/booking/BookingListItem';
 import { useLiveBooking } from '@/components/booking/useLiveBooking';
 import { StatusStepper } from '@/components/booking/StatusStepper';
@@ -40,6 +41,9 @@ export function JobDetail({
   kit?: React.ReactNode;
 }) {
   const supabase = createClient();
+  const { locale, t, fmt, plural, err: errText } = useI18n();
+  const P = t.priest;
+  const poojaName = initialBooking.poojas ? localized(initialBooking.poojas, 'name', locale) : t.orders.samagriOrder;
   const router = useRouter();
   const { booking, setBooking, refetch, live } = useLiveBooking(initialBooking);
   const [contact, setContact] = useState<BookingContact | null>(null);
@@ -58,11 +62,11 @@ export function JobDetail({
   useEffect(() => {
     if (!unlocked) return;
     supabase.rpc('booking_contact', { p_booking_id: booking.id }).then(({ data, error }) => {
-      if (error) return setContactError(friendlyError(error));
+      if (error) return setContactError(errText(error));
       const rows = (data ?? []) as BookingContact[];
       setContact(rows[0] ?? null);
     });
-  }, [unlocked, booking.id, supabase]);
+  }, [unlocked, booking.id, supabase, errText]);
 
   async function run(label: string, fn: () => PromiseLike<{ error: unknown; data?: unknown }>, success: string) {
     setBusy(label);
@@ -70,7 +74,7 @@ export function JobDetail({
     const { error, data } = await fn();
     setBusy(null);
     if (error) {
-      setNotice({ tone: 'error', text: friendlyError(error) });
+      setNotice({ tone: 'error', text: errText(error) });
       void refetch();
       return null;
     }
@@ -79,32 +83,32 @@ export function JobDetail({
   }
 
   async function enRoute() {
-    const data = await run('enroute', () => supabase.rpc('mark_en_route', { p_booking_id: booking.id }), 'Journey started — the devotee has been notified.');
+    const data = await run('enroute', () => supabase.rpc('mark_en_route', { p_booking_id: booking.id }), P.journeyStarted);
     if (data && typeof data === 'object') setBooking((b) => ({ ...b, ...(data as object) }));
   }
 
   async function startRitual(e: FormEvent) {
     e.preventDefault();
     const code = otp.replace(/\D/g, '');
-    if (code.length !== 4) return setOtpState({ error: 'Enter the 4-digit OTP from the devotee.', attemptsLeft: otpState?.attemptsLeft ?? 5, locked: false });
+    if (code.length !== 4) return setOtpState({ error: P.otpEnter, attemptsLeft: otpState?.attemptsLeft ?? 5, locked: false });
     setBusy('otp');
     setNotice(null);
     const { data, error } = await supabase.rpc('start_ritual', { p_booking_id: booking.id, p_otp: code });
     setBusy(null);
-    if (error) return setNotice({ tone: 'error', text: friendlyError(error) });
+    if (error) return setNotice({ tone: 'error', text: errText(error) });
     const result = data as StartRitualResult;
     if (result.ok) {
       setOtp('');
       setOtpState(null);
       setBooking((b) => ({ ...b, ...result.booking }));
-      setNotice({ tone: 'success', text: 'OTP verified. The pooja has begun — शुभमस्तु!' });
+      setNotice({ tone: 'success', text: P.otpOk });
       return;
     }
     if (result.error === 'OTP_LOCKED') {
-      setOtpState({ error: 'Too many wrong attempts. Ask the devotee to regenerate the OTP in their app, then try again.', attemptsLeft: 0, locked: true });
+      setOtpState({ error: P.otpLocked, attemptsLeft: 0, locked: true });
     } else {
       setOtpState({
-        error: `Incorrect OTP. ${result.attempts_left} attempt${result.attempts_left === 1 ? '' : 's'} left.`,
+        error: plural(result.attempts_left, P.otpWrong),
         attemptsLeft: result.attempts_left,
         locked: false,
       });
@@ -114,15 +118,15 @@ export function JobDetail({
 
   async function doConfirm() {
     if (confirm === 'release') {
-      const ok = await run('release', () => supabase.rpc('release_booking', { p_booking_id: booking.id }), 'Booking released.');
+      const ok = await run('release', () => supabase.rpc('release_booking', { p_booking_id: booking.id }), P.released);
       setConfirm(null);
       if (ok) router.push('/priest/jobs');
     } else if (confirm === 'complete') {
-      const data = await run('complete', () => supabase.rpc('complete_booking', { p_booking_id: booking.id }), 'Pooja marked complete. Dhanyavaad 🙏');
+      const data = await run('complete', () => supabase.rpc('complete_booking', { p_booking_id: booking.id }), P.completed);
       setConfirm(null);
       if (data && typeof data === 'object') setBooking((b) => ({ ...b, ...(data as object) }));
     } else if (confirm === 'cash') {
-      const data = await run('cash', () => supabase.rpc('record_cash_payment', { p_booking_id: booking.id }), 'Cash payment recorded.');
+      const data = await run('cash', () => supabase.rpc('record_cash_payment', { p_booking_id: booking.id }), P.cashRecorded);
       setConfirm(null);
       if (data && typeof data === 'object') setBooking((b) => ({ ...b, ...(data as object) }));
     }
@@ -138,13 +142,13 @@ export function JobDetail({
         <PoojaArt deity={booking.poojas?.deity ?? ''} slug={booking.poojas?.slug ?? booking.id} className="h-16 w-16 shrink-0 !rounded-2xl" />
         <div className="min-w-0 flex-1">
           <p className="eyebrow">{booking.booking_code}</p>
-          <h1 className="text-2xl font-bold sm:text-3xl">{booking.poojas?.name ?? 'Pooja'}</h1>
+          <h1 className="text-2xl font-bold sm:text-3xl">{poojaName}</h1>
           <p className="mt-0.5 inline-flex items-center gap-1 text-sm text-sandalwood-soft">
-            <CalendarDays className="h-4 w-4" aria-hidden /> {formatDateIST(booking.scheduled_start)} · {booking.muhurat_label}
+            <CalendarDays className="h-4 w-4" aria-hidden /> {formatDateL(booking.scheduled_start, locale)} · {muhuratLabelL(booking.muhurat_label, locale)}
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 text-xs text-muted">
-          <LiveDot tone={live ? 'green' : 'grey'} className="!h-2 !w-2" /> {live ? 'Live' : 'Connecting…'}
+          <LiveDot tone={live ? 'green' : 'grey'} className="!h-2 !w-2" /> {live ? t.common.live : t.common.connecting}
         </span>
       </div>
 
@@ -155,21 +159,21 @@ export function JobDetail({
       )}
       {!mine && (
         <Alert tone="warning" className="mt-4">
-          This booking is no longer assigned to you.
+          {P.notYours}
         </Alert>
       )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="min-w-0 space-y-6">
-          <section className="card-arch px-5 pt-7 pb-6" aria-label="Status">
+          <section className="card-arch px-5 pt-7 pb-6" aria-label={t.stepper.progress}>
             <StatusStepper booking={booking} audience="priest" />
 
             <div className="mt-6 space-y-4">
               {mine && status === 'ACCEPTED' && (
                 <button type="button" className="btn-primary w-full sm:w-auto" onClick={enRoute} disabled={busy !== null}>
-                  {busy === 'enroute' ? <Spinner label="Starting…" /> : (
+                  {busy === 'enroute' ? <Spinner label={P.starting} /> : (
                     <>
-                      <Navigation className="h-4 w-4" aria-hidden /> Start journey
+                      <Navigation className="h-4 w-4" aria-hidden /> {P.startJourney}
                     </>
                   )}
                 </button>
@@ -178,7 +182,7 @@ export function JobDetail({
               {canStart && (
                 <form onSubmit={startRitual} className="surface p-4" noValidate>
                   <label htmlFor="otp" className="label flex items-center gap-2">
-                    <KeyRound className="h-4 w-4 text-saffron" aria-hidden /> Arrived? Enter the devotee’s 4-digit OTP to begin
+                    <KeyRound className="h-4 w-4 text-saffron" aria-hidden /> {P.otpLabel}
                   </label>
                   <div className="flex flex-wrap gap-3">
                     <input
@@ -193,9 +197,9 @@ export function JobDetail({
                       aria-invalid={!!otpState}
                     />
                     <button type="submit" className="btn-primary" disabled={busy !== null || otp.length !== 4}>
-                      {busy === 'otp' ? <Spinner label="Verifying…" /> : (
+                      {busy === 'otp' ? <Spinner label={t.auth.verifying} /> : (
                         <>
-                          <Play className="h-4 w-4" aria-hidden /> Start pooja
+                          <Play className="h-4 w-4" aria-hidden /> {P.startPooja}
                         </>
                       )}
                     </button>
@@ -210,7 +214,7 @@ export function JobDetail({
 
               {mine && status === 'IN_PROGRESS' && (
                 <button type="button" className="btn-primary w-full sm:w-auto" onClick={() => setConfirm('complete')} disabled={busy !== null}>
-                  <CheckCircle2 className="h-4 w-4" aria-hidden /> Mark pooja complete
+                  <CheckCircle2 className="h-4 w-4" aria-hidden /> {P.markComplete}
                 </button>
               )}
             </div>
@@ -222,18 +226,18 @@ export function JobDetail({
             <details className="card px-5 py-4" open={booking.samagri_option === 'KIT'}>
               <summary className="flex cursor-pointer items-center gap-2 font-bold text-sandalwood">
                 <PackageCheck className="h-4 w-4 text-saffron" aria-hidden />
-                {booking.samagri_option === 'KIT' ? 'Samagri Kit to bring' : 'Samagri the devotee is arranging'}
+                {booking.samagri_option === 'KIT' ? P.kitToBring : P.devoteeArranging}
               </summary>
               <div className="mt-3 space-y-4">
                 {samagriGroups.map((g) => (
                   <div key={g.category}>
-                    <p className="text-xs font-bold tracking-widest text-saffron-dark uppercase">{g.category}</p>
+                    <p className="text-xs font-bold tracking-widest text-saffron-dark uppercase">{g.label}</p>
                     <ul className="mt-1 divide-y divide-dashed divide-line text-sm">
                       {g.items.map((i) => (
                         <li key={i.id} className="flex justify-between gap-3 py-1.5">
                           <span>
                             {i.name}
-                            {i.optional && <span className="ml-1 text-xs text-muted">(optional)</span>}
+                            {i.optional && <span className="ml-1 text-xs text-muted">({t.common.optional})</span>}
                           </span>
                           <span className="shrink-0 font-semibold">{i.quantity}</span>
                         </li>
@@ -246,14 +250,14 @@ export function JobDetail({
           )}
 
           {mine && (
-            <Chat bookingId={booking.id} meId={meId} counterpartName={contact?.name ?? 'Devotee'} canSend={unlocked} lockedReason="Chat is closed for this booking." />
+            <Chat bookingId={booking.id} meId={meId} counterpartName={contact?.name ?? P.devoteeFallback} canSend={unlocked} lockedReason={t.tracker.chatClosed} />
           )}
         </div>
 
         <aside className="space-y-6">
           <section className="card px-5 py-5" aria-labelledby="dev-h">
             <h2 id="dev-h" className="text-base font-bold">
-              Devotee
+              {P.devotee}
             </h2>
             {contact ? (
               <div className="mt-2 space-y-1 text-sm">
@@ -267,26 +271,26 @@ export function JobDetail({
                 </p>
                 <div className="grid grid-cols-2 gap-2 pt-3">
                   <a href={telLink(contact.phone)} className="btn-primary btn-sm">
-                    <Phone className="h-4 w-4" aria-hidden /> Call Client
+                    <Phone className="h-4 w-4" aria-hidden /> {P.callClient}
                   </a>
                   <a
-                    href={whatsappLink(contact.phone, `Namaste ${contact.name}, this is your Pandit for ${booking.poojas?.name ?? 'the pooja'} (${booking.booking_code}).`)}
+                    href={whatsappLink(contact.phone, fmt(P.whatsappMsg, { name: contact.name, pooja: poojaName, code: booking.booking_code }))}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-outline btn-sm"
                   >
-                    <MessageSquare className="h-4 w-4" aria-hidden /> WhatsApp
+                    <MessageSquare className="h-4 w-4" aria-hidden /> {t.tracker.whatsapp}
                   </a>
                   {contact.lat != null && contact.lng != null && (
                     <a href={mapsLink(contact.lat, contact.lng)} target="_blank" rel="noopener noreferrer" className="btn-outline btn-sm col-span-2">
-                      <Navigation className="h-4 w-4" aria-hidden /> Get directions
+                      <Navigation className="h-4 w-4" aria-hidden /> {P.directions}
                     </a>
                   )}
                 </div>
               </div>
             ) : (
               <p className="mt-2 text-sm text-muted">
-                {contactError ?? (unlocked ? 'Loading contact…' : `${booking.locality}, ${booking.city} ${booking.pincode}`)}
+                {contactError ?? (unlocked ? t.tracker.loadingContact : `${booking.locality}, ${booking.city} ${booking.pincode}`)}
               </p>
             )}
           </section>
@@ -294,65 +298,65 @@ export function JobDetail({
           <section className="card px-5 py-5" aria-labelledby="pay-h">
             <div className="flex items-center justify-between">
               <h2 id="pay-h" className="text-base font-bold">
-                Payment
+                {t.tracker.payment}
               </h2>
               <StatusBadge tone={booking.payment_status === 'PAID' ? 'done' : booking.payment_status === 'ADVANCE_PAID' ? 'active' : 'waiting'}>
-                {PAYMENT_STATUS_LABEL[booking.payment_status]}
+                {PAYMENT_STATUS_LABEL_I18N[locale][booking.payment_status]}
               </StatusBadge>
             </div>
             <dl className="mt-3 space-y-1.5 text-sm">
               <div className="flex justify-between">
-                <dt className="text-sandalwood-soft">Your Dakshina</dt>
+                <dt className="text-sandalwood-soft">{P.yourDakshina}</dt>
                 <dd className="font-semibold">{formatINR(booking.dakshina_amount)}</dd>
               </div>
               {booking.samagri_amount > 0 && (
                 <div className="flex justify-between">
-                  <dt className="text-sandalwood-soft">Samagri Kit</dt>
+                  <dt className="text-sandalwood-soft">{P.kit}</dt>
                   <dd className="font-semibold">{formatINR(booking.samagri_amount)}</dd>
                 </div>
               )}
               <div className="flex justify-between">
-                <dt className="text-sandalwood-soft">Platform fee</dt>
+                <dt className="text-sandalwood-soft">{P.platformFee}</dt>
                 <dd className="font-semibold">{formatINR(booking.platform_fee)}</dd>
               </div>
               <div className="flex justify-between border-t border-dashed border-line pt-1.5 font-bold">
-                <dt>Devotee total</dt>
+                <dt>{P.devoteeTotal}</dt>
                 <dd className="text-vermilion">{formatINR(booking.total_amount)}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-sandalwood-soft">Paid so far</dt>
+                <dt className="text-sandalwood-soft">{P.paidSoFar}</dt>
                 <dd className="font-semibold">{formatINR(booking.amount_paid)}</dd>
               </div>
               {due > 0 && status !== 'CANCELLED' && (
                 <div className="flex justify-between">
-                  <dt className="text-sandalwood-soft">Balance due</dt>
+                  <dt className="text-sandalwood-soft">{P.balanceDue}</dt>
                   <dd className="font-semibold text-saffron-dark">{formatINR(due)}</dd>
                 </div>
               )}
               {booking.tip_amount > 0 && (
                 <div className="flex justify-between">
-                  <dt className="text-sandalwood-soft">Dakshina tips</dt>
+                  <dt className="text-sandalwood-soft">{P.tips}</dt>
                   <dd className="font-semibold text-success">{formatINR(booking.tip_amount)}</dd>
                 </div>
               )}
             </dl>
             {canCash && (
               <button type="button" className="btn-outline mt-4 w-full" onClick={() => setConfirm('cash')} disabled={busy !== null}>
-                <Banknote className="h-4 w-4" aria-hidden /> Record {formatINR(due)} received in cash
+                <Banknote className="h-4 w-4" aria-hidden /> {fmt(P.recordCash, { amount: formatINR(due) })}
               </button>
             )}
           </section>
 
           {booking.notes && (
             <section className="card px-5 py-4 text-sm">
-              <h2 className="text-xs font-semibold tracking-wider text-gold-deep uppercase">Devotee’s notes</h2>
+              <h2 className="text-xs font-semibold tracking-wider text-gold-deep uppercase">{P.devoteeNotes}</h2>
               <p className="mt-1 whitespace-pre-line text-sandalwood">{booking.notes}</p>
             </section>
           )}
 
           {canRelease && (
             <button type="button" className="btn-danger w-full" onClick={() => setConfirm('release')} disabled={busy !== null}>
-              <Undo2 className="h-4 w-4" aria-hidden /> Release this booking
+              <Undo2 className="h-4 w-4" aria-hidden /> {P.release}
             </button>
           )}
         </aside>
@@ -362,23 +366,23 @@ export function JobDetail({
         open={confirm !== null}
         onClose={() => setConfirm(null)}
         size="sm"
-        title={confirm === 'release' ? 'Release this booking?' : confirm === 'complete' ? 'Mark the pooja complete?' : 'Record cash payment?'}
+        title={confirm === 'release' ? P.releaseTitle : confirm === 'complete' ? P.completeTitle : P.cashTitle}
         footer={
           <>
             <button type="button" className="btn-ghost" onClick={() => setConfirm(null)}>
-              Go back
+              {P.goBack}
             </button>
             <button type="button" className={confirm === 'release' ? 'btn-secondary' : 'btn-primary'} onClick={doConfirm} disabled={busy !== null}>
-              {busy ? <Spinner label="Working…" /> : confirm === 'release' ? 'Release' : confirm === 'complete' ? 'Mark complete' : 'Record payment'}
+              {busy ? <Spinner label={P.working} /> : confirm === 'release' ? P.releaseBtn : confirm === 'complete' ? P.completeBtn : P.cashBtn}
             </button>
           </>
         }
       >
         <p className="text-sm text-sandalwood-soft">
           {confirm === 'release' &&
-            'The devotee’s request goes back into matching for other Pandits and you will not see it again. Please only do this if you genuinely cannot attend.'}
-          {confirm === 'complete' && 'Confirm that the ritual, purnahuti and aarti are complete. The devotee will be invited to review and offer Dakshina.'}
-          {confirm === 'cash' && `Confirm you have received ${formatINR(due)} in cash from the devotee. This marks the booking fully paid.`}
+            P.releaseText}
+          {confirm === 'complete' && P.completeText}
+          {confirm === 'cash' && fmt(P.cashText, { amount: formatINR(due) })}
         </p>
       </Modal>
     </div>

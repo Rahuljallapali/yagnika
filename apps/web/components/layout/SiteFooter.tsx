@@ -1,59 +1,59 @@
 import Link from 'next/link';
-import { brand } from '@yagnika/shared';
+import { BRAND_NAME, brand } from '@yagnika/shared';
+import { getI18n } from '@/lib/i18n/server';
 import { Logo } from '@/components/brand/Logo';
+import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const { locale, t } = await getI18n();
+  const links = (items: [string, string][]) => (
+    <ul className="mt-3 space-y-2 text-sm">
+      {items.map(([href, label]) => (
+        <li key={href}>
+          <Link className="hover:text-saffron" href={href}>
+            {label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <footer className="mt-16 border-t border-line bg-sand/60">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <Logo size={44} showTagline />
-          <p className="mt-4 font-deva text-lg text-vermilion">{brand.mantra}</p>
-          <p className="text-sm text-sandalwood-soft italic">{brand.mantraMeaning}</p>
+          <p className="mt-4 font-deva text-lg text-vermilion" lang="sa">
+            {brand.mantra}
+          </p>
+          <p className="text-sm text-sandalwood-soft italic">{t.brand.mantraMeaning}</p>
+          <div className="mt-4">
+            <LanguageSwitcher />
+          </div>
         </div>
         <div>
-          <h2 className="font-heading text-sm font-bold tracking-widest uppercase">Devotees</h2>
-          <ul className="mt-3 space-y-2 text-sm">
-            <li>
-              <Link className="hover:text-saffron" href="/poojas">
-                Browse poojas
-              </Link>
-            </li>
-            <li>
-              <Link className="hover:text-saffron" href="/user">
-                My bookings
-              </Link>
-            </li>
-            <li>
-              <Link className="hover:text-saffron" href="/#panchang">
-                Today&apos;s Panchang
-              </Link>
-            </li>
-          </ul>
+          <h2 className="font-heading text-sm font-bold tracking-widest uppercase">{t.footer.devotees}</h2>
+          {links([
+            ['/poojas', t.footer.browse],
+            ['/user', t.footer.bookings],
+            ['/user/orders', t.footer.orders],
+            ['/#panchang', t.footer.panchang],
+          ])}
         </div>
         <div>
-          <h2 className="font-heading text-sm font-bold tracking-widest uppercase">Pandits</h2>
-          <ul className="mt-3 space-y-2 text-sm">
-            <li>
-              <Link className="hover:text-saffron" href="/login?next=/priest/onboarding">
-                Become a Pandit
-              </Link>
-            </li>
-            <li>
-              <Link className="hover:text-saffron" href="/priest">
-                Leads radar
-              </Link>
-            </li>
-            <li>
-              <a className="hover:text-saffron" href={`mailto:${brand.supportEmail}`}>
-                {brand.supportEmail}
-              </a>
-            </li>
-          </ul>
+          <h2 className="font-heading text-sm font-bold tracking-widest uppercase">{t.footer.pandits}</h2>
+          {links([
+            ['/login?next=/priest/onboarding', t.footer.become],
+            ['/priest', t.footer.radar],
+          ])}
+          <p className="mt-2 text-sm">
+            <a className="hover:text-saffron" href={`mailto:${brand.supportEmail}`}>
+              {brand.supportEmail}
+            </a>
+          </p>
         </div>
       </div>
       <div className="border-t border-line/70 py-4 text-center text-xs text-muted">
-        © {new Date().getFullYear()} {brand.name} · {brand.tagline}
+        © {new Date().getFullYear()} {BRAND_NAME[locale]} · {t.brand.tagline}
       </div>
     </footer>
   );

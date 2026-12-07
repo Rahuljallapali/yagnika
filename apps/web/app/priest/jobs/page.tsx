@@ -1,18 +1,25 @@
 import type { Metadata } from 'next';
 import { formatINR, isActiveBooking, todayIST, type Payment } from '@yagnika/shared';
 import { requireActivePriest } from '@/lib/auth';
+import { getI18n } from '@/lib/i18n/server';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { BookingListItem, type BookingWithPooja } from '@/components/booking/BookingListItem';
 import { EmptyState } from '@/components/ui/Feedback';
 import { LiveBookingsRefresher } from '@/components/booking/LiveBookingsRefresher';
 import Link from 'next/link';
 
-export const metadata: Metadata = { title: 'My jobs' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.meta.jobs };
+}
 
 export default async function PriestJobsPage() {
   const { supabase, priest } = await requireActivePriest('/priest/jobs');
+  const { t } = await getI18n();
+  const P = t.priest;
+  const S = P.stats;
   const [{ data, error }, { data: payments }] = await Promise.all([
-    supabase.from('bookings').select('*, poojas(name, slug, deity)').eq('priest_id', priest.id).order('scheduled_start', { ascending: false }).limit(200),
+    supabase.from('bookings').select('*, poojas(name, slug, deity, translations)').eq('priest_id', priest.id).order('scheduled_start', { ascending: false }).limit(200),
     supabase.from('payments').select('*').eq('status', 'CAPTURED').neq('purpose', 'PRIEST_ONBOARDING'),
   ]);
   if (error) throw new Error(`Could not load your jobs: ${error.message}`);
@@ -33,23 +40,23 @@ export default async function PriestJobsPage() {
   const thisMonth = completed.filter((j) => (j.completed_at ?? '') >= startOfMonth).reduce((n, j) => n + j.dakshina_amount + j.samagri_amount + j.tip_amount, 0);
 
   const stats = [
-    { label: 'Poojas completed', value: String(completed.length) },
-    { label: 'Dakshina earned', value: formatINR(dakshina) },
-    { label: 'Samagri kits', value: formatINR(kits) },
-    { label: 'Digital tips', value: formatINR(tips) },
-    { label: 'This month', value: formatINR(thisMonth) },
-    { label: 'Collected in cash', value: formatINR(cash) },
-    { label: 'Paid online by devotees', value: formatINR(online) },
+    { label: S.completed, value: String(completed.length) },
+    { label: S.dakshina, value: formatINR(dakshina) },
+    { label: S.kits, value: formatINR(kits) },
+    { label: S.tips, value: formatINR(tips) },
+    { label: S.month, value: formatINR(thisMonth) },
+    { label: S.cash, value: formatINR(cash) },
+    { label: S.online, value: formatINR(online) },
   ];
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <LiveBookingsRefresher filter={`priest_id=eq.${priest.id}`} />
-      <SectionHeading as="h1" eyebrow="Pandit" title="My jobs & earnings" />
+      <SectionHeading as="h1" eyebrow={P.jobsEyebrow} title={P.jobsTitle} />
 
       <section aria-labelledby="earn-h" className="mt-6">
         <h2 id="earn-h" className="sr-only">
-          Earnings summary
+          {P.earnings}
         </h2>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
           {stats.map((s) => (
@@ -59,24 +66,24 @@ export default async function PriestJobsPage() {
             </div>
           ))}
         </dl>
-        <p className="mt-2 text-xs text-muted">Earnings count Dakshina and Samagri kits of completed poojas; the platform fee is not part of your earnings.</p>
+        <p className="mt-2 text-xs text-muted">{P.earningsNote}</p>
       </section>
 
       <section aria-labelledby="act-h" className="mt-10">
         <h2 id="act-h" className="text-xl font-bold">
-          Upcoming & in progress
+          {P.activeJobs}
         </h2>
         {active.length === 0 ? (
           <div className="mt-4">
             <EmptyState
-              title="No active jobs"
+              title={P.noActiveTitle}
               action={
                 <Link href="/priest" className="btn-primary">
-                  Open leads radar
+                  {P.openRadar}
                 </Link>
               }
             >
-              Accept a lead from the radar and it will appear here.
+              {P.noActiveText}
             </EmptyState>
           </div>
         ) : (
@@ -91,7 +98,7 @@ export default async function PriestJobsPage() {
       {others.length > 0 && (
         <section aria-labelledby="past-h" className="mt-10">
           <h2 id="past-h" className="text-xl font-bold">
-            History
+            {P.history}
           </h2>
           <ul className="mt-4 space-y-3">
             {others.map((b) => (

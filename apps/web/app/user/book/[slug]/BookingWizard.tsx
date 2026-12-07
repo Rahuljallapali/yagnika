@@ -21,12 +21,12 @@ import {
 import {
   computeQuote,
   dateStrip,
-  formatDateIST,
-  formatDuration,
+  localizePanchang,
+  MUHURAT_QUALITY_LABELS,
+  MUHURAT_REASON_LABELS,
+  PANCHANG_LABELS,
   formatINR,
   formatTimeIST,
-  friendlyError,
-  isValidPincode,
   muhuratSlots,
   normalizeIndianMobile,
   todayIST,
@@ -56,11 +56,14 @@ import { useRazorpay } from '@/components/payments/useRazorpay';
 import { Modal } from '@/components/ui/Modal';
 import { CartEditor, CartLinesSummary } from '@/components/samagri/CartEditor';
 import { clearStoredCart, usePoojaCart } from '@/lib/cart';
+import { useI18n } from '@/lib/i18n/client';
+import { dayLabels, formatDateL, formatDurationL } from '@/lib/i18n/format';
+import { validateAddress as validateAddressL } from '@/components/address/useAddressPicker';
 
 type PoojaInfo = Pick<Pooja, 'id' | 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'duration_minutes' | 'base_dakshina'>;
 type Settings = Pick<PlatformSettings, 'platform_fee' | 'advance_percent' | 'min_advance'>;
 
-const STEPS = ['Address', 'Pandit', 'Muhurat', 'Samagri & Payment', 'Review'] as const;
+const STEP_COUNT = 5;
 const DAYS_AHEAD = 30;
 
 interface AddressForm {
@@ -75,16 +78,6 @@ interface AddressForm {
   lng: number | null;
 }
 
-function validateAddress(a: AddressForm): string | null {
-  if (a.lat === null || a.lng === null) return 'Pin the pooja location with “Use my current location” (or pick a saved address).';
-  if (a.contact_name.trim().length < 2) return 'Please enter the contact person’s name.';
-  if (!normalizeIndianMobile(a.contact_phone)) return 'Please enter a valid 10-digit mobile number.';
-  if (a.address_line.trim().length < 5) return 'Please enter the house / flat number and street.';
-  if (a.locality.trim().length < 2) return 'Please enter the locality.';
-  if (a.city.trim().length < 2) return 'Please enter the city.';
-  if (!isValidPincode(a.pincode)) return 'Please enter a valid 6-digit pincode.';
-  return null;
-}
 
 export function BookingWizard({
   userId,
@@ -106,6 +99,9 @@ export function BookingWizard({
   catalog: SamagriItem[];
 }) {
   const supabase = createClient();
+  const { locale, t, fmt, plural, err: errText } = useI18n();
+  const b = t.booking;
+  const PL = PANCHANG_LABELS[locale];
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -115,7 +111,7 @@ export function BookingWizard({
   const [addressMode, setAddressMode] = useState<'saved' | 'new'>(initialAddresses.length ? 'saved' : 'new');
   const [savedId, setSavedId] = useState<string | null>(initialAddresses[0]?.id ?? null);
   const [form, setForm] = useState<AddressForm>({
-    label: 'Home',
+    label: t.address.homeLabel,
     contact_name: defaults.name,
     contact_phone: defaults.phone,
     address_line: '',
@@ -160,6 +156,13 @@ export function BookingWizard({
   const [slot, setSlot] = useState<MuhuratSlot | null>(null);
   const duration = pooja.duration_minutes;
   const muhurat = useMemo(() => (lat != null && lng != null ? muhuratSlots(date, duration, lat, lng) : null), [date, duration, lat, lng]);
+  const pn = useMemo(() => (muhurat ? localizePanchang(muhurat.panchang, locale) : null), [muhurat, locale]);
+  /** Slot reason in the active language (Rahu Kaal also shows its window). */
+  const reasonText = (s: MuhuratSlot) => {
+    const label = MUHURAT_REASON_LABELS[locale][s.reasonCode];
+    if (s.reasonCode === 'RAHU' && muhurat) return `${label} (${formatTimeIST(muhurat.panchang.rahuKaal.start)} – ${formatTimeIST(muhurat.panchang.rahuKaal.end)})`;
+    return label;
+  };
 
   // ---- Step 4: samagri & payment
   const [samagri, setSamagri] = useState<SamagriOption>(initialSamagri);
@@ -200,13 +203,13 @@ export function BookingWizard({
     let cancelled = false;
     supabase.rpc('nearby_priests', { p_lat: lat, p_lng: lng, p_pooja_slug: slug, p_limit: 50 }).then(({ data, error: err }) => {
       if (cancelled) return;
-      if (err) setError(friendlyError(err));
+      if (err) setError(errText(err));
       setPriestResults({ key: locationKey, list: err ? [] : ((data ?? []) as NearbyPriest[]) });
     });
     return () => {
       cancelled = true;
     };
-  }, [mode, lat, lng, locationKey, slug, supabase]);
+  }, [mode, lat, lng, locationKey, slug, supabase, errText]);
   const priestsLoading = mode === 'MANUAL' && priests === null;
 
   async function pinLocation() {
@@ -217,8 +220,8 @@ export function BookingWizard({
   async function next() {
     setError(null);
     if (step === 0) {
-      if (!address) return setError('Please choose a saved address or add a new one.');
-      const problem = validateAddress(address);
+      if (!address) return setError(t.address.errChoose);
+      const problem = validateAddressL(address, true, t.address);
       if (problem) return setError(problem);
       if (addressMode === 'new' && saveAddress) {
         setSavingAddress(true);
@@ -226,7 +229,7 @@ export function BookingWizard({
           .from('addresses')
           .insert({
             user_id: userId,
-            label: form.label.trim() || 'Home',
+            label: form.label.trim() || t.address.homeLabel,
             contact_name: form.contact_name.trim(),
             contact_phone: normalizeIndianMobile(form.contact_phone),
             address_line: form.address_line.trim(),
@@ -240,7 +243,7 @@ export function BookingWizard({
           .select('*')
           .single();
         setSavingAddress(false);
-        if (err) return setError(`Could not save the address: ${friendlyError(err)}`);
+        if (err) return setError(fmt(t.address.errSave, { error: errText(err) }));
         const saved = data as Address;
         setAddresses((list) => [saved, ...list]);
         setSavedId(saved.id);
@@ -249,7 +252,7 @@ export function BookingWizard({
       }
     }
     if (step === 1) {
-      if (mode === 'MANUAL' && !priestId) return setError('Choose a Pandit, or switch to Auto-Assign.');
+      if (mode === 'MANUAL' && !priestId) return setError(b.errPandit);
       // Entering the muhurat step: if today has no bookable slot left, start on tomorrow.
       if (!slot && date === strip[0].iso && address?.lat != null && address?.lng != null) {
         const today = muhuratSlots(strip[0].iso, duration, address.lat, address.lng);
@@ -257,16 +260,16 @@ export function BookingWizard({
       }
     }
     if (step === 3 && samagri === 'KIT' && cartCount === 0) {
-      return setError('Your Samagri kit is empty. Edit the kit to choose items, or choose to arrange Samagri yourself.');
+      return setError(b.errKitEmpty);
     }
     if (step === 2) {
-      if (!slot) return setError('Please pick a muhurat.');
+      if (!slot) return setError(b.errMuhurat);
       if (slot.start.getTime() < Date.now() + 2 * 3600 * 1000) {
         setSlot(null);
-        return setError('That muhurat is now less than 2 hours away. Please pick another.');
+        return setError(b.errTooSoon);
       }
     }
-    setStep((s) => Math.min(s + 1, STEPS.length - 1));
+    setStep((s) => Math.min(s + 1, STEP_COUNT - 1));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -279,7 +282,7 @@ export function BookingWizard({
     if (!address || !slot || address.lat == null || address.lng == null) return;
     if (!created && samagri === 'KIT' && cartCount === 0) {
       setStep(3);
-      return setError('Your Samagri kit is empty. Choose items or arrange Samagri yourself.');
+      return setError(b.errKitEmpty);
     }
     if (created) {
       if (created.payment_option === 'ADVANCE') void razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: created.id });
@@ -309,7 +312,7 @@ export function BookingWizard({
     });
     setSubmitting(false);
     if (err || !data) {
-      setError(friendlyError(err ?? 'Could not create the booking.'));
+      setError(err ? errText(err) : b.errCreate);
       return;
     }
     const booking = data as Booking;
@@ -334,15 +337,15 @@ export function BookingWizard({
       <div className="flex items-center gap-4">
         <PoojaArt deity={pooja.deity} slug={pooja.slug} className="h-16 w-16 shrink-0 !rounded-2xl" />
         <div>
-          <p className="eyebrow">Booking</p>
+          <p className="eyebrow">{b.eyebrow}</p>
           <h1 className="text-2xl font-bold sm:text-3xl">{pooja.name}</h1>
-          <p className="text-sm text-muted">{formatDuration(pooja.duration_minutes)}</p>
+          <p className="text-sm text-muted">{formatDurationL(pooja.duration_minutes, locale)}</p>
         </div>
       </div>
 
       {/* Stepper */}
-      <ol className="scrollbar-none mt-6 flex gap-2 overflow-x-auto pb-1" aria-label="Booking steps">
-        {STEPS.map((label, i) => (
+      <ol className="scrollbar-none mt-6 flex gap-2 overflow-x-auto pb-1" aria-label={b.stepsLabel}>
+        {b.steps.map((label, i) => (
           <li key={label} className="shrink-0">
             <button
               type="button"
@@ -377,7 +380,7 @@ export function BookingWizard({
           {step === 0 && (
             <section aria-labelledby="s1" className="space-y-5">
               <h2 id="s1" className="text-xl font-bold">
-                Where will the pooja be performed?
+                {b.whereTitle}
               </h2>
               {addresses.length > 0 && (
                 <div className="grid grid-cols-2 gap-1 rounded-full bg-sand p-1 sm:max-w-sm" role="tablist">
@@ -390,14 +393,14 @@ export function BookingWizard({
                       onClick={() => setAddressMode(m)}
                       className={cn('rounded-full py-2 text-sm font-semibold', addressMode === m ? 'bg-white text-vermilion shadow' : 'text-sandalwood-soft')}
                     >
-                      {m === 'saved' ? 'Saved addresses' : 'New address'}
+                      {m === 'saved' ? t.address.saved : t.address.new}
                     </button>
                   ))}
                 </div>
               )}
 
               {addressMode === 'saved' ? (
-                <div role="radiogroup" aria-label="Saved addresses" className="grid gap-3 sm:grid-cols-2">
+                <div role="radiogroup" aria-label={t.address.saved} className="grid gap-3 sm:grid-cols-2">
                   {addresses.map((a) => (
                     <label
                       key={a.id}
@@ -410,7 +413,7 @@ export function BookingWizard({
                       <Home className={cn('mt-0.5 h-5 w-5 shrink-0', savedId === a.id ? 'text-saffron' : 'text-muted')} aria-hidden />
                       <span className="text-sm">
                         <span className="block font-semibold text-sandalwood">
-                          {a.label} {a.is_default && <span className="badge ml-1 bg-sand text-gold-deep">Default</span>}
+                          {a.label} {a.is_default && <span className="badge ml-1 bg-sand text-gold-deep">{t.address.default}</span>}
                         </span>
                         <span className="block text-sandalwood-soft">
                           {a.address_line}, {a.locality}, {a.city} – {a.pincode}
@@ -426,58 +429,58 @@ export function BookingWizard({
                 <div className="space-y-4">
                   <div className="surface flex flex-wrap items-center justify-between gap-3 p-4">
                     <div className="text-sm">
-                      <p className="font-semibold text-sandalwood">Pooja location pin</p>
+                      <p className="font-semibold text-sandalwood">{b.pinRequired}</p>
                       {form.lat != null && form.lng != null ? (
                         <p className="inline-flex items-center gap-1 text-success">
-                          <BadgeCheck className="h-4 w-4" aria-hidden /> Location pinned ({form.lat.toFixed(5)}, {form.lng.toFixed(5)})
+                          <BadgeCheck className="h-4 w-4" aria-hidden /> {fmt(t.address.pinned, { lat: form.lat.toFixed(5), lng: form.lng.toFixed(5) })}
                           {geo.state.status === 'ok' && geo.state.point.accuracy ? ` · ±${Math.round(geo.state.point.accuracy)} m` : ''}
                         </p>
                       ) : (
-                        <p className="text-muted">Required — used to find Pandits near you and to compute exact sunrise and muhurats.</p>
+                        <p className="text-muted">{t.address.pinRequired}</p>
                       )}
-                      {geo.state.status === 'error' && <p className="mt-1 text-danger">{geo.state.message}</p>}
+                      {geo.state.status === 'error' && <p className="mt-1 text-danger">{t.geo[geo.state.code]}</p>}
                     </div>
                     <button type="button" className="btn-outline btn-sm" onClick={pinLocation} disabled={geo.state.status === 'locating'}>
                       {geo.state.status === 'locating' ? <Spinner /> : <LocateFixed className="h-4 w-4" aria-hidden />}
-                      {form.lat != null ? 'Re-pin location' : 'Use my current location'}
+                      {form.lat != null ? t.address.repin : t.address.useLocation}
                     </button>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <Field id="a-name" label="Contact name" value={form.contact_name} onChange={(v) => setForm({ ...form, contact_name: v })} autoComplete="name" />
+                    <Field id="a-name" label={t.address.contactName} value={form.contact_name} onChange={(v) => setForm({ ...form, contact_name: v })} autoComplete="name" />
                     <Field
                       id="a-phone"
-                      label="Contact mobile"
+                      label={t.address.contactPhone}
                       value={form.contact_phone}
                       onChange={(v) => setForm({ ...form, contact_phone: v.replace(/[^\d+ ]/g, '') })}
                       type="tel"
                       inputMode="tel"
                       autoComplete="tel-national"
-                      placeholder="10-digit mobile"
+                      placeholder={t.address.phonePlaceholder}
                     />
                     <div className="sm:col-span-2">
                       <Field
                         id="a-line"
-                        label="House / flat, building, street"
+                        label={t.address.line}
                         value={form.address_line}
                         onChange={(v) => setForm({ ...form, address_line: v })}
                         autoComplete="street-address"
                       />
                     </div>
-                    <Field id="a-loc" label="Locality / area" value={form.locality} onChange={(v) => setForm({ ...form, locality: v })} autoComplete="address-level3" />
-                    <Field id="a-city" label="City" value={form.city} onChange={(v) => setForm({ ...form, city: v })} autoComplete="address-level2" />
+                    <Field id="a-loc" label={t.address.locality} value={form.locality} onChange={(v) => setForm({ ...form, locality: v })} autoComplete="address-level3" />
+                    <Field id="a-city" label={t.address.city} value={form.city} onChange={(v) => setForm({ ...form, city: v })} autoComplete="address-level2" />
                     <Field
                       id="a-pin"
-                      label="Pincode"
+                      label={t.address.pincode}
                       value={form.pincode}
                       onChange={(v) => setForm({ ...form, pincode: v.replace(/\D/g, '').slice(0, 6) })}
                       inputMode="numeric"
                       autoComplete="postal-code"
                     />
-                    <Field id="a-label" label="Save as (label)" value={form.label} onChange={(v) => setForm({ ...form, label: v })} placeholder="Home, Office, Parents…" />
+                    <Field id="a-label" label={t.address.label} value={form.label} onChange={(v) => setForm({ ...form, label: v })} placeholder={t.address.labelPlaceholder} />
                   </div>
                   <label className="flex items-center gap-2 text-sm font-medium text-sandalwood">
                     <input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} className="h-4 w-4 accent-saffron" />
-                    Save this address for future bookings
+                    {t.address.saveForFuture}
                   </label>
                 </div>
               )}
@@ -488,13 +491,13 @@ export function BookingWizard({
           {step === 1 && (
             <section aria-labelledby="s2" className="space-y-5">
               <h2 id="s2" className="text-xl font-bold">
-                Who will perform the pooja?
+                {b.whoTitle}
               </h2>
-              <div role="radiogroup" aria-label="Assignment" className="grid gap-3 sm:grid-cols-2">
+              <div role="radiogroup" aria-label={b.assignment} className="grid gap-3 sm:grid-cols-2">
                 {(
                   [
-                    { v: 'AUTO', title: 'Auto-Assign best nearby Pandit', sub: 'We match the highest-rated available Pandit who serves your area.', Icon: Wand2 },
-                    { v: 'MANUAL', title: 'Browse & pick', sub: 'Compare Pandits near you — shakha, languages, experience and reviews.', Icon: Users },
+                    { v: 'AUTO', title: b.autoTitle, sub: b.autoSub, Icon: Wand2 },
+                    { v: 'MANUAL', title: b.manualTitle, sub: b.manualSub, Icon: Users },
                   ] as const
                 ).map(({ v, title, sub, Icon }) => (
                   <label
@@ -520,23 +523,23 @@ export function BookingWizard({
                 <div>
                   {priestsLoading || priests === null ? (
                     <p className="py-6 text-center text-sm text-muted">
-                      <Spinner label="Finding Pandits near you…" />
+                      <Spinner label={b.finding} />
                     </p>
                   ) : priests.length === 0 ? (
-                    <Alert tone="warning" title="No Pandits currently serve this exact location">
-                      Choose Auto-Assign — your request will be offered to verified Pandits as soon as one covering your area is available.
+                    <Alert tone="warning" title={b.noPanditsTitle}>
+                      {b.noPanditsText}
                     </Alert>
                   ) : (
                     <>
                       <div className="relative mb-4 sm:max-w-sm">
                         <label htmlFor="pq" className="sr-only">
-                          Filter Pandits
+                          {b.filterPandits}
                         </label>
                         <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
                         <input
                           id="pq"
                           className="input pl-10"
-                          placeholder="Filter by name, shakha or language"
+                          placeholder={b.filterPlaceholder}
                           value={priestQuery}
                           onChange={(e) => setPriestQuery(e.target.value)}
                         />
@@ -566,7 +569,7 @@ export function BookingWizard({
                         setProfileOf(null);
                       }}
                     >
-                      Choose {profileOf.full_name.split(' ').slice(0, 2).join(' ')}
+                      {fmt(b.choosePandit, { name: profileOf.full_name.split(' ').slice(0, 2).join(' ') })}
                     </button>
                   )
                 }
@@ -578,10 +581,12 @@ export function BookingWizard({
           {step === 2 && muhurat && (
             <section aria-labelledby="s3" className="space-y-5">
               <h2 id="s3" className="text-xl font-bold">
-                Choose the muhurat
+                {b.muhuratTitle}
               </h2>
-              <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-2" role="listbox" aria-label="Date">
-                {strip.map((d) => (
+              <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-2" role="listbox" aria-label={b.date}>
+                {strip.map((d) => {
+                  const lab = dayLabels(d.iso, locale);
+                  return (
                   <button
                     key={d.iso}
                     type="button"
@@ -596,29 +601,30 @@ export function BookingWizard({
                       date === d.iso ? 'border-saffron bg-saffron text-white shadow-md' : 'border-line bg-white/80 text-sandalwood hover:border-gold',
                     )}
                   >
-                    <span className="text-xs font-semibold uppercase">{d.day}</span>
-                    <span className="font-heading text-xl font-bold">{d.date}</span>
-                    <span className="text-xs">{d.month}</span>
+                    <span className="text-xs font-semibold uppercase">{lab.day}</span>
+                    <span className="font-heading text-xl font-bold">{lab.date}</span>
+                    <span className="text-xs">{lab.month}</span>
                   </button>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="surface grid gap-2 p-4 text-sm sm:grid-cols-2">
                 <p>
-                  <span className="font-semibold text-gold-deep">Tithi:</span> {muhurat.panchang.tithi.label} ({muhurat.panchang.tithi.paksha} Paksha)
+                  <span className="font-semibold text-gold-deep">{PL.tithi}:</span> {pn!.tithiLabel} ({pn!.paksha})
                 </p>
                 <p>
-                  <span className="font-semibold text-gold-deep">Nakshatra:</span> {muhurat.panchang.nakshatra.name}
+                  <span className="font-semibold text-gold-deep">{PL.nakshatra}:</span> {pn!.nakshatra}
                 </p>
                 <p className="inline-flex items-center gap-1">
-                  <Sun className="h-4 w-4 text-saffron" aria-hidden /> Sunrise {formatTimeIST(muhurat.panchang.sunrise)} · Sunset {formatTimeIST(muhurat.panchang.sunset)}
+                  <Sun className="h-4 w-4 text-saffron" aria-hidden /> {PL.sunrise} {formatTimeIST(muhurat.panchang.sunrise)} · {PL.sunset} {formatTimeIST(muhurat.panchang.sunset)}
                 </p>
                 <p className="text-danger">
-                  Rahu Kaal {formatTimeIST(muhurat.panchang.rahuKaal.start)} – {formatTimeIST(muhurat.panchang.rahuKaal.end)}
+                  {PL.rahuKaal} {formatTimeIST(muhurat.panchang.rahuKaal.start)} – {formatTimeIST(muhurat.panchang.rahuKaal.end)}
                 </p>
               </div>
 
-              <div role="radiogroup" aria-label="Muhurat slots" className="grid gap-3 sm:grid-cols-2">
+              <div role="radiogroup" aria-label={b.slots} className="grid gap-3 sm:grid-cols-2">
                 {muhurat.slots.map((s) => {
                   const selected = slot?.time === s.time;
                   const tooSoon = s.quality !== 'AVOID' && !s.selectable;
@@ -640,15 +646,15 @@ export function BookingWizard({
                       <span>
                         <span className="block font-semibold text-sandalwood">{s.label}</span>
                         <span className={cn('block text-xs', s.quality === 'AVOID' ? 'text-danger' : 'text-sandalwood-soft')}>
-                          {s.quality === 'AVOID' ? `Avoid · ${s.reason}` : tooSoon ? 'Too soon — book at least 2 hours ahead' : s.reason}
+                          {s.quality === 'AVOID' ? fmt(b.avoid, { reason: reasonText(s) }) : tooSoon ? b.tooSoon : reasonText(s)}
                         </span>
                       </span>
                       {s.quality === 'AUSPICIOUS' && (
                         <span className="badge shrink-0 bg-linear-to-r from-gold to-saffron text-white">
-                          <Sparkles className="h-3 w-3" aria-hidden /> Auspicious
+                          <Sparkles className="h-3 w-3" aria-hidden /> {MUHURAT_QUALITY_LABELS[locale].AUSPICIOUS}
                         </span>
                       )}
-                      {s.quality === 'AVOID' && <span className="badge shrink-0 bg-red-100 text-danger">Avoid</span>}
+                      {s.quality === 'AVOID' && <span className="badge shrink-0 bg-red-100 text-danger">{MUHURAT_QUALITY_LABELS[locale].AVOID}</span>}
                     </button>
                   );
                 })}
@@ -660,22 +666,22 @@ export function BookingWizard({
           {step === 3 && (
             <section aria-labelledby="s4" className="space-y-6">
               <h2 id="s4" className="text-xl font-bold">
-                Samagri & payment
+                {b.samagriPaymentTitle}
               </h2>
               <SamagriOptionToggle value={samagri} onChange={setSamagri} kitPrice={cartSubtotal} kitAvailable={catalog.length > 0} name="wizard-samagri" />
               {samagri === 'KIT' && (
                 <div className="card p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold text-sandalwood">
-                      Your kit · {cartCount} item{cartCount === 1 ? '' : 's'} · {formatINR(cartSubtotal)}
+                      {fmt(b.yourKit, { items: plural(cartCount, t.common.items), amount: formatINR(cartSubtotal) })}
                     </p>
                     <button type="button" className="btn-outline btn-sm" onClick={() => setEditingCart(true)}>
-                      <Pencil className="h-4 w-4" aria-hidden /> Edit items
+                      <Pencil className="h-4 w-4" aria-hidden /> {b.editItems}
                     </button>
                   </div>
                   {cartCount === 0 ? (
                     <Alert tone="warning" className="mt-3">
-                      No items are selected. Edit the kit to choose items, or switch to arranging Samagri yourself.
+                      {b.kitEmpty}
                     </Alert>
                   ) : (
                     <CartLinesSummary lines={cart.lines} className="mt-3" />
@@ -685,11 +691,11 @@ export function BookingWizard({
               <Modal
                 open={editingCart}
                 onClose={() => setEditingCart(false)}
-                title="Edit Samagri kit"
+                title={b.editKit}
                 size="xl"
                 footer={
                   <button type="button" className="btn-primary" onClick={() => setEditingCart(false)}>
-                    Done · {formatINR(cartSubtotal)}
+                    {fmt(b.doneAmount, { amount: formatINR(cartSubtotal) })}
                   </button>
                 }
               >
@@ -705,16 +711,16 @@ export function BookingWizard({
                 />
               </Modal>
               <div>
-                <h3 className="mb-2 font-heading text-sm font-bold tracking-widest text-saffron-dark uppercase">Payment</h3>
-                <div role="radiogroup" aria-label="Payment option" className="grid gap-3 sm:grid-cols-2">
+                <h3 className="mb-2 font-heading text-sm font-bold tracking-widest text-saffron-dark uppercase">{b.payment}</h3>
+                <div role="radiogroup" aria-label={b.payment} className="grid gap-3 sm:grid-cols-2">
                   {(
                     [
                       {
                         v: 'ADVANCE',
-                        title: `Pay advance token now (${formatINR(computeQuote(pricing, samagri, 'ADVANCE', settings).advance)})`,
-                        sub: 'Your request goes live to Pandits immediately after the token is paid.',
+                        title: fmt(b.payAdvance, { amount: formatINR(computeQuote(pricing, samagri, 'ADVANCE', settings).advance) }),
+                        sub: b.payAdvanceSub,
                       },
-                      { v: 'PAY_AFTER', title: 'Pay after the pooja', sub: 'Pay the full amount online or in cash to Panditji once the pooja is complete.' },
+                      { v: 'PAY_AFTER', title: b.payAfter, sub: b.payAfterSub },
                     ] as const
                   ).map(({ v, title, sub }) => (
                     <label
@@ -738,26 +744,26 @@ export function BookingWizard({
           {step === 4 && address && slot && (
             <section aria-labelledby="s5" className="space-y-5">
               <h2 id="s5" className="text-xl font-bold">
-                Review & confirm
+                {b.reviewTitle}
               </h2>
               <dl className="card divide-y divide-dashed divide-line">
-                <ReviewRow icon={<CalendarDays className="h-4 w-4" />} label="Muhurat" onEdit={created ? undefined : () => setStep(2)}>
-                  {formatDateIST(slot.start)} · {slot.label}
-                  {slot.quality === 'AUSPICIOUS' && <span className="ml-2 text-xs font-semibold text-gold-deep">{slot.reason}</span>}
+                <ReviewRow icon={<CalendarDays className="h-4 w-4" />} label={b.muhurat} onEdit={created ? undefined : () => setStep(2)}>
+                  {formatDateL(slot.start, locale)} · {slot.label}
+                  {slot.quality === 'AUSPICIOUS' && <span className="ml-2 text-xs font-semibold text-gold-deep">{reasonText(slot)}</span>}
                 </ReviewRow>
-                <ReviewRow icon={<MapPin className="h-4 w-4" />} label="Address" onEdit={created ? undefined : () => setStep(0)}>
+                <ReviewRow icon={<MapPin className="h-4 w-4" />} label={b.address} onEdit={created ? undefined : () => setStep(0)}>
                   {address.address_line}, {address.locality}, {address.city} – {address.pincode}
                   <span className="block text-muted">
                     {address.contact_name} · {address.contact_phone}
                   </span>
                 </ReviewRow>
-                <ReviewRow icon={<Users className="h-4 w-4" />} label="Pandit" onEdit={created ? undefined : () => setStep(1)}>
-                  {mode === 'AUTO' ? 'Auto-assign the best available Pandit nearby' : (chosenPriest?.full_name ?? 'Selected Pandit')}
+                <ReviewRow icon={<Users className="h-4 w-4" />} label={b.pandit} onEdit={created ? undefined : () => setStep(1)}>
+                  {mode === 'AUTO' ? b.autoAssign : (chosenPriest?.full_name ?? b.selectedPandit)}
                 </ReviewRow>
-                <ReviewRow icon={<Sparkles className="h-4 w-4" />} label="Samagri" onEdit={created ? undefined : () => setStep(3)}>
+                <ReviewRow icon={<Sparkles className="h-4 w-4" />} label={b.samagri} onEdit={created ? undefined : () => setStep(3)}>
                   {samagri === 'KIT' ? (
                     <>
-                      Pandit brings your kit (+{formatINR(cartSubtotal)})
+                      {fmt(b.kitWith, { amount: formatINR(cartSubtotal) })}
                       <CartLinesSummary lines={cart.lines} className="mt-1" />
                     </>
                   ) : (
@@ -767,22 +773,22 @@ export function BookingWizard({
               </dl>
               <div>
                 <label htmlFor="notes" className="label">
-                  Notes for Panditji <span className="font-normal text-muted">(optional)</span>
+                  {b.notes} <span className="font-normal text-muted">{t.common.optionalParen}</span>
                 </label>
                 <textarea
                   id="notes"
                   rows={3}
                   maxLength={1000}
                   className="input"
-                  placeholder="Gotra, family names for sankalpa, parking or floor details…"
+                  placeholder={b.notesPlaceholder}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   disabled={!!created}
                 />
               </div>
               {created && (
-                <Alert tone="success" title={`Booking ${created.booking_code} created`}>
-                  {created.payment_option === 'ADVANCE' ? 'Complete the advance payment to send your request to Pandits.' : 'Redirecting to your booking…'}
+                <Alert tone="success" title={fmt(b.created, { code: created.booking_code })}>
+                  {created.payment_option === 'ADVANCE' ? b.createdAdvance : b.redirecting}
                 </Alert>
               )}
             </section>
@@ -791,26 +797,26 @@ export function BookingWizard({
           {/* Nav */}
           <div className="mt-8 flex items-center justify-between gap-3">
             <button type="button" className="btn-ghost" onClick={back} disabled={step === 0 || !!created}>
-              <ArrowLeft className="h-4 w-4" aria-hidden /> Back
+              <ArrowLeft className="h-4 w-4" aria-hidden /> {t.common.back}
             </button>
-            {step < STEPS.length - 1 ? (
+            {step < STEP_COUNT - 1 ? (
               <button type="button" className="btn-primary" onClick={next} disabled={savingAddress}>
-                {savingAddress ? <Spinner label="Saving…" /> : 'Continue'} {!savingAddress && <ArrowRight className="h-4 w-4" aria-hidden />}
+                {savingAddress ? <Spinner label={b.saving} /> : t.common.continue} {!savingAddress && <ArrowRight className="h-4 w-4" aria-hidden />}
               </button>
             ) : (
               <button type="button" className="btn-primary" onClick={confirm} disabled={submitting || razorpay.busy}>
                 {submitting ? (
-                  <Spinner label="Booking…" />
+                  <Spinner label={b.booking} />
                 ) : created ? (
                   created.payment_option === 'ADVANCE' ? (
-                    `Pay advance ${formatINR(created.advance_amount)}`
+                    fmt(b.payAdvanceBtn, { amount: formatINR(created.advance_amount) })
                   ) : (
-                    'View booking'
+                    b.viewBooking
                   )
                 ) : payment === 'ADVANCE' ? (
-                  `Confirm & pay ${formatINR(quote.advance)}`
+                  fmt(b.confirmPay, { amount: formatINR(quote.advance) })
                 ) : (
-                  'Confirm booking'
+                  b.confirm
                 )}
               </button>
             )}
@@ -820,10 +826,10 @@ export function BookingWizard({
         {/* Summary */}
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="card-arch px-5 pt-7 pb-5">
-            <p className="eyebrow">Summary</p>
+            <p className="eyebrow">{b.summary}</p>
             {slot && (
               <p className="mt-2 text-sm text-sandalwood">
-                {formatDateIST(slot.start)}
+                {formatDateL(slot.start, locale)}
                 <span className="block font-semibold">{slot.label}</span>
               </p>
             )}
@@ -858,6 +864,7 @@ function Field({
 }
 
 function ReviewRow({ icon, label, children, onEdit }: { icon: React.ReactNode; label: string; children: React.ReactNode; onEdit?: () => void }) {
+  const { t } = useI18n();
   return (
     <div className="flex gap-3 px-4 py-3">
       <span className="mt-0.5 text-saffron" aria-hidden>
@@ -869,7 +876,7 @@ function ReviewRow({ icon, label, children, onEdit }: { icon: React.ReactNode; l
       </div>
       {onEdit && (
         <button type="button" className="text-xs font-semibold text-saffron hover:underline" onClick={onEdit}>
-          Edit
+          {t.common.edit}
         </button>
       )}
     </div>
