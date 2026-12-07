@@ -1,0 +1,17 @@
+node_modules/
+.env
+.env.local
+.env*.local
+supabase/functions/.env
+supabase/.branches
+supabase/.temp
+.next/
+out/
+dist/
+.expo/
+web-build/
+ios/
+android/
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store

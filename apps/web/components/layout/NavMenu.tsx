@@ -1,0 +1,116 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useState } from 'react';
+import { LogIn, LogOut, Menu, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+export interface NavLink {
+  href: string;
+  label: string;
+}
+
+function isActive(pathname: string, href: string) {
+  const path = href.split('#')[0].split('?')[0];
+  if (!path || path === '/') return false;
+  if (['/user', '/priest', '/admin'].includes(path)) return pathname === path;
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
+
+export function NavMenu({ links, signedIn, name, needsRole }: { links: NavLink[]; signedIn: boolean; name: string | null; needsRole: boolean }) {
+  const pathname = usePathname();
+  // The menu is open only for the path it was opened on, so navigating closes it.
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === pathname;
+  const setOpen = (fn: (v: boolean) => boolean) => setOpenOn(fn(open) ? pathname : null);
+
+  const signOut = (
+    <form action="/auth/signout" method="post">
+      <button type="submit" className="btn-ghost btn-sm">
+        <LogOut className="h-4 w-4" aria-hidden /> Sign out
+      </button>
+    </form>
+  );
+
+  return (
+    <>
+      <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+        {links.map((l) => (
+          <Link
+            key={l.href}
+            href={l.href}
+            aria-current={isActive(pathname, l.href) ? 'page' : undefined}
+            className={cn(
+              'rounded-full px-3.5 py-2 text-sm font-semibold text-sandalwood-soft transition hover:bg-sand hover:text-sandalwood',
+              isActive(pathname, l.href) && 'bg-sand text-vermilion',
+            )}
+          >
+            {l.label}
+          </Link>
+        ))}
+        {needsRole && (
+          <Link href="/onboarding/role" className="rounded-full px-3.5 py-2 text-sm font-semibold text-saffron hover:bg-sand">
+            Finish setup
+          </Link>
+        )}
+        <span className="mx-2 h-6 w-px bg-line" aria-hidden />
+        {signedIn ? (
+          <div className="flex items-center gap-2">
+            {name && <span className="max-w-40 truncate text-xs text-muted">{name}</span>}
+            {signOut}
+          </div>
+        ) : (
+          <Link href={`/login?next=${encodeURIComponent(pathname || '/')}`} className="btn-primary btn-sm">
+            <LogIn className="h-4 w-4" aria-hidden /> Sign in
+          </Link>
+        )}
+      </nav>
+
+      <button
+        type="button"
+        className="btn-ghost btn-sm md:hidden"
+        aria-expanded={open}
+        aria-controls="mobile-nav"
+        onClick={() => setOpen((v) => !v)}
+      >
+        {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        <span className="sr-only">{open ? 'Close menu' : 'Open menu'}</span>
+      </button>
+
+      {open && (
+        <div id="mobile-nav" className="absolute inset-x-0 top-16 border-b border-line bg-parchment px-4 pt-2 pb-4 shadow-lg md:hidden">
+          <nav aria-label="Mobile" className="flex flex-col">
+            {links.map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                aria-current={isActive(pathname, l.href) ? 'page' : undefined}
+                className={cn('rounded-xl px-3 py-3 font-semibold text-sandalwood', isActive(pathname, l.href) && 'bg-sand text-vermilion')}
+              >
+                {l.label}
+              </Link>
+            ))}
+            {needsRole && (
+              <Link href="/onboarding/role" className="rounded-xl px-3 py-3 font-semibold text-saffron">
+                Finish setup
+              </Link>
+            )}
+            <div className="mt-2 border-t border-line pt-3">
+              {signedIn ? (
+                <div className="flex items-center justify-between gap-2">
+                  {name && <span className="truncate text-sm text-muted">{name}</span>}
+                  {signOut}
+                </div>
+              ) : (
+                <Link href={`/login?next=${encodeURIComponent(pathname || '/')}`} className="btn-primary w-full">
+                  <LogIn className="h-4 w-4" aria-hidden /> Sign in
+                </Link>
+              )}
+            </div>
+          </nav>
+        </div>
+      )}
+    </>
+  );
+}

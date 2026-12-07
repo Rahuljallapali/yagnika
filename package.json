@@ -1,0 +1,19 @@
+{
+  "name": "yagnika",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Yagnika — Pooja & Priest booking ecosystem (Expo mobile + Next.js web + Supabase)",
+  "scripts": {
+    "setup": "npm install && npm --prefix packages/shared install && npm --prefix apps/web install && npm --prefix apps/mobile install",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "functions:serve": "supabase functions serve --env-file ./supabase/functions/.env",
+    "web": "npm --prefix apps/web run dev",
+    "mobile": "npm --prefix apps/mobile run start",
+    "typecheck": "npm --prefix packages/shared run typecheck && npm --prefix apps/web run typecheck && npm --prefix apps/mobile run typecheck"
+  },
+  "devDependencies": {
+    "supabase": "^2.40.0"
+  }
+}

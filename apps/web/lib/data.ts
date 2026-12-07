@@ -1,0 +1,57 @@
+import 'server-only';
+import { cache } from 'react';
+import type { PlatformSettings, Pooja, PoojaCategory, PoojaSamagri, SamagriItem } from '@yagnika/shared';
+import { createClient } from '@/lib/supabase/server';
+
+export type PoojaWithCategory = Pooja & { pooja_categories: Pick<PoojaCategory, 'id' | 'slug' | 'name'> | null };
+export type SamagriRow = PoojaSamagri & { samagri_items: SamagriItem };
+
+export const getCategories = cache(async (): Promise<PoojaCategory[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('pooja_categories').select('*').order('sort_order').order('name');
+  if (error) throw new Error(`Could not load categories: ${error.message}`);
+  return (data ?? []) as PoojaCategory[];
+});
+
+/** Active catalogue (RLS also hides inactive poojas from non-admins). */
+export const getActivePoojas = cache(async (): Promise<PoojaWithCategory[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('poojas')
+    .select('*, pooja_categories(id, slug, name)')
+    .eq('is_active', true)
+    .order('sort_order')
+    .order('name');
+  if (error) throw new Error(`Could not load poojas: ${error.message}`);
+  return (data ?? []) as PoojaWithCategory[];
+});
+
+export const getPoojaBySlug = cache(async (slug: string): Promise<PoojaWithCategory | null> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('poojas')
+    .select('*, pooja_categories(id, slug, name)')
+    .eq('slug', slug)
+    .eq('is_active', true)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load pooja: ${error.message}`);
+  return (data as PoojaWithCategory | null) ?? null;
+});
+
+export const getPoojaSamagri = cache(async (poojaId: string): Promise<SamagriRow[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('pooja_samagri_map')
+    .select('*, samagri_items(*)')
+    .eq('pooja_id', poojaId)
+    .order('sort_order');
+  if (error) throw new Error(`Could not load samagri: ${error.message}`);
+  return ((data ?? []) as SamagriRow[]).filter((r) => r.samagri_items);
+});
+
+export const getPlatformSettings = cache(async (): Promise<PlatformSettings> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('platform_settings').select('*').eq('id', 1).single();
+  if (error || !data) throw new Error(`Could not load platform settings: ${error?.message ?? 'missing row'}`);
+  return data as PlatformSettings;
+});

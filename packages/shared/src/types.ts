@@ -1,0 +1,316 @@
+/** Row types mirroring supabase/migrations/20261204000000_yagnika_core.sql */
+
+export type UserRole = 'USER' | 'PRIEST' | 'ADMIN';
+export type VerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type BookingStatus = 'PENDING' | 'ACCEPTED' | 'PRIEST_EN_ROUTE' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+export type SamagriOption = 'SELF' | 'KIT';
+export type PaymentOption = 'ADVANCE' | 'PAY_AFTER';
+export type BookingPaymentStatus = 'UNPAID' | 'ADVANCE_PAID' | 'PAID';
+export type AssignmentMode = 'AUTO' | 'MANUAL';
+export type PaymentPurpose = 'PRIEST_ONBOARDING' | 'BOOKING_ADVANCE' | 'BOOKING_BALANCE' | 'DAKSHINA_TIP';
+export type PaymentStatus = 'CREATED' | 'CAPTURED' | 'FAILED' | 'REFUNDED';
+export type PaymentMethod = 'RAZORPAY' | 'CASH';
+
+export interface Profile {
+  id: string;
+  role: UserRole | null;
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+  avatar_url: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Priest {
+  id: string;
+  full_name: string;
+  phone: string;
+  gotra: string | null;
+  vedic_school: string | null;
+  vedic_qualification: string | null;
+  languages: string[];
+  specializations: string[];
+  years_experience: number;
+  bio: string | null;
+  base_city: string;
+  base_lat: number;
+  base_lng: number;
+  service_radius_km: number;
+  id_proof_path: string | null;
+  verification_status: VerificationStatus;
+  verification_notes: string | null;
+  verified_at: string | null;
+  is_verified_paid: boolean;
+  paid_at: string | null;
+  is_available: boolean;
+  rating_avg: number;
+  rating_count: number;
+  completed_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Public projection — view `priest_directory` */
+export interface PriestPublic {
+  id: string;
+  full_name: string;
+  avatar_url: string | null;
+  gotra: string | null;
+  vedic_school: string | null;
+  vedic_qualification: string | null;
+  languages: string[];
+  specializations: string[];
+  years_experience: number;
+  bio: string | null;
+  base_city: string;
+  service_radius_km: number;
+  rating_avg: number;
+  rating_count: number;
+  completed_count: number;
+}
+
+/** RPC `nearby_priests` */
+export interface NearbyPriest extends PriestPublic {
+  distance_km: number;
+}
+
+export interface PoojaCategory {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  sort_order: number;
+}
+
+export interface Pooja {
+  id: string;
+  slug: string;
+  name: string;
+  name_sanskrit: string | null;
+  category_id: string;
+  deity: string;
+  occasions: string[];
+  short_description: string;
+  description: string;
+  significance: string | null;
+  duration_minutes: number;
+  base_dakshina: number;
+  samagri_kit_price: number;
+  image_url: string | null;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface SamagriItem {
+  id: string;
+  slug: string;
+  name: string;
+  name_hindi: string | null;
+  category: string;
+  description: string | null;
+}
+
+export interface PoojaSamagri {
+  pooja_id: string;
+  samagri_item_id: string;
+  quantity: string;
+  is_optional: boolean;
+  note: string | null;
+  sort_order: number;
+  samagri_items?: SamagriItem;
+}
+
+export interface PlatformSettings {
+  id: number;
+  priest_onboarding_fee: number;
+  platform_fee: number;
+  advance_percent: number;
+  min_advance: number;
+  updated_at: string;
+}
+
+export interface Booking {
+  id: string;
+  booking_code: string;
+  user_id: string;
+  pooja_id: string;
+  requested_priest_id: string | null;
+  requested_at: string | null;
+  priest_id: string | null;
+  assignment_mode: AssignmentMode;
+  status: BookingStatus;
+  scheduled_start: string;
+  scheduled_end: string;
+  muhurat_label: string;
+  samagri_option: SamagriOption;
+  dakshina_amount: number;
+  samagri_amount: number;
+  platform_fee: number;
+  total_amount: number;
+  payment_option: PaymentOption;
+  advance_amount: number;
+  amount_paid: number;
+  tip_amount: number;
+  payment_status: BookingPaymentStatus;
+  locality: string;
+  city: string;
+  pincode: string;
+  notes: string | null;
+  accepted_at: string | null;
+  en_route_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
+  cancelled_by: string | null;
+  refunded_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BookingOtp {
+  booking_id: string;
+  otp: string;
+  failed_attempts: number;
+}
+
+/** RPC `nearby_leads` */
+export interface Lead {
+  booking_id: string;
+  booking_code: string;
+  pooja_id: string;
+  pooja_name: string;
+  pooja_slug: string;
+  deity: string;
+  duration_minutes: number;
+  scheduled_start: string;
+  scheduled_end: string;
+  muhurat_label: string;
+  samagri_option: SamagriOption;
+  dakshina_amount: number;
+  samagri_amount: number;
+  total_amount: number;
+  payment_option: PaymentOption;
+  payment_status: BookingPaymentStatus;
+  locality: string;
+  city: string;
+  pincode: string;
+  distance_km: number;
+  is_direct_request: boolean;
+  created_at: string;
+}
+
+/** RPC `start_ritual` */
+export type StartRitualResult =
+  | { ok: true; booking: Booking }
+  | { ok: false; error: 'INVALID_OTP' | 'OTP_LOCKED'; attempts_left: number };
+
+/** RPC `booking_contact` — the counterparty for the caller */
+export interface BookingContact {
+  counterparty: 'PRIEST' | 'DEVOTEE';
+  name: string;
+  phone: string;
+  address_line: string | null;
+  locality: string | null;
+  city: string | null;
+  pincode: string | null;
+  lat: number | null;
+  lng: number | null;
+}
+
+export interface Payment {
+  id: string;
+  user_id: string;
+  booking_id: string | null;
+  purpose: PaymentPurpose;
+  method: PaymentMethod;
+  amount_paise: number;
+  currency: string;
+  status: PaymentStatus;
+  razorpay_order_id: string | null;
+  razorpay_payment_link_id: string | null;
+  razorpay_payment_id: string | null;
+  created_at: string;
+  captured_at: string | null;
+}
+
+export interface Review {
+  id: string;
+  booking_id: string;
+  user_id: string;
+  priest_id: string;
+  reviewer_name: string;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+}
+
+export interface Message {
+  id: string;
+  booking_id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+}
+
+export interface Address {
+  id: string;
+  user_id: string;
+  label: string;
+  contact_name: string;
+  contact_phone: string;
+  address_line: string;
+  locality: string;
+  city: string;
+  pincode: string;
+  lat: number;
+  lng: number;
+  is_default: boolean;
+  created_at: string;
+}
+
+/** RPC `admin_dashboard_stats` */
+export interface AdminStats {
+  total_users: number;
+  total_priests: number;
+  active_priests: number;
+  pending_verifications: number;
+  total_bookings: number;
+  open_bookings: number;
+  completed_bookings: number;
+  cancelled_bookings: number;
+  gross_collected: number;
+  onboarding_revenue: number;
+  platform_fee_revenue: number;
+  tips_total: number;
+  refunds_due: number;
+}
+
+/** Edge function `create-payment` responses */
+export type CreatePaymentRequest =
+  | { purpose: 'PRIEST_ONBOARDING'; channel: PaymentChannel; return_url?: string }
+  | { purpose: 'BOOKING_ADVANCE' | 'BOOKING_BALANCE'; booking_id: string; channel: PaymentChannel; return_url?: string }
+  | { purpose: 'DAKSHINA_TIP'; booking_id: string; amount: number; channel: PaymentChannel; return_url?: string };
+
+export type PaymentChannel = 'web' | 'mobile';
+
+export type CreatePaymentResponse =
+  | {
+      channel: 'web';
+      payment_id: string;
+      key_id: string;
+      order_id: string;
+      amount_paise: number;
+      currency: 'INR';
+      name: string;
+      description: string;
+      prefill: { name?: string; email?: string; contact?: string };
+    }
+  | {
+      channel: 'mobile';
+      payment_id: string;
+      short_url: string;
+      amount_paise: number;
+    };

@@ -1,0 +1,208 @@
+@import 'tailwindcss';
+
+/* ------------------------------------------------------------------------------------------
+ * Yagnika sacred palette — mirrors `colors` in @yagnika/shared (brand.ts)
+ * ---------------------------------------------------------------------------------------- */
+@theme {
+  --color-saffron: #ea580c;
+  --color-saffron-dark: #c2410c;
+  --color-marigold: #d97706;
+  --color-vermilion: #991b1b;
+  --color-parchment: #fffbeb;
+  --color-sand: #fef3c7;
+  --color-sand-deep: #fde68a;
+  --color-gold: #f59e0b;
+  --color-gold-deep: #b45309;
+  --color-sandalwood: #451a03;
+  --color-sandalwood-soft: #78350f;
+  --color-ink: #292524;
+  --color-muted: #78716c;
+  --color-line: #f3d9a4;
+  --color-success: #15803d;
+  --color-danger: #b91c1c;
+
+  --radius-arch: 2.25rem;
+
+  --animate-flicker: flicker 2.4s ease-in-out infinite;
+  --animate-glow: glow 2.4s ease-in-out infinite;
+  --animate-radar: radar 4s linear infinite;
+  --animate-rise: rise 0.5s ease-out both;
+
+  @keyframes flicker {
+    0%, 100% { transform: scaleY(1) translateY(0); opacity: 1; }
+    25% { transform: scaleY(1.08) translateY(-1px) rotate(-2deg); opacity: 0.92; }
+    50% { transform: scaleY(0.94) translateY(0.5px) rotate(1.5deg); opacity: 1; }
+    75% { transform: scaleY(1.05) translateY(-0.5px) rotate(-1deg); opacity: 0.95; }
+  }
+  @keyframes glow {
+    0%, 100% { box-shadow: 0 0 0 0 rgb(245 158 11 / 0.55), 0 0 12px 2px rgb(234 88 12 / 0.35); }
+    50% { box-shadow: 0 0 0 6px rgb(245 158 11 / 0), 0 0 22px 6px rgb(234 88 12 / 0.5); }
+  }
+  @keyframes radar {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-jakarta), var(--font-deva-serif), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-cinzel), var(--font-deva-serif), Georgia, serif;
+  --font-display: var(--font-playfair), var(--font-deva-serif), Georgia, serif;
+  --font-deva: var(--font-deva-serif), serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-parchment font-sans text-ink antialiased;
+    min-height: 100dvh;
+  }
+  h1, h2, h3 {
+    @apply font-heading text-sandalwood;
+    letter-spacing: 0.01em;
+  }
+  ::selection {
+    background: var(--color-sand-deep);
+    color: var(--color-sandalwood);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-gold);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-55;
+}
+
+@layer components {
+  /* Temple-arch framed card: a pointed shikhara-like top with a double gold border. */
+  .card-arch {
+    @apply relative border border-line bg-white/80 shadow-[0_1px_0_#fff_inset,0_8px_24px_-12px_rgb(69_26_3/0.25)];
+    border-radius: var(--radius-arch) var(--radius-arch) 1rem 1rem;
+  }
+  .card-arch::before {
+    content: '';
+    position: absolute;
+    inset: 5px;
+    border: 1px dashed rgb(245 158 11 / 0.35);
+    border-radius: calc(var(--radius-arch) - 5px) calc(var(--radius-arch) - 5px) 0.75rem 0.75rem;
+    pointer-events: none;
+  }
+  .card {
+    @apply rounded-2xl border border-line bg-white/85 shadow-[0_6px_20px_-14px_rgb(69_26_3/0.35)];
+  }
+  .surface {
+    @apply rounded-2xl border border-line bg-sand/70;
+  }
+
+  .btn-primary {
+    @apply btn bg-linear-to-b from-saffron to-saffron-dark text-white shadow-[0_6px_16px_-6px_rgb(234_88_12/0.65)] hover:brightness-105 active:translate-y-px;
+  }
+  .btn-secondary {
+    @apply btn bg-vermilion text-white hover:bg-[#7f1616];
+  }
+  .btn-outline {
+    @apply btn border border-gold-deep/50 bg-white/70 text-sandalwood hover:border-saffron hover:bg-sand;
+  }
+  .btn-ghost {
+    @apply btn text-sandalwood-soft hover:bg-sand;
+  }
+  .btn-danger {
+    @apply btn border border-danger/40 bg-white text-danger hover:bg-red-50;
+  }
+  .btn-sm {
+    @apply min-h-9 px-3.5 py-1.5 text-xs;
+  }
+
+  .label {
+    @apply mb-1.5 block text-sm font-semibold text-sandalwood;
+  }
+  .hint {
+    @apply mt-1 text-xs text-muted;
+  }
+  .input {
+    @apply block w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[15px] text-ink placeholder:text-muted/70 focus:border-saffron focus:ring-2 focus:ring-gold/40 focus:outline-none disabled:bg-sand/50;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-sm font-medium text-sandalwood-soft transition hover:border-gold;
+  }
+  .chip[aria-pressed='true'],
+  .chip[data-active='true'] {
+    @apply border-saffron bg-saffron text-white;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
+  }
+  .eyebrow {
+    @apply font-heading text-xs font-semibold tracking-[0.22em] text-gold-deep uppercase;
+  }
+
+  /* Ornamental divider: ——— ❖ ——— */
+  .ornament {
+    @apply flex items-center gap-3 text-gold;
+  }
+  .ornament::before,
+  .ornament::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--color-gold), transparent);
+  }
+
+  /* Subtle mandala watermark behind a section */
+  .mandala-watermark {
+    position: relative;
+    isolation: isolate;
+  }
+  .mandala-watermark::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: auto -120px -160px auto;
+    width: 520px;
+    height: 520px;
+    opacity: 0.08;
+    background: url('/mandala.svg') center / contain no-repeat;
+    pointer-events: none;
+  }
+
+  /* Glowing diya indicator — a flame dot that breathes */
+  .diya-glow {
+    @apply rounded-full animate-glow;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media print {
+  header, footer, nav, .no-print {
+    display: none !important;
+  }
+}

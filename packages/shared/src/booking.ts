@@ -1,0 +1,120 @@
+import type { BookingPaymentStatus, BookingStatus, PaymentPurpose, SamagriOption, VerificationStatus } from './types';
+
+export const BOOKING_FLOW: BookingStatus[] = ['PENDING', 'ACCEPTED', 'PRIEST_EN_ROUTE', 'IN_PROGRESS', 'COMPLETED'];
+
+export const BOOKING_STATUS_META: Record<BookingStatus, { label: string; devoteeHint: string; priestHint: string; tone: 'waiting' | 'active' | 'live' | 'done' | 'cancelled' }> = {
+  PENDING: {
+    label: 'Finding your Pandit',
+    devoteeHint: 'We are matching a verified Pandit near you.',
+    priestHint: 'Awaiting acceptance.',
+    tone: 'waiting',
+  },
+  ACCEPTED: {
+    label: 'Pandit confirmed',
+    devoteeHint: 'Your Pandit has accepted. Keep your arrival OTP ready.',
+    priestHint: 'Coordinate muhurat details and start your journey on the day.',
+    tone: 'active',
+  },
+  PRIEST_EN_ROUTE: {
+    label: 'Pandit on the way',
+    devoteeHint: 'Share the 4-digit OTP only when Panditji arrives.',
+    priestHint: 'Ask the devotee for the 4-digit OTP on arrival.',
+    tone: 'active',
+  },
+  IN_PROGRESS: {
+    label: 'Pooja in progress',
+    devoteeHint: 'The sacred ritual is underway.',
+    priestHint: 'Mark complete once the ritual and aarti are done.',
+    tone: 'live',
+  },
+  COMPLETED: {
+    label: 'Pooja completed',
+    devoteeHint: 'May the blessings be with you. Rate your Pandit and offer Dakshina.',
+    priestHint: 'Completed. Dakshina will reflect in your earnings.',
+    tone: 'done',
+  },
+  CANCELLED: {
+    label: 'Cancelled',
+    devoteeHint: 'This booking was cancelled.',
+    priestHint: 'This booking was cancelled.',
+    tone: 'cancelled',
+  },
+};
+
+export function bookingStep(status: BookingStatus): number {
+  return status === 'CANCELLED' ? -1 : BOOKING_FLOW.indexOf(status);
+}
+
+export const isActiveBooking = (s: BookingStatus) => s === 'PENDING' || s === 'ACCEPTED' || s === 'PRIEST_EN_ROUTE' || s === 'IN_PROGRESS';
+export const devoteeCanCancel = (s: BookingStatus) => s === 'PENDING' || s === 'ACCEPTED' || s === 'PRIEST_EN_ROUTE';
+export const contactUnlocked = (s: BookingStatus) => s === 'ACCEPTED' || s === 'PRIEST_EN_ROUTE' || s === 'IN_PROGRESS' || s === 'COMPLETED';
+
+export const PAYMENT_STATUS_LABEL: Record<BookingPaymentStatus, string> = {
+  UNPAID: 'Unpaid',
+  ADVANCE_PAID: 'Advance paid',
+  PAID: 'Fully paid',
+};
+
+export const PAYMENT_PURPOSE_LABEL: Record<PaymentPurpose, string> = {
+  PRIEST_ONBOARDING: 'Pandit onboarding fee',
+  BOOKING_ADVANCE: 'Booking advance',
+  BOOKING_BALANCE: 'Booking balance',
+  DAKSHINA_TIP: 'Dakshina tip',
+};
+
+export const SAMAGRI_OPTION_LABEL: Record<SamagriOption, string> = {
+  SELF: 'Devotee arranges Samagri',
+  KIT: 'Pandit brings Samagri Kit',
+};
+
+export const VERIFICATION_LABEL: Record<VerificationStatus, string> = {
+  PENDING: 'Under review',
+  APPROVED: 'Verified',
+  REJECTED: 'Rejected',
+};
+
+/** Maps Postgres `raise exception` codes from the RPCs to friendly copy. */
+export const RPC_ERROR_MESSAGES: Record<string, string> = {
+  NOT_AUTHENTICATED: 'Please sign in to continue.',
+  ROLE_ALREADY_SET: 'Your account type is already set.',
+  INVALID_ROLE: 'Please choose Devotee or Pandit.',
+  NOT_A_PRIEST: 'This action is only available to Pandits.',
+  NOT_A_DEVOTEE: 'Only devotee accounts can book poojas.',
+  PRIEST_NOT_ACTIVE: 'Your Pandit account is not active yet. Complete payment and verification.',
+  PRIEST_PROFILE_MISSING: 'Please complete your Pandit profile first.',
+  POOJA_NOT_FOUND: 'This pooja is no longer available.',
+  INVALID_SCHEDULE: 'Please pick a muhurat at least 2 hours from now.',
+  INVALID_PHONE: 'Please enter a valid 10-digit mobile number.',
+  INVALID_PINCODE: 'Please enter a valid 6-digit pincode.',
+  INVALID_ADDRESS: 'Please enter the full address.',
+  PRIEST_UNAVAILABLE: 'This Pandit is not available for your location. Try Auto-Assign.',
+  BOOKING_NOT_FOUND: 'Booking not found.',
+  BOOKING_NOT_AVAILABLE: 'This lead has already been taken or is no longer open.',
+  SCHEDULE_CONFLICT: 'You already have a booking that overlaps this time.',
+  INVALID_STATUS: 'This action is not allowed at the current booking stage.',
+  INVALID_OTP: 'Incorrect OTP. Please ask the devotee again.',
+  OTP_LOCKED: 'Too many wrong attempts. Ask the devotee to regenerate the OTP.',
+  OTP_MISSING: 'No arrival OTP exists for this booking. Ask the devotee to regenerate it.',
+  CONTACT_LOCKED: 'Contact details unlock after the Pandit accepts the booking.',
+  ALREADY_REVIEWED: 'You have already reviewed this pooja.',
+  INVALID_RATING: 'Rating must be between 1 and 5.',
+  FORBIDDEN: 'You do not have permission to do that.',
+  INVALID_RADIUS: 'Service radius must be between 1 and 200 km.',
+  INVALID_LOCATION: 'Please set a valid location.',
+  // create-payment edge function codes
+  ALREADY_PAID: 'This has already been paid.',
+  INVALID_AMOUNT: 'Please enter a Dakshina amount between ₹11 and ₹50,000.',
+  INVALID_REQUEST: 'Something was missing from the request. Please try again.',
+  PAYMENT_INIT_FAILED: 'Could not start the payment. Please try again in a moment.',
+};
+
+export function friendlyError(err: unknown): string {
+  const raw =
+    typeof err === 'string'
+      ? err
+      : err && typeof err === 'object' && 'message' in err
+        ? String((err as { message: unknown }).message)
+        : 'Something went wrong';
+  const code = Object.keys(RPC_ERROR_MESSAGES).find((k) => raw.includes(k));
+  return code ? RPC_ERROR_MESSAGES[code] : raw;
+}

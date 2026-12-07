@@ -1,0 +1,147 @@
+/**
+ * create-payment — creates a `payments` row and the matching Razorpay object.
+ *
+ *  channel "web"    → Razorpay Order, completed in the browser with Checkout.js
+ *  channel "mobile" → Razorpay Payment Link, opened in the in-app browser (works in Expo Go)
+ *
+ * Amounts are always derived server-side. Nothing here marks a payment as paid; only the
+ * signature-verified `razorpay-webhook` function does that.
+ */
+import { corsHeaders, json, HttpError, requireEnv } from '../_shared/http.ts';
+import { adminClient, publicSupabaseUrl } from '../_shared/supabase.ts';
+import { createOrder, createPaymentLink } from '../_shared/razorpay.ts';
+
+type Purpose = 'PRIEST_ONBOARDING' | 'BOOKING_ADVANCE' | 'BOOKING_BALANCE' | 'DAKSHINA_TIP';
+type Channel = 'web' | 'mobile';
+
+interface Body {
+  purpose: Purpose;
+  channel: Channel;
+  booking_id?: string;
+  amount?: number;
+  return_url?: string;
+}
+
+const TIP_MIN = 11;
+const TIP_MAX = 50000;
+
+const DEFAULT_RETURN_PREFIXES = ['yagnika://', 'exp://', 'exps://', 'http://localhost', 'http://127.0.0.1'];
+
+function allowedReturn(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  const extra = (Deno.env.get('ALLOWED_RETURN_PREFIXES') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const site = Deno.env.get('SITE_URL');
+  const prefixes = [...DEFAULT_RETURN_PREFIXES, ...extra, ...(site ? [site] : [])];
+  return prefixes.some((p) => url.startsWith(p)) ? url : undefined;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
+
+  try {
+    const db = adminClient();
+
+    const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+    const { data: auth, error: authErr } = await db.auth.getUser(jwt);
+    if (authErr || !auth.user) throw new HttpError(401, 'NOT_AUTHENTICATED');
+    const user = auth.user;
+
+    const body = (await req.json()) as Body;
+    if (!body?.purpose || (body.channel !== 'web' && body.channel !== 'mobile')) throw new HttpError(400, 'INVALID_REQUEST');
+
+    const { data: profile } = await db.from('profiles').select('id, role, full_name, email, phone').eq('id', user.id).single();
+    if (!profile) throw new HttpError(403, 'FORBIDDEN');
+
+    let amountRupees: number;
+    let bookingId: string | null = null;
+    let description: string;
+
+    if (body.purpose === 'PRIEST_ONBOARDING') {
+      if (profile.role !== 'PRIEST') throw new HttpError(403, 'NOT_A_PRIEST');
+      const { data: priest } = await db.from('priests').select('id, is_verified_paid').eq('id', user.id).maybeSingle();
+      if (!priest) throw new HttpError(400, 'PRIEST_PROFILE_MISSING');
+      if (priest.is_verified_paid) throw new HttpError(409, 'ALREADY_PAID');
+      const { data: settings } = await db.from('platform_settings').select('priest_onboarding_fee').eq('id', 1).single();
+      amountRupees = settings!.priest_onboarding_fee;
+      description = 'Yagnika Pandit onboarding & verification fee';
+    } else {
+      if (!body.booking_id) throw new HttpError(400, 'INVALID_REQUEST');
+      const { data: booking } = await db
+        .from('bookings')
+        .select('id, booking_code, user_id, status, payment_option, payment_status, advance_amount, total_amount, amount_paid, poojas(name)')
+        .eq('id', body.booking_id)
+        .maybeSingle();
+      if (!booking || booking.user_id !== user.id) throw new HttpError(404, 'BOOKING_NOT_FOUND');
+      if (booking.status === 'CANCELLED') throw new HttpError(409, 'INVALID_STATUS');
+      bookingId = booking.id;
+      const poojaName = (booking.poojas as unknown as { name: string } | null)?.name ?? 'Pooja';
+
+      if (body.purpose === 'BOOKING_ADVANCE') {
+        if (booking.payment_option !== 'ADVANCE' || booking.payment_status !== 'UNPAID') throw new HttpError(409, 'INVALID_STATUS');
+        amountRupees = booking.advance_amount;
+        description = `Advance for ${poojaName} (${booking.booking_code})`;
+      } else if (body.purpose === 'BOOKING_BALANCE') {
+        if (!['ACCEPTED', 'PRIEST_EN_ROUTE', 'IN_PROGRESS', 'COMPLETED'].includes(booking.status)) throw new HttpError(409, 'INVALID_STATUS');
+        amountRupees = booking.total_amount - booking.amount_paid;
+        if (amountRupees <= 0) throw new HttpError(409, 'ALREADY_PAID');
+        description = `Balance for ${poojaName} (${booking.booking_code})`;
+      } else if (body.purpose === 'DAKSHINA_TIP') {
+        if (booking.status !== 'COMPLETED') throw new HttpError(409, 'INVALID_STATUS');
+        const amt = Math.floor(Number(body.amount));
+        if (!Number.isFinite(amt) || amt < TIP_MIN || amt > TIP_MAX) throw new HttpError(400, 'INVALID_AMOUNT');
+        amountRupees = amt;
+        description = `Dakshina for ${poojaName} (${booking.booking_code})`;
+      } else {
+        throw new HttpError(400, 'INVALID_REQUEST');
+      }
+    }
+
+    const amountPaise = amountRupees * 100;
+
+    const { data: payment, error: insErr } = await db
+      .from('payments')
+      .insert({ user_id: user.id, booking_id: bookingId, purpose: body.purpose, amount_paise: amountPaise })
+      .select('id')
+      .single();
+    if (insErr || !payment) throw new Error(insErr?.message ?? 'Could not create payment');
+
+    const notes = { payment_id: payment.id, purpose: body.purpose, ...(bookingId ? { booking_id: bookingId } : {}) };
+    const contact = profile.phone ? String(profile.phone).replace(/\D/g, '').slice(-10) : undefined;
+
+    if (body.channel === 'web') {
+      const order = await createOrder({ amountPaise, receipt: payment.id, notes });
+      await db.from('payments').update({ razorpay_order_id: order.id }).eq('id', payment.id);
+      return json({
+        channel: 'web',
+        payment_id: payment.id,
+        key_id: requireEnv('RAZORPAY_KEY_ID'),
+        order_id: order.id,
+        amount_paise: amountPaise,
+        currency: 'INR',
+        name: 'Yagnika',
+        description,
+        prefill: { name: profile.full_name ?? undefined, email: profile.email ?? user.email ?? undefined, contact },
+      });
+    }
+
+    const returnTo = allowedReturn(body.return_url);
+    const callbackUrl = returnTo
+      ? `${publicSupabaseUrl()}/functions/v1/payment-return?to=${encodeURIComponent(returnTo)}`
+      : undefined;
+    const link = await createPaymentLink({
+      amountPaise,
+      referenceId: payment.id,
+      description,
+      customer: { name: profile.full_name ?? undefined, email: profile.email ?? user.email ?? undefined, contact },
+      callbackUrl,
+      notes,
+    });
+    await db.from('payments').update({ razorpay_payment_link_id: link.id }).eq('id', payment.id);
+    return json({ channel: 'mobile', payment_id: payment.id, short_url: link.short_url, amount_paise: amountPaise });
+  } catch (e) {
+    if (e instanceof HttpError) return json({ error: e.code }, e.status);
+    console.error('[create-payment]', e);
+    return json({ error: 'PAYMENT_INIT_FAILED', detail: e instanceof Error ? e.message : String(e) }, 500);
+  }
+});

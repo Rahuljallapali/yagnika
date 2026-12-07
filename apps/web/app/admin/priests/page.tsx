@@ -1,0 +1,78 @@
+import type { Metadata } from 'next';
+import type { Priest } from '@yagnika/shared';
+import { requireRole } from '@/lib/auth';
+import { SectionHeading } from '@/components/brand/Ornament';
+import { PriestQueue, type AdminPriest } from './PriestQueue';
+
+export const metadata: Metadata = { title: 'Pandit verification' };
+
+type SP = { status?: string; paid?: string; q?: string; doc?: string };
+
+export default async function AdminPriestsPage({ searchParams }: { searchParams: Promise<SP> }) {
+  const sp = await searchParams;
+  const { supabase } = await requireRole(['ADMIN'], '/admin/priests');
+  const status = sp.status === undefined ? 'PENDING' : sp.status;
+
+  let query = supabase.from('priests').select('*, profiles!priests_id_fkey(email)').order('updated_at', { ascending: false }).limit(300);
+  if (status && ['PENDING', 'APPROVED', 'REJECTED'].includes(status)) query = query.eq('verification_status', status);
+  if (sp.paid === 'yes') query = query.eq('is_verified_paid', true);
+  if (sp.paid === 'no') query = query.eq('is_verified_paid', false);
+  if (sp.doc === 'yes') query = query.not('id_proof_path', 'is', null);
+  if (sp.doc === 'no') query = query.is('id_proof_path', null);
+  const q = (sp.q ?? '').trim().replace(/[%,()]/g, ' ');
+  if (q) query = query.or(`full_name.ilike.%${q}%,base_city.ilike.%${q}%,phone.ilike.%${q}%`);
+
+  const { data, error } = await query;
+  if (error) throw new Error(`Could not load Pandits: ${error.message}`);
+
+  return (
+    <div>
+      <SectionHeading as="h1" eyebrow="Admin" title="Pandit verification" subtitle="Review ID proofs and credentials, then approve or reject with notes." />
+
+      <form method="get" className="card mt-6 grid gap-3 p-4 sm:grid-cols-[1fr_auto_auto_auto_auto] sm:items-end">
+        <div>
+          <label htmlFor="q" className="label">
+            Search
+          </label>
+          <input id="q" name="q" defaultValue={sp.q ?? ''} className="input" placeholder="Name, city or phone" />
+        </div>
+        <div>
+          <label htmlFor="status" className="label">
+            Status
+          </label>
+          <select id="status" name="status" defaultValue={status} className="input">
+            <option value="">All</option>
+            <option value="PENDING">Pending</option>
+            <option value="APPROVED">Approved</option>
+            <option value="REJECTED">Rejected</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="paid" className="label">
+            Fee
+          </label>
+          <select id="paid" name="paid" defaultValue={sp.paid ?? ''} className="input">
+            <option value="">Any</option>
+            <option value="yes">Paid</option>
+            <option value="no">Unpaid</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="doc" className="label">
+            ID proof
+          </label>
+          <select id="doc" name="doc" defaultValue={sp.doc ?? ''} className="input">
+            <option value="">Any</option>
+            <option value="yes">Uploaded</option>
+            <option value="no">Missing</option>
+          </select>
+        </div>
+        <button type="submit" className="btn-primary">
+          Apply
+        </button>
+      </form>
+
+      <PriestQueue priests={(data ?? []) as (Priest & AdminPriest)[]} />
+    </div>
+  );
+}

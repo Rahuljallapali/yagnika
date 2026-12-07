@@ -1,0 +1,24 @@
+import type { Metadata } from 'next';
+import type { Address } from '@yagnika/shared';
+import { requireRole } from '@/lib/auth';
+import { SectionHeading } from '@/components/brand/Ornament';
+import { ProfileForm } from '@/components/profile/ProfileForm';
+import { AddressBook } from './AddressBook';
+
+export const metadata: Metadata = { title: 'Profile' };
+
+export default async function UserProfilePage() {
+  const { supabase, user, profile } = await requireRole(['USER', 'ADMIN'], '/user/profile');
+  const { data, error } = await supabase.from('addresses').select('*').eq('user_id', user.id).order('is_default', { ascending: false }).order('created_at', { ascending: false });
+  if (error) throw new Error(`Could not load addresses: ${error.message}`);
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+      <SectionHeading as="h1" eyebrow="Account" title="Your profile" />
+      <div className="mt-8 space-y-10">
+        <ProfileForm userId={user.id} initial={{ full_name: profile.full_name ?? '', phone: profile.phone ?? '' }} email={profile.email ?? user.email ?? null} />
+        <AddressBook userId={user.id} initial={(data ?? []) as Address[]} />
+      </div>
+    </div>
+  );
+}

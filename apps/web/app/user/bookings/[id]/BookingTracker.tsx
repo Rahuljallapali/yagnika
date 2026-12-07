@@ -1,0 +1,533 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { CalendarDays, Gift, IndianRupee, KeyRound, MapPin, MessageSquare, Phone, RefreshCw, ShieldCheck, Star, XCircle } from 'lucide-react';
+import {
+  BOOKING_STATUS_META,
+  contactUnlocked,
+  devoteeCanCancel,
+  formatDateIST,
+  formatINR,
+  friendlyError,
+  PAYMENT_STATUS_LABEL,
+  SAMAGRI_OPTION_LABEL,
+  telLink,
+  TIP_MAX,
+  TIP_MIN,
+  TIP_PRESETS,
+  whatsappLink,
+  type BookingContact,
+  type BookingOtp,
+  type PriestPublic,
+  type Review,
+} from '@yagnika/shared';
+import { createClient } from '@/lib/supabase/client';
+import { cn } from '@/lib/utils';
+import type { BookingWithPooja } from '@/components/booking/BookingListItem';
+import { useLiveBooking } from '@/components/booking/useLiveBooking';
+import { StatusStepper } from '@/components/booking/StatusStepper';
+import { Chat } from '@/components/booking/Chat';
+import { PriestAvatar, RatingInline } from '@/components/priest/PriestCard';
+import { PriestProfileModal } from '@/components/priest/PriestProfileModal';
+import { Alert, Spinner, Stars, StatusBadge } from '@/components/ui/Feedback';
+import { Modal } from '@/components/ui/Modal';
+import { useRazorpay } from '@/components/payments/useRazorpay';
+import { PoojaArt } from '@/components/brand/PoojaArt';
+import { LiveDot } from '@/components/brand/Diya';
+
+export function BookingTracker({
+  meId,
+  initialBooking,
+  initialOtp,
+  initialPriest,
+  initialReview,
+}: {
+  meId: string;
+  initialBooking: BookingWithPooja;
+  initialOtp: BookingOtp | null;
+  initialPriest: PriestPublic | null;
+  initialReview: Review | null;
+}) {
+  const supabase = createClient();
+  const { booking, refetch, live } = useLiveBooking(initialBooking);
+  const [otp, setOtp] = useState<BookingOtp | null>(initialOtp);
+  const [loadedPriest, setLoadedPriest] = useState<PriestPublic | null>(initialPriest);
+  const [contactFor, setContactFor] = useState<{ priestId: string; contact: BookingContact | null } | null>(null);
+  const [review, setReview] = useState<Review | null>(initialReview);
+  const [showPriest, setShowPriest] = useState(false);
+  const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [regenerating, setRegenerating] = useState(false);
+
+  const razorpay = useRazorpay({ onCaptured: () => void refetch() });
+  const status = booking.status;
+  const meta = BOOKING_STATUS_META[status];
+
+  // OTP stays live (regenerated from another device, or reset after failed attempts).
+  useEffect(() => {
+    const channel = supabase
+      .channel(`otp-${booking.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'booking_otps', filter: `booking_id=eq.${booking.id}` }, (payload) => {
+        if (payload.new && 'otp' in payload.new) setOtp(payload.new as BookingOtp);
+      })
+      .subscribe();
+    return () => void supabase.removeChannel(channel);
+  }, [booking.id, supabase]);
+
+  // Assigned priest (changes on accept / release). Only show a profile that matches the booking.
+  const priest = booking.priest_id && loadedPriest?.id === booking.priest_id ? loadedPriest : null;
+  useEffect(() => {
+    if (!booking.priest_id || loadedPriest?.id === booking.priest_id) return;
+    supabase
+      .from('priest_directory')
+      .select('*')
+      .eq('id', booking.priest_id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) setLoadedPriest(data as PriestPublic);
+      });
+  }, [booking.priest_id, loadedPriest?.id, supabase]);
+
+  // Contact unlock after acceptance (tagged with the priest it was fetched for).
+  const unlocked = contactUnlocked(status) && !!booking.priest_id;
+  const contact = unlocked && contactFor?.priestId === booking.priest_id ? contactFor.contact : null;
+  useEffect(() => {
+    if (!unlocked || !booking.priest_id) return;
+    const priestId = booking.priest_id;
+    supabase.rpc('booking_contact', { p_booking_id: booking.id }).then(({ data, error }) => {
+      if (error) return;
+      const rows = (data ?? []) as BookingContact[];
+      setContactFor({ priestId, contact: rows[0] ?? null });
+    });
+  }, [unlocked, booking.id, booking.priest_id, supabase]);
+
+  const regenerate = useCallback(async () => {
+    setRegenerating(true);
+    const { data, error } = await supabase.rpc('regenerate_booking_otp', { p_booking_id: booking.id });
+    setRegenerating(false);
+    if (error) return setNotice({ tone: 'error', text: friendlyError(error) });
+    setOtp({ booking_id: booking.id, otp: String(data), failed_attempts: 0 });
+    setNotice({ tone: 'success', text: 'A new arrival OTP has been generated.' });
+  }, [booking.id, supabase]);
+
+  const due = booking.total_amount - booking.amount_paid;
+  const needsAdvance = booking.payment_option === 'ADVANCE' && booking.payment_status === 'UNPAID' && status === 'PENDING';
+  const canPayBalance = contactUnlocked(status) && due > 0 && !needsAdvance;
+  const showOtp = otp && (status === 'PENDING' || status === 'ACCEPTED' || status === 'PRIEST_EN_ROUTE');
+
+  return (
+    <div className="mt-4">
+      {razorpay.dialog}
+
+      <div className="flex flex-wrap items-center gap-4">
+        <PoojaArt deity={booking.poojas?.deity ?? ''} slug={booking.poojas?.slug ?? booking.id} className="h-16 w-16 shrink-0 !rounded-2xl" />
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow">{booking.booking_code}</p>
+          <h1 className="text-2xl font-bold sm:text-3xl">{booking.poojas?.name ?? 'Pooja'}</h1>
+          <p className="mt-0.5 flex flex-wrap gap-x-4 text-sm text-sandalwood-soft">
+            <span className="inline-flex items-center gap-1">
+              <CalendarDays className="h-4 w-4" aria-hidden /> {formatDateIST(booking.scheduled_start)} · {booking.muhurat_label}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="h-4 w-4" aria-hidden /> {booking.locality}, {booking.city}
+            </span>
+          </p>
+        </div>
+        <span className="inline-flex items-center gap-1.5 text-xs text-muted">
+          <LiveDot tone={live ? 'green' : 'grey'} className="!h-2 !w-2" /> {live ? 'Live updates on' : 'Connecting…'}
+        </span>
+      </div>
+
+      {notice && (
+        <Alert tone={notice.tone} className="mt-4">
+          {notice.text}
+        </Alert>
+      )}
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="min-w-0 space-y-6">
+          <section className="card-arch px-5 pt-7 pb-6" aria-label="Booking status">
+            <StatusStepper booking={booking} />
+            {needsAdvance && (
+              <Alert tone="warning" title="Advance payment pending" className="mt-5">
+                Your request will be sent to Pandits once the advance of {formatINR(booking.advance_amount)} is paid.
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    className="btn-primary btn-sm"
+                    disabled={razorpay.busy}
+                    onClick={() => razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: booking.id })}
+                  >
+                    <IndianRupee className="h-4 w-4" aria-hidden /> Pay advance {formatINR(booking.advance_amount)}
+                  </button>
+                </div>
+              </Alert>
+            )}
+          </section>
+
+          {showOtp && (
+            <section className="card relative overflow-hidden px-5 py-5" aria-labelledby="otp-h">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 id="otp-h" className="flex items-center gap-2 text-base font-bold">
+                    <KeyRound className="h-4 w-4 text-saffron" aria-hidden /> Arrival OTP
+                  </h2>
+                  <p className="mt-1 max-w-sm text-sm text-sandalwood-soft">Share this code only when Panditji arrives at your door. It starts the pooja.</p>
+                </div>
+                <div className="flex items-center gap-2" aria-label={`OTP ${otp.otp.split('').join(' ')}`}>
+                  {otp.otp.split('').map((d, i) => (
+                    <span key={i} className="flex h-14 w-11 items-center justify-center rounded-xl border-2 border-dashed border-gold bg-parchment font-mono text-3xl font-bold text-saffron-dark">
+                      {d}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                {otp.failed_attempts > 0 ? (
+                  <p className="text-xs text-danger">
+                    {otp.failed_attempts} wrong attempt{otp.failed_attempts === 1 ? '' : 's'} entered.{otp.failed_attempts >= 5 ? ' Locked — regenerate to unlock.' : ''}
+                  </p>
+                ) : (
+                  <p className="inline-flex items-center gap-1 text-xs text-muted">
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> Never share it over the phone.
+                  </p>
+                )}
+                <button type="button" className="btn-outline btn-sm" onClick={regenerate} disabled={regenerating}>
+                  {regenerating ? <Spinner /> : <RefreshCw className="h-4 w-4" aria-hidden />} Regenerate
+                </button>
+              </div>
+            </section>
+          )}
+
+          {status === 'COMPLETED' && (
+            <AfterPooja
+              bookingId={booking.id}
+              priestName={priest?.full_name ?? 'Panditji'}
+              review={review}
+              onReviewed={setReview}
+              tipTotal={booking.tip_amount}
+              onTip={(amount) => razorpay.pay({ purpose: 'DAKSHINA_TIP', booking_id: booking.id, amount })}
+              tipBusy={razorpay.busy}
+            />
+          )}
+
+          {booking.priest_id ? (
+            <Chat
+              bookingId={booking.id}
+              meId={meId}
+              counterpartName={priest?.full_name ?? 'Panditji'}
+              canSend={unlocked}
+              lockedReason="Chat is closed for this booking."
+            />
+          ) : (
+            status !== 'CANCELLED' && (
+              <div className="card flex items-center gap-3 px-5 py-4 text-sm text-sandalwood-soft">
+                <MessageSquare className="h-5 w-5 text-gold-deep" aria-hidden /> Chat with your Pandit opens once a Pandit accepts the booking.
+              </div>
+            )
+          )}
+        </div>
+
+        <aside className="space-y-6">
+          <section className="card px-5 py-5" aria-labelledby="pandit-h">
+            <h2 id="pandit-h" className="text-base font-bold">
+              Your Pandit
+            </h2>
+            {priest ? (
+              <div className="mt-3">
+                <div className="flex items-center gap-3">
+                  <PriestAvatar name={priest.full_name} url={priest.avatar_url} size={52} />
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-sandalwood">{priest.full_name}</p>
+                    <RatingInline avg={priest.rating_avg} count={priest.rating_count} />
+                  </div>
+                </div>
+                {priest.vedic_qualification && <p className="mt-2 text-sm text-sandalwood-soft">{priest.vedic_qualification}</p>}
+                <button type="button" className="mt-2 text-sm font-semibold text-saffron hover:underline" onClick={() => setShowPriest(true)}>
+                  View profile & reviews
+                </button>
+                {contact ? (
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    <a href={telLink(contact.phone)} className="btn-outline btn-sm">
+                      <Phone className="h-4 w-4" aria-hidden /> Call
+                    </a>
+                    <a
+                      href={whatsappLink(contact.phone, `Namaste ${contact.name}, this is regarding ${booking.poojas?.name ?? 'the pooja'} (${booking.booking_code}).`)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-outline btn-sm"
+                    >
+                      <MessageSquare className="h-4 w-4" aria-hidden /> WhatsApp
+                    </a>
+                  </div>
+                ) : (
+                  unlocked && <p className="mt-3 text-xs text-muted">Loading contact…</p>
+                )}
+                <PriestProfileModal priest={showPriest ? priest : null} onClose={() => setShowPriest(false)} />
+              </div>
+            ) : (
+              <p className="mt-2 text-sm text-sandalwood-soft">
+                {status === 'CANCELLED'
+                  ? 'No Pandit is assigned.'
+                  : booking.assignment_mode === 'AUTO'
+                    ? 'We are offering your request to the best-matched verified Pandits nearby.'
+                    : 'Waiting for the Pandit you chose to accept. If they don’t respond within 30 minutes, nearby Pandits can accept too.'}
+              </p>
+            )}
+          </section>
+
+          <section className="card px-5 py-5" aria-labelledby="pay-h">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="pay-h" className="text-base font-bold">
+                Payment
+              </h2>
+              <StatusBadge tone={booking.payment_status === 'PAID' ? 'done' : booking.payment_status === 'ADVANCE_PAID' ? 'active' : 'waiting'}>
+                {PAYMENT_STATUS_LABEL[booking.payment_status]}
+              </StatusBadge>
+            </div>
+            <dl className="mt-3 space-y-1.5 text-sm">
+              <Row k="Dakshina" v={formatINR(booking.dakshina_amount)} />
+              <Row k="Samagri" v={booking.samagri_amount ? formatINR(booking.samagri_amount) : SAMAGRI_OPTION_LABEL.SELF} />
+              <Row k="Platform fee" v={formatINR(booking.platform_fee)} />
+              <Row k="Total" v={formatINR(booking.total_amount)} strong />
+              <Row k="Paid" v={formatINR(booking.amount_paid)} />
+              {booking.tip_amount > 0 && <Row k="Dakshina tip" v={formatINR(booking.tip_amount)} />}
+              {status !== 'CANCELLED' && due > 0 && <Row k="Balance due" v={formatINR(due)} strong />}
+            </dl>
+            {canPayBalance && (
+              <button
+                type="button"
+                className="btn-primary mt-4 w-full"
+                disabled={razorpay.busy}
+                onClick={() => razorpay.pay({ purpose: 'BOOKING_BALANCE', booking_id: booking.id })}
+              >
+                Pay balance {formatINR(due)}
+              </button>
+            )}
+            {status === 'CANCELLED' && booking.amount_paid > 0 && (
+              <p className="mt-3 text-xs text-sandalwood-soft">A refund of {formatINR(booking.amount_paid)} will be processed by our team to your original payment method.</p>
+            )}
+          </section>
+
+          {devoteeCanCancel(status) && <CancelBooking bookingId={booking.id} onCancelled={refetch} />}
+
+          {booking.notes && (
+            <section className="card px-5 py-4 text-sm">
+              <h2 className="text-xs font-semibold tracking-wider text-gold-deep uppercase">Your notes</h2>
+              <p className="mt-1 whitespace-pre-line text-sandalwood">{booking.notes}</p>
+            </section>
+          )}
+          <p className="text-center text-xs text-muted">{meta.label}</p>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Row({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
+  return (
+    <div className={cn('flex justify-between gap-3', strong && 'border-t border-dashed border-line pt-1.5 font-bold')}>
+      <dt className={strong ? 'text-sandalwood' : 'text-sandalwood-soft'}>{k}</dt>
+      <dd className={strong ? 'text-vermilion' : 'font-semibold text-sandalwood'}>{v}</dd>
+    </div>
+  );
+}
+
+function CancelBooking({ bookingId, onCancelled }: { bookingId: string; onCancelled: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const REASONS = ['Change of plans', 'Muhurat no longer suitable', 'Booked another Pandit', 'Family emergency'];
+
+  async function cancel() {
+    setBusy(true);
+    setError(null);
+    const { error: err } = await createClient().rpc('cancel_booking', { p_booking_id: bookingId, p_reason: reason.trim() || null });
+    setBusy(false);
+    if (err) return setError(friendlyError(err));
+    setOpen(false);
+    onCancelled();
+  }
+
+  return (
+    <>
+      <button type="button" className="btn-danger w-full" onClick={() => setOpen(true)}>
+        <XCircle className="h-4 w-4" aria-hidden /> Cancel booking
+      </button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Cancel this booking?"
+        size="sm"
+        footer={
+          <>
+            <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>
+              Keep booking
+            </button>
+            <button type="button" className="btn-secondary" onClick={cancel} disabled={busy}>
+              {busy ? <Spinner label="Cancelling…" /> : 'Cancel booking'}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-sandalwood-soft">Please tell us why — it helps your Pandit plan their day.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {REASONS.map((r) => (
+            <button key={r} type="button" className="chip text-xs" aria-pressed={reason === r} onClick={() => setReason(r)}>
+              {r}
+            </button>
+          ))}
+        </div>
+        <label htmlFor="cancel-reason" className="label mt-4">
+          Reason
+        </label>
+        <textarea id="cancel-reason" rows={3} maxLength={500} className="input" value={reason} onChange={(e) => setReason(e.target.value)} />
+        {error && (
+          <Alert tone="error" className="mt-3">
+            {error}
+          </Alert>
+        )}
+      </Modal>
+    </>
+  );
+}
+
+function AfterPooja({
+  bookingId,
+  priestName,
+  review,
+  onReviewed,
+  tipTotal,
+  onTip,
+  tipBusy,
+}: {
+  bookingId: string;
+  priestName: string;
+  review: Review | null;
+  onReviewed: (r: Review) => void;
+  tipTotal: number;
+  onTip: (amount: number) => void;
+  tipBusy: boolean;
+}) {
+  const [rating, setRating] = useState(0);
+  const [hover, setHover] = useState(0);
+  const [comment, setComment] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [tip, setTip] = useState<number | null>(TIP_PRESETS[1]);
+  const [custom, setCustom] = useState('');
+
+  async function submit() {
+    if (rating < 1) return setError('Please choose a rating.');
+    setBusy(true);
+    setError(null);
+    const { data, error: err } = await createClient().rpc('submit_review', { p_booking_id: bookingId, p_rating: rating, p_comment: comment.trim() || null });
+    setBusy(false);
+    if (err) return setError(friendlyError(err));
+    onReviewed(data as Review);
+  }
+
+  const customAmount = custom ? Math.floor(Number(custom)) : null;
+  const tipAmount = customAmount ?? tip;
+  const tipValid = tipAmount !== null && Number.isFinite(tipAmount) && tipAmount >= TIP_MIN && tipAmount <= TIP_MAX;
+
+  return (
+    <section className="card-arch px-5 pt-7 pb-6" aria-labelledby="after-h">
+      <h2 id="after-h" className="text-xl font-bold">
+        May the blessings be with you 🙏
+      </h2>
+
+      <div className="mt-4">
+        <h3 className="flex items-center gap-2 text-sm font-bold tracking-wider text-gold-deep uppercase">
+          <Star className="h-4 w-4" aria-hidden /> Rate {priestName}
+        </h3>
+        {review ? (
+          <div className="mt-2 rounded-xl bg-sand/60 px-4 py-3">
+            <Stars value={review.rating} size="md" />
+            {review.comment && <p className="mt-1 text-sm text-sandalwood">{review.comment}</p>}
+            <p className="mt-1 text-xs text-muted">Thank you for your review.</p>
+          </div>
+        ) : (
+          <div className="mt-2">
+            <div role="radiogroup" aria-label="Rating" className="flex gap-1" onMouseLeave={() => setHover(0)}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={rating === n}
+                  aria-label={`${n} star${n > 1 ? 's' : ''}`}
+                  onMouseEnter={() => setHover(n)}
+                  onClick={() => setRating(n)}
+                  className="rounded-md p-0.5"
+                >
+                  <Star className={cn('h-8 w-8 transition', n <= (hover || rating) ? 'fill-gold text-gold' : 'text-line')} aria-hidden />
+                </button>
+              ))}
+            </div>
+            <label htmlFor="review-comment" className="label mt-3">
+              Your experience <span className="font-normal text-muted">(optional)</span>
+            </label>
+            <textarea id="review-comment" rows={3} maxLength={1000} className="input" value={comment} onChange={(e) => setComment(e.target.value)} />
+            {error && (
+              <Alert tone="error" className="mt-2">
+                {error}
+              </Alert>
+            )}
+            <button type="button" className="btn-primary btn-sm mt-3" onClick={submit} disabled={busy}>
+              {busy ? <Spinner label="Submitting…" /> : 'Submit review'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-6 border-t border-dashed border-line pt-5">
+        <h3 className="flex items-center gap-2 text-sm font-bold tracking-wider text-gold-deep uppercase">
+          <Gift className="h-4 w-4" aria-hidden /> Offer Dakshina
+        </h3>
+        <p className="mt-1 text-sm text-sandalwood-soft">
+          A heartfelt digital Dakshina goes entirely to {priestName}.{tipTotal > 0 && ` You have offered ${formatINR(tipTotal)} so far.`}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {TIP_PRESETS.map((t) => (
+            <button
+              key={t}
+              type="button"
+              className="chip"
+              aria-pressed={!custom && tip === t}
+              onClick={() => {
+                setTip(t);
+                setCustom('');
+              }}
+            >
+              {formatINR(t)}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <div className="w-40">
+            <label htmlFor="tip-custom" className="label">
+              Custom amount (₹)
+            </label>
+            <input
+              id="tip-custom"
+              inputMode="numeric"
+              className="input"
+              placeholder={`${TIP_MIN} – ${TIP_MAX}`}
+              value={custom}
+              onChange={(e) => setCustom(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            />
+          </div>
+          <button type="button" className="btn-secondary" disabled={!tipValid || tipBusy} onClick={() => tipAmount && onTip(tipAmount)}>
+            Offer {tipValid && tipAmount ? formatINR(tipAmount) : 'Dakshina'}
+          </button>
+        </div>
+        {custom && !tipValid && (
+          <p className="mt-1 text-xs text-danger">
+            Enter between {formatINR(TIP_MIN)} and {formatINR(TIP_MAX)}.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}

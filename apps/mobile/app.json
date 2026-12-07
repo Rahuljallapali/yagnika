@@ -1,0 +1,70 @@
+{
+  "expo": {
+    "name": "Yagnika",
+    "slug": "yagnika",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "yagnika",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FFFBEB",
+    "primaryColor": "#EA580C",
+    "description": "Sacred rites, rightly performed. Book verified Vedic Pandits for home poojas.",
+    "ios": {
+      "bundleIdentifier": "app.yagnika.mobile",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Yagnika uses your location to show today's Panchang, find verified Pandits near you and fill your pooja address.",
+        "NSCameraUsageDescription": "Yagnika uses the camera so Pandits can photograph their ID proof for verification.",
+        "NSPhotoLibraryUsageDescription": "Yagnika needs access to your photos so Pandits can upload their ID proof for verification."
+      }
+    },
+    "android": {
+      "package": "app.yagnika.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFBEB"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA",
+        "READ_MEDIA_IMAGES"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFFBEB",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Yagnika uses your location to show today's Panchang, find verified Pandits near you and fill your pooja address."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Yagnika needs access to your photos so Pandits can upload their ID proof for verification.",
+          "cameraPermission": "Yagnika uses the camera so Pandits can photograph their ID proof for verification."
+        }
+      ],
+      "expo-sharing"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

@@ -1,0 +1,143 @@
+'use client';
+
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { MessageCircle, Send } from 'lucide-react';
+import { formatDateTimeIST, formatTimeIST, friendlyError, type Message } from '@yagnika/shared';
+import { createClient } from '@/lib/supabase/client';
+import { cn } from '@/lib/utils';
+import { LiveDot } from '@/components/brand/Diya';
+import { Spinner } from '@/components/ui/Feedback';
+
+/** In-app booking chat between devotee and Pandit (messages table + realtime INSERTs). */
+export function Chat({
+  bookingId,
+  meId,
+  counterpartName,
+  canSend,
+  lockedReason,
+}: {
+  bookingId: string;
+  meId: string;
+  counterpartName: string;
+  canSend: boolean;
+  lockedReason?: string;
+}) {
+  const supabase = createClient();
+  const [messages, setMessages] = useState<Message[] | null>(null);
+  const [body, setBody] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [live, setLive] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    supabase
+      .from('messages')
+      .select('*')
+      .eq('booking_id', bookingId)
+      .order('created_at', { ascending: true })
+      .limit(500)
+      .then(({ data, error: err }) => {
+        if (cancelled) return;
+        if (err) setError(friendlyError(err));
+        setMessages((data ?? []) as Message[]);
+      });
+
+    const channel = supabase
+      .channel(`chat-${bookingId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `booking_id=eq.${bookingId}` }, (payload) => {
+        const m = payload.new as Message;
+        setMessages((prev) => (prev && !prev.some((x) => x.id === m.id) ? [...prev, m] : (prev ?? [m])));
+      })
+      .subscribe((status) => setLive(status === 'SUBSCRIBED'));
+
+    return () => {
+      cancelled = true;
+      void supabase.removeChannel(channel);
+    };
+  }, [bookingId, supabase]);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages]);
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    const text = body.trim();
+    if (!text || sending) return;
+    setSending(true);
+    setError(null);
+    const { data, error: err } = await supabase.from('messages').insert({ booking_id: bookingId, sender_id: meId, body: text.slice(0, 2000) }).select('*').single();
+    setSending(false);
+    if (err) {
+      setError(friendlyError(err).includes('row-level security') ? 'Chat is not available at this stage of the booking.' : friendlyError(err));
+      return;
+    }
+    setBody('');
+    const m = data as Message;
+    setMessages((prev) => (prev && !prev.some((x) => x.id === m.id) ? [...prev, m] : prev));
+  }
+
+  return (
+    <section aria-labelledby={`chat-${bookingId}-h`} className="card flex flex-col overflow-hidden">
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-sand/50 px-4 py-3">
+        <h2 id={`chat-${bookingId}-h`} className="flex items-center gap-2 text-base font-bold">
+          <MessageCircle className="h-4 w-4 text-saffron" aria-hidden /> Chat with {counterpartName}
+        </h2>
+        <span className="inline-flex items-center gap-1.5 text-xs text-muted">
+          <LiveDot tone={live ? 'green' : 'grey'} className="!h-2 !w-2" /> {live ? 'Live' : 'Connecting'}
+        </span>
+      </div>
+      <div ref={listRef} className="h-72 space-y-2 overflow-y-auto px-4 py-3" aria-live="polite" aria-label="Messages">
+        {messages === null && (
+          <p className="text-center text-sm text-muted">
+            <Spinner label="Loading messages…" />
+          </p>
+        )}
+        {messages?.length === 0 && <p className="pt-10 text-center text-sm text-muted">No messages yet. Say namaste 🙏</p>}
+        {messages?.map((m) => {
+          const mine = m.sender_id === meId;
+          return (
+            <div key={m.id} className={cn('flex', mine ? 'justify-end' : 'justify-start')}>
+              <div
+                className={cn(
+                  'max-w-[80%] rounded-2xl px-3.5 py-2 text-sm',
+                  mine ? 'rounded-br-md bg-saffron text-white' : 'rounded-bl-md border border-line bg-white text-ink',
+                )}
+              >
+                <p className="break-words whitespace-pre-wrap">{m.body}</p>
+                <p className={cn('mt-0.5 text-right text-[10px]', mine ? 'text-white/75' : 'text-muted')} title={formatDateTimeIST(m.created_at)}>
+                  {formatTimeIST(m.created_at)}
+                </p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {error && <p className="px-4 pb-2 text-xs text-danger">{error}</p>}
+      {canSend ? (
+        <form onSubmit={send} className="flex gap-2 border-t border-line p-3">
+          <label htmlFor={`msg-${bookingId}`} className="sr-only">
+            Message
+          </label>
+          <input
+            id={`msg-${bookingId}`}
+            className="input"
+            placeholder="Type a message…"
+            value={body}
+            maxLength={2000}
+            onChange={(e) => setBody(e.target.value)}
+            autoComplete="off"
+          />
+          <button type="submit" className="btn-primary !px-4" disabled={sending || !body.trim()} aria-label="Send message">
+            {sending ? <Spinner /> : <Send className="h-4 w-4" aria-hidden />}
+          </button>
+        </form>
+      ) : (
+        <p className="border-t border-line px-4 py-3 text-sm text-muted">{lockedReason ?? 'Chat opens once a Pandit accepts this booking.'}</p>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,48 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ChevronLeft } from 'lucide-react';
+import type { Address } from '@yagnika/shared';
+import { requireRole } from '@/lib/auth';
+import { getPlatformSettings, getPoojaBySlug } from '@/lib/data';
+import { BookingWizard } from './BookingWizard';
+
+export const metadata: Metadata = { title: 'Book a pooja' };
+
+export default async function BookPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ samagri?: string }> }) {
+  const { slug } = await params;
+  const sp = await searchParams;
+  const { supabase, user, profile } = await requireRole(['USER', 'ADMIN'], `/user/book/${slug}`);
+  const pooja = await getPoojaBySlug(slug);
+  if (!pooja) notFound();
+  const [settings, { data: addresses, error }] = await Promise.all([
+    getPlatformSettings(),
+    supabase.from('addresses').select('*').eq('user_id', user.id).order('is_default', { ascending: false }).order('created_at', { ascending: false }),
+  ]);
+  if (error) throw new Error(`Could not load your addresses: ${error.message}`);
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <Link href={`/poojas/${pooja.slug}`} className="inline-flex items-center gap-1 text-sm font-semibold text-sandalwood-soft hover:text-saffron">
+        <ChevronLeft className="h-4 w-4" aria-hidden /> {pooja.name}
+      </Link>
+      <BookingWizard
+        userId={user.id}
+        pooja={{
+          id: pooja.id,
+          slug: pooja.slug,
+          name: pooja.name,
+          name_sanskrit: pooja.name_sanskrit,
+          deity: pooja.deity,
+          duration_minutes: pooja.duration_minutes,
+          base_dakshina: pooja.base_dakshina,
+          samagri_kit_price: pooja.samagri_kit_price,
+        }}
+        settings={{ platform_fee: settings.platform_fee, advance_percent: settings.advance_percent, min_advance: settings.min_advance }}
+        addresses={(addresses ?? []) as Address[]}
+        defaults={{ name: profile.full_name ?? '', phone: profile.phone ?? '' }}
+        initialSamagri={sp.samagri === 'KIT' && pooja.samagri_kit_price > 0 ? 'KIT' : 'SELF'}
+      />
+    </div>
+  );
+}

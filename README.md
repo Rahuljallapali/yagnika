@@ -170,5 +170,3 @@ Then, in the hosted dashboard:
 - Under **URL Configuration**, add your web domain + `/auth/callback`, `yagnika://auth/callback` and `exp://**`.
 
 Deploy `apps/web` to Vercel with the three `NEXT_PUBLIC_*` variables. Build the mobile app with `eas build`.
-#   y a g n i k a  
- 

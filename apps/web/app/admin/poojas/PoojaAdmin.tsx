@@ -1,0 +1,289 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState, type FormEvent } from 'react';
+import { Eye, EyeOff, Pencil, Plus } from 'lucide-react';
+import { formatDuration, formatINR, friendlyError, type Pooja, type PoojaCategory } from '@yagnika/shared';
+import { createClient } from '@/lib/supabase/client';
+import { Modal } from '@/components/ui/Modal';
+import { Alert, Spinner, StatusBadge } from '@/components/ui/Feedback';
+
+type Draft = {
+  slug: string;
+  name: string;
+  name_sanskrit: string;
+  category_id: string;
+  deity: string;
+  occasions: string;
+  short_description: string;
+  description: string;
+  significance: string;
+  duration_minutes: string;
+  base_dakshina: string;
+  samagri_kit_price: string;
+  image_url: string;
+  is_active: boolean;
+  sort_order: string;
+};
+
+const toDraft = (p: Pooja | null, categories: PoojaCategory[]): Draft => ({
+  slug: p?.slug ?? '',
+  name: p?.name ?? '',
+  name_sanskrit: p?.name_sanskrit ?? '',
+  category_id: p?.category_id ?? categories[0]?.id ?? '',
+  deity: p?.deity ?? '',
+  occasions: p?.occasions.join(', ') ?? '',
+  short_description: p?.short_description ?? '',
+  description: p?.description ?? '',
+  significance: p?.significance ?? '',
+  duration_minutes: String(p?.duration_minutes ?? 120),
+  base_dakshina: String(p?.base_dakshina ?? ''),
+  samagri_kit_price: String(p?.samagri_kit_price ?? 0),
+  image_url: p?.image_url ?? '',
+  is_active: p?.is_active ?? true,
+  sort_order: String(p?.sort_order ?? 0),
+});
+
+const slugify = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories: PoojaCategory[] }) {
+  const router = useRouter();
+  const supabase = createClient();
+  const [editing, setEditing] = useState<{ id: string | null; draft: Draft } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const catName = new Map(categories.map((c) => [c.id, c.name]));
+
+  function set<K extends keyof Draft>(k: K, v: Draft[K]) {
+    setEditing((e) => (e ? { ...e, draft: { ...e.draft, [k]: v } } : e));
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!editing) return;
+    const d = editing.draft;
+    setError(null);
+    const duration = Number(d.duration_minutes);
+    const dakshina = Number(d.base_dakshina);
+    const kit = Number(d.samagri_kit_price || 0);
+    const sort = Number(d.sort_order || 0);
+    if (!/^[a-z0-9-]+$/.test(d.slug)) return setError('Slug may only contain lowercase letters, digits and hyphens.');
+    if (d.name.trim().length < 3) return setError('Enter the pooja name.');
+    if (!d.category_id) return setError('Choose a category.');
+    if (d.deity.trim().length < 2) return setError('Enter the deity.');
+    if (d.short_description.trim().length < 10) return setError('Enter a short description (at least 10 characters).');
+    if (d.description.trim().length < 20) return setError('Enter the full description (at least 20 characters).');
+    if (!Number.isInteger(duration) || duration < 15 || duration > 720) return setError('Duration must be 15–720 minutes.');
+    if (!Number.isInteger(dakshina) || dakshina <= 0) return setError('Dakshina must be a positive whole number of rupees.');
+    if (!Number.isInteger(kit) || kit < 0) return setError('Kit price must be zero or more.');
+    if (!Number.isInteger(sort)) return setError('Sort order must be a whole number.');
+
+    const row = {
+      slug: d.slug,
+      name: d.name.trim(),
+      name_sanskrit: d.name_sanskrit.trim() || null,
+      category_id: d.category_id,
+      deity: d.deity.trim(),
+      occasions: d.occasions
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      short_description: d.short_description.trim(),
+      description: d.description.trim(),
+      significance: d.significance.trim() || null,
+      duration_minutes: duration,
+      base_dakshina: dakshina,
+      samagri_kit_price: kit,
+      image_url: d.image_url.trim() || null,
+      is_active: d.is_active,
+      sort_order: sort,
+    };
+    setBusy('save');
+    const { error: err } = editing.id ? await supabase.from('poojas').update(row).eq('id', editing.id) : await supabase.from('poojas').insert(row);
+    setBusy(null);
+    if (err) return setError(err.code === '23505' ? 'A pooja with this slug already exists.' : friendlyError(err));
+    setEditing(null);
+    router.refresh();
+  }
+
+  async function toggleActive(p: Pooja) {
+    setBusy(p.id);
+    setListError(null);
+    const { error: err } = await supabase.from('poojas').update({ is_active: !p.is_active }).eq('id', p.id);
+    setBusy(null);
+    if (err) return setListError(friendlyError(err));
+    router.refresh();
+  }
+
+  const input = (k: keyof Draft, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) =>
+    editing && (
+      <div>
+        <label htmlFor={`pj-${k}`} className="label">
+          {label}
+        </label>
+        <input id={`pj-${k}`} className="input" value={String(editing.draft[k])} onChange={(e) => set(k, e.target.value as never)} {...extra} />
+      </div>
+    );
+  const area = (k: keyof Draft, label: string, rows = 3) =>
+    editing && (
+      <div className="sm:col-span-2">
+        <label htmlFor={`pj-${k}`} className="label">
+          {label}
+        </label>
+        <textarea id={`pj-${k}`} rows={rows} className="input" value={String(editing.draft[k])} onChange={(e) => set(k, e.target.value as never)} />
+      </div>
+    );
+
+  return (
+    <section aria-labelledby="pj-h" className="mt-6">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="pj-h" className="text-xl font-bold">
+          Poojas ({poojas.length})
+        </h2>
+        <button
+          type="button"
+          className="btn-primary btn-sm"
+          disabled={categories.length === 0}
+          onClick={() => {
+            setError(null);
+            setEditing({ id: null, draft: toDraft(null, categories) });
+          }}
+        >
+          <Plus className="h-4 w-4" aria-hidden /> New pooja
+        </button>
+      </div>
+      {categories.length === 0 && <p className="mt-2 text-sm text-muted">Create a category first.</p>}
+      {listError && (
+        <Alert tone="error" className="mt-3">
+          {listError}
+        </Alert>
+      )}
+      <div className="card mt-4 overflow-x-auto">
+        <table className="w-full min-w-[760px] text-left text-sm">
+          <thead className="bg-sand/60 text-xs tracking-wider text-gold-deep uppercase">
+            <tr>
+              <th className="px-4 py-3">Pooja</th>
+              <th className="px-4 py-3">Category</th>
+              <th className="px-4 py-3">Duration</th>
+              <th className="px-4 py-3 text-right">Dakshina</th>
+              <th className="px-4 py-3 text-right">Kit</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {poojas.map((p) => (
+              <tr key={p.id} className={p.is_active ? 'hover:bg-sand/30' : 'bg-stone-50 text-muted'}>
+                <td className="px-4 py-3">
+                  <span className="font-semibold text-sandalwood">{p.name}</span>
+                  <span className="block text-xs text-muted">
+                    /{p.slug} · {p.deity}
+                  </span>
+                </td>
+                <td className="px-4 py-3">{catName.get(p.category_id) ?? '—'}</td>
+                <td className="px-4 py-3">{formatDuration(p.duration_minutes)}</td>
+                <td className="px-4 py-3 text-right font-semibold">{formatINR(p.base_dakshina)}</td>
+                <td className="px-4 py-3 text-right">{p.samagri_kit_price ? formatINR(p.samagri_kit_price) : '—'}</td>
+                <td className="px-4 py-3">
+                  <StatusBadge tone={p.is_active ? 'done' : 'cancelled'}>{p.is_active ? 'Active' : 'Inactive'}</StatusBadge>
+                </td>
+                <td className="px-4 py-3">
+                  <div className="flex justify-end gap-1">
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm"
+                      onClick={() => {
+                        setError(null);
+                        setEditing({ id: p.id, draft: toDraft(p, categories) });
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
+                    </button>
+                    <button type="button" className="btn-ghost btn-sm" onClick={() => toggleActive(p)} disabled={busy === p.id}>
+                      {busy === p.id ? <Spinner /> : p.is_active ? <EyeOff className="h-3.5 w-3.5" aria-hidden /> : <Eye className="h-3.5 w-3.5" aria-hidden />}
+                      {p.is_active ? 'Deactivate' : 'Activate'}
+                    </button>
+                    <Link href={`/admin/samagri?pooja=${p.id}`} className="btn-ghost btn-sm">
+                      Samagri
+                    </Link>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'Edit pooja' : 'New pooja'} size="xl">
+        {editing && (
+          <form onSubmit={save} noValidate className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="pj-name" className="label">
+                Name
+              </label>
+              <input
+                id="pj-name"
+                className="input"
+                value={editing.draft.name}
+                onChange={(e) => {
+                  const name = e.target.value;
+                  setEditing((ed) =>
+                    ed ? { ...ed, draft: { ...ed.draft, name, slug: ed.id || ed.draft.slug !== slugify(ed.draft.name) ? ed.draft.slug : slugify(name) } } : ed,
+                  );
+                }}
+              />
+            </div>
+            {input('slug', 'Slug (URL)', { pattern: '[a-z0-9-]+' })}
+            {input('name_sanskrit', 'Name in Sanskrit / Devanagari')}
+            <div>
+              <label htmlFor="pj-cat" className="label">
+                Category
+              </label>
+              <select id="pj-cat" className="input" value={editing.draft.category_id} onChange={(e) => set('category_id', e.target.value)}>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {input('deity', 'Deity')}
+            {input('occasions', 'Occasions (comma-separated)')}
+            {input('duration_minutes', 'Duration (minutes)', { inputMode: 'numeric' })}
+            {input('base_dakshina', 'Dakshina (₹)', { inputMode: 'numeric' })}
+            {input('samagri_kit_price', 'Samagri kit price (₹, 0 = no kit)', { inputMode: 'numeric' })}
+            {input('sort_order', 'Sort order', { inputMode: 'numeric' })}
+            {area('short_description', 'Short description', 2)}
+            {area('description', 'Full description', 5)}
+            {area('significance', 'Significance', 3)}
+            {input('image_url', 'Image URL (optional)')}
+            <label className="flex items-center gap-2 self-end pb-3 text-sm font-semibold text-sandalwood">
+              <input type="checkbox" className="h-4 w-4 accent-saffron" checked={editing.draft.is_active} onChange={(e) => set('is_active', e.target.checked)} />
+              Active (visible to devotees)
+            </label>
+            {error && (
+              <div className="sm:col-span-2">
+                <Alert tone="error">{error}</Alert>
+              </div>
+            )}
+            <div className="flex justify-end gap-2 sm:col-span-2">
+              <button type="button" className="btn-ghost" onClick={() => setEditing(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn-primary" disabled={busy === 'save'}>
+                {busy === 'save' ? <Spinner label="Saving…" /> : 'Save pooja'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+    </section>
+  );
+}

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-200 -200 400 400" fill="none" stroke="#B45309" stroke-width="1.4">
+  <defs>
+    <path id="p1" d="M0 -60 C14 -80 14 -104 0 -124 C-14 -104 -14 -80 0 -60 Z"/>
+    <path id="p2" d="M0 -128 C22 -146 24 -170 0 -192 C-24 -170 -22 -146 0 -128 Z"/>
+    <path id="p3" d="M0 -40 C8 -48 8 -54 0 -58 C-8 -54 -8 -48 0 -40 Z"/>
+    <circle id="d" cx="0" cy="-138" r="3" fill="#B45309" stroke="none"/>
+  </defs>
+  <circle r="196"/>
+  <circle r="186" stroke-dasharray="1 6" stroke-linecap="round"/>
+  <circle r="126"/>
+  <circle r="58"/>
+  <circle r="34"/>
+  <circle r="14"/>
+  <circle r="6" fill="#B45309"/>
+  <g>
+    <use xlink:href="#p1"/><use xlink:href="#p1" transform="rotate(22.5)"/><use xlink:href="#p1" transform="rotate(45)"/><use xlink:href="#p1" transform="rotate(67.5)"/>
+    <use xlink:href="#p1" transform="rotate(90)"/><use xlink:href="#p1" transform="rotate(112.5)"/><use xlink:href="#p1" transform="rotate(135)"/><use xlink:href="#p1" transform="rotate(157.5)"/>
+    <use xlink:href="#p1" transform="rotate(180)"/><use xlink:href="#p1" transform="rotate(202.5)"/><use xlink:href="#p1" transform="rotate(225)"/><use xlink:href="#p1" transform="rotate(247.5)"/>
+    <use xlink:href="#p1" transform="rotate(270)"/><use xlink:href="#p1" transform="rotate(292.5)"/><use xlink:href="#p1" transform="rotate(315)"/><use xlink:href="#p1" transform="rotate(337.5)"/>
+  </g>
+  <g>
+    <use xlink:href="#p2"/><use xlink:href="#p2" transform="rotate(30)"/><use xlink:href="#p2" transform="rotate(60)"/><use xlink:href="#p2" transform="rotate(90)"/>
+    <use xlink:href="#p2" transform="rotate(120)"/><use xlink:href="#p2" transform="rotate(150)"/><use xlink:href="#p2" transform="rotate(180)"/><use xlink:href="#p2" transform="rotate(210)"/>
+    <use xlink:href="#p2" transform="rotate(240)"/><use xlink:href="#p2" transform="rotate(270)"/><use xlink:href="#p2" transform="rotate(300)"/><use xlink:href="#p2" transform="rotate(330)"/>
+  </g>
+  <g>
+    <use xlink:href="#d" transform="rotate(15)"/><use xlink:href="#d" transform="rotate(45)"/><use xlink:href="#d" transform="rotate(75)"/><use xlink:href="#d" transform="rotate(105)"/>
+    <use xlink:href="#d" transform="rotate(135)"/><use xlink:href="#d" transform="rotate(165)"/><use xlink:href="#d" transform="rotate(195)"/><use xlink:href="#d" transform="rotate(225)"/>
+    <use xlink:href="#d" transform="rotate(255)"/><use xlink:href="#d" transform="rotate(285)"/><use xlink:href="#d" transform="rotate(315)"/><use xlink:href="#d" transform="rotate(345)"/>
+  </g>
+  <g>
+    <use xlink:href="#p3"/><use xlink:href="#p3" transform="rotate(45)"/><use xlink:href="#p3" transform="rotate(90)"/><use xlink:href="#p3" transform="rotate(135)"/>
+    <use xlink:href="#p3" transform="rotate(180)"/><use xlink:href="#p3" transform="rotate(225)"/><use xlink:href="#p3" transform="rotate(270)"/><use xlink:href="#p3" transform="rotate(315)"/>
+  </g>
+</svg>
