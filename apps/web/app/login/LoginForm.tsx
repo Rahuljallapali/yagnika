@@ -89,7 +89,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
         return;
       }
       setSentTo(value);
-      setInfo(`We emailed a 6-digit code to ${value}. You can also tap the link in that email.`);
+      setInfo(`We emailed ${value}. Tap the sign-in link in that email (open it in this browser), or enter the 6-digit code if the email shows one.`);
     } else {
       const digits = phone.replace(/\D/g, '').slice(-10);
       if (!/^[6-9]\d{9}$/.test(digits)) {

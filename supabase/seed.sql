@@ -1,4 +1,4 @@
--- =====================================================================================
+   -- =====================================================================================
 -- Yagnika catalog seed: categories, 6 poojas, full samagri master list + per-pooja checklists.
 -- Safe for production: run in the Supabase SQL Editor (or applied locally by `supabase db reset`).
 -- =====================================================================================
