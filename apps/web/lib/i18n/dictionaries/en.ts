@@ -397,6 +397,7 @@ export const en = {
     changeEmail: 'Change email',
     changeNumber: 'Change number',
     resend: 'Resend code',
+    spamHint: 'Didn’t get the code? It can take a minute — check your Spam or Promotions folder, then tap “Resend code”.',
     emailSent: 'We emailed {email}. Tap the sign-in link in that email (open it in this browser), or enter the 6-digit code if the email shows one.',
     smsSent: 'We sent a 6-digit code by SMS to +91 {phone}.',
     errEmail: 'Please enter a valid email address.',

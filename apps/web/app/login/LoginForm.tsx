@@ -259,6 +259,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
               {t.auth.resend}
             </button>
           </div>
+          {method === 'email' && <p className="hint text-center">{t.auth.spamHint}</p>}
         </form>
       )}
     </div>
