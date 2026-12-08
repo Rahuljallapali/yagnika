@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { CheckCircle2, ExternalLink, FileText, RotateCcw, ShieldAlert, XCircle } from 'lucide-react';
+import { BadgeCheck, CheckCircle2, ExternalLink, FileText, RotateCcw, ShieldAlert, XCircle } from 'lucide-react';
 import { formatDateTimeIST, friendlyError, VERIFICATION_LABEL, type Priest } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
 import { formatPhone } from '@/lib/utils';
@@ -65,7 +65,7 @@ export function PriestQueue({ priests }: { priests: (Priest & AdminPriest)[] }) 
   const router = useRouter();
   const [selected, setSelected] = useState<(Priest & AdminPriest) | null>(null);
   const [notes, setNotes] = useState('');
-  const [busy, setBusy] = useState<'APPROVED' | 'REJECTED' | 'SUSPEND' | 'REINSTATE' | null>(null);
+  const [busy, setBusy] = useState<'APPROVED' | 'REJECTED' | 'SUSPEND' | 'REINSTATE' | 'WAIVE' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -86,6 +86,25 @@ export function PriestQueue({ priests }: { priests: (Priest & AdminPriest)[] }) 
     if (err) return setError(friendlyError(err));
     setNotice(suspend ? `${selected.full_name} is suspended. Upcoming bookings were released to auto-match.` : `${selected.full_name} is reinstated and can take bookings again.`);
     setSelected(data ? { ...selected, ...(data as Priest) } : null);
+    router.refresh();
+  }
+
+  /** Approve and activate without the joining fee (fee waiver). */
+  async function activateWaived() {
+    if (!selected) return;
+    if (
+      !window.confirm(
+        `Activate ${selected.full_name} without the joining fee?\n\nThis approves the Pandit and waives the fee. It is recorded in the activity log.`,
+      )
+    )
+      return;
+    setBusy('WAIVE');
+    setError(null);
+    const { error: err } = await createClient().rpc('admin_activate_priest', { p_priest_id: selected.id, p_note: notes.trim() || null });
+    setBusy(null);
+    if (err) return setError(friendlyError(err));
+    setNotice(`${selected.full_name} is active (joining fee waived) and can take bookings now.`);
+    setSelected(null);
     router.refresh();
   }
 
@@ -147,7 +166,7 @@ export function PriestQueue({ priests }: { priests: (Priest & AdminPriest)[] }) 
                 <td className="max-w-56 px-4 py-3 text-xs">{p.vedic_qualification ?? '—'}</td>
                 <td className="px-4 py-3">{p.base_city}</td>
                 <td className="px-4 py-3">
-                  <StatusBadge tone={p.is_verified_paid ? 'done' : 'waiting'}>{p.is_verified_paid ? 'Paid' : 'Unpaid'}</StatusBadge>
+                  <StatusBadge tone={p.is_verified_paid ? 'done' : 'waiting'}>{p.fee_waived ? 'Waived' : p.is_verified_paid ? 'Paid' : 'Unpaid'}</StatusBadge>
                 </td>
                 <td className="px-4 py-3">{p.id_proof_path ? <FileText className="h-4 w-4 text-success" aria-label="Uploaded" /> : <span className="text-xs text-danger">Missing</span>}</td>
                 <td className="px-4 py-3">
@@ -176,14 +195,26 @@ export function PriestQueue({ priests }: { priests: (Priest & AdminPriest)[] }) 
               {busy === 'REINSTATE' ? <Spinner /> : <RotateCcw className="h-4 w-4" aria-hidden />} Reinstate
             </button>
           ) : selected.verification_status === 'APPROVED' ? (
-            <button type="button" className="btn-danger" onClick={() => setSuspended(true)} disabled={busy !== null}>
-              {busy === 'SUSPEND' ? <Spinner /> : <ShieldAlert className="h-4 w-4" aria-hidden />} Suspend
-            </button>
+            <>
+              <button type="button" className="btn-danger" onClick={() => setSuspended(true)} disabled={busy !== null}>
+                {busy === 'SUSPEND' ? <Spinner /> : <ShieldAlert className="h-4 w-4" aria-hidden />} Suspend
+              </button>
+              {!selected.is_verified_paid && (
+                <button type="button" className="btn-outline" onClick={activateWaived} disabled={busy !== null || !!selected.profiles?.is_blocked}>
+                  {busy === 'WAIVE' ? <Spinner /> : <BadgeCheck className="h-4 w-4" aria-hidden />} Activate without payment
+                </button>
+              )}
+            </>
           ) : (
             <>
               <button type="button" className="btn-danger" onClick={() => review('REJECTED')} disabled={busy !== null}>
                 {busy === 'REJECTED' ? <Spinner /> : <XCircle className="h-4 w-4" aria-hidden />} Reject
               </button>
+              {!selected.is_verified_paid && (
+                <button type="button" className="btn-outline" onClick={activateWaived} disabled={busy !== null || !!selected.profiles?.is_blocked}>
+                  {busy === 'WAIVE' ? <Spinner /> : <BadgeCheck className="h-4 w-4" aria-hidden />} Activate without payment
+                </button>
+              )}
               <button type="button" className="btn-primary" onClick={() => review('APPROVED')} disabled={busy !== null}>
                 {busy === 'APPROVED' ? <Spinner /> : <CheckCircle2 className="h-4 w-4" aria-hidden />} Approve
               </button>
@@ -215,7 +246,14 @@ export function PriestQueue({ priests }: { priests: (Priest & AdminPriest)[] }) 
                     ['Specialisations', selected.specializations.join(', ') || 'All poojas'],
                     ['Base', `${selected.base_city} (${selected.base_lat.toFixed(4)}, ${selected.base_lng.toFixed(4)})`],
                     ['Radius', `${selected.service_radius_km} km`],
-                    ['Fee', selected.is_verified_paid ? `Paid ${selected.paid_at ? formatDateTimeIST(selected.paid_at) : ''}` : 'Not paid'],
+                    [
+                      'Fee',
+                      selected.fee_waived
+                        ? `Waived ${selected.fee_waived_at ? formatDateTimeIST(selected.fee_waived_at) : ''}`
+                        : selected.is_verified_paid
+                          ? `Paid ${selected.paid_at ? formatDateTimeIST(selected.paid_at) : ''}`
+                          : 'Not paid',
+                    ],
                     ['Status', VERIFICATION_LABEL[selected.verification_status]],
                     ['Registered', formatDateTimeIST(selected.created_at)],
                     ['Updated', formatDateTimeIST(selected.updated_at)],
@@ -230,7 +268,8 @@ export function PriestQueue({ priests }: { priests: (Priest & AdminPriest)[] }) 
               {selected.bio && <p className="mt-3 text-sm text-sandalwood-soft italic">“{selected.bio}”</p>}
               {!selected.is_verified_paid && selected.verification_status !== 'SUSPENDED' && (
                 <Alert tone="warning" className="mt-4">
-                  The onboarding fee is not paid yet — approval only activates the account once the fee is captured.
+                  The joining fee is not paid yet — approval only activates the account once the fee is captured. To activate an invited Pandit without the
+                  fee, use <strong>Activate without payment</strong> (recorded in the activity log).
                 </Alert>
               )}
               {selected.verification_status === 'APPROVED' && (

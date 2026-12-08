@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { brand } from '@yagnika/shared';
 import { getSession } from '@/lib/auth';
@@ -45,6 +46,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <h2 className="text-center text-2xl font-bold">{t.auth.signInTo}</h2>
           <p className="mt-1 text-center text-sm text-muted">{t.auth.sameSignIn}</p>
           <LoginForm next={next} initialError={sp.error ?? null} />
+          <p className="mt-6 border-t border-line pt-4 text-center text-xs text-muted">
+            <Link href="/admin/login" className="font-semibold hover:text-saffron hover:underline">
+              {t.auth.staffSignIn}
+            </Link>
+          </p>
         </div>
       </div>
     </div>

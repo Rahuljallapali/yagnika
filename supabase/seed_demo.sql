@@ -71,3 +71,7 @@ insert into public.addresses (user_id, label, contact_name, contact_phone, addre
 values ('a0000000-0000-4000-8000-000000000002', 'Home', 'Ananya Rao', '9845012345',
         '42, 3rd Cross, 9th Main, 4th Block', 'Jayanagar', 'Bengaluru', '560011', 12.9250, 77.5938, true)
 on conflict do nothing;
+
+-- LOCAL ONLY: let the demo admin use admin pages without an authenticator app (tests / demos).
+-- Hosted projects keep the default (admin_mfa_required = true).
+update public.platform_settings set admin_mfa_required = false where id = 1;

@@ -28,6 +28,17 @@ interface PreparedItem {
   amount_paise: number;
 }
 
+/** Reads a claim from a JWT that auth.getUser() has already verified. */
+function jwtClaim(jwt: string, claim: string): unknown {
+  try {
+    const part = jwt.split('.')[1] ?? '';
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=');
+    return (JSON.parse(atob(b64)) as Record<string, unknown>)[claim];
+  } catch {
+    return undefined;
+  }
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 Deno.serve(async (req) => {
@@ -41,6 +52,9 @@ Deno.serve(async (req) => {
     if (authErr || !auth.user) throw new HttpError(401, 'NOT_AUTHENTICATED');
     const { data: profile } = await db.from('profiles').select('role').eq('id', auth.user.id).single();
     if (profile?.role !== 'ADMIN') throw new HttpError(403, 'FORBIDDEN');
+    // Admin powers need the authenticator step (aal2), same rule as public.is_admin()
+    const { data: settings } = await db.from('platform_settings').select('admin_mfa_required').eq('id', 1).single();
+    if (settings?.admin_mfa_required !== false && jwtClaim(jwt, 'aal') !== 'aal2') throw new HttpError(403, 'MFA_REQUIRED');
 
     const body = (await req.json()) as Body;
     if (!body || !['BOOKING', 'ORDER', 'ONBOARDING'].includes(body.kind) || !UUID.test(body.id ?? '')) {

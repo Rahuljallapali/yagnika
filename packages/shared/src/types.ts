@@ -51,6 +51,10 @@ export interface Priest {
   verified_at: string | null;
   is_verified_paid: boolean;
   paid_at: string | null;
+  /** Activated by Admin without the joining fee */
+  fee_waived: boolean;
+  fee_waived_by: string | null;
+  fee_waived_at: string | null;
   is_available: boolean;
   rating_avg: number;
   rating_count: number;
@@ -186,6 +190,8 @@ export interface PlatformSettings {
   support_email: string | null;
   business_address: string | null;
   gstin: string | null;
+  /** Admin pages need the authenticator-app step (false only on local demo data) */
+  admin_mfa_required: boolean;
   updated_at: string;
 }
 
@@ -746,4 +752,14 @@ export interface AdminRefundRequest {
   /** ₹; omit for the policy amount. Required for damaged / missing items on a delivered order */
   amount?: number;
   reason?: string;
+}
+/** RPC `my_admin_security` — drives the admin sign-in / gate */
+export interface AdminSecurity {
+  is_admin_role: boolean;
+  /** 'aal1' = password or email code only; 'aal2' = authenticator step done */
+  aal: 'aal1' | 'aal2';
+  mfa_required: boolean;
+  /** Verified authenticator apps on the account (0 = must set one up) */
+  verified_factors: number;
+  has_password: boolean;
 }

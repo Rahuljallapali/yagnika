@@ -1,4 +1,24 @@
-import type { Priest, UserRole } from '@yagnika/shared';
+import type { AdminSecurity, Priest, UserRole } from '@yagnika/shared';
+
+export const ADMIN_LOGIN = '/admin/login';
+export const ADMIN_SETUP = '/admin/security/setup';
+
+/** Admin pages reachable without the console gate (they run the sign-in / first-time setup). */
+export function isAdminAuthPath(pathname: string): boolean {
+  return pathname === ADMIN_LOGIN || pathname === ADMIN_SETUP;
+}
+
+/**
+ * Where an ADMIN must go before the console renders, or null when the session is good enough:
+ * authenticator step done (aal2), or the step isn't required (local demo). With a verified
+ * authenticator → the code step; without one → first-time setup.
+ */
+export function adminSecurityRedirect(sec: Pick<AdminSecurity, 'is_admin_role' | 'aal' | 'mfa_required' | 'verified_factors'> | null, next: string): string | null {
+  if (!sec?.is_admin_role) return null;
+  if (sec.aal === 'aal2' || !sec.mfa_required) return null;
+  const q = `?next=${encodeURIComponent(next)}`;
+  return sec.verified_factors > 0 ? ADMIN_LOGIN + q : ADMIN_SETUP + q;
+}
 
 export function homeForRole(role: UserRole | null | undefined): string {
   switch (role) {
@@ -17,6 +37,7 @@ export function homeForRole(role: UserRole | null | undefined): string {
 export function rolesForPath(pathname: string): UserRole[] | null {
   if (pathname === '/user' || pathname.startsWith('/user/')) return ['USER', 'ADMIN'];
   if (pathname === '/priest' || pathname.startsWith('/priest/')) return ['PRIEST'];
+  if (isAdminAuthPath(pathname)) return null; // handled by the admin sign-in pages themselves
   if (pathname === '/admin' || pathname.startsWith('/admin/')) return ['ADMIN'];
   return null;
 }

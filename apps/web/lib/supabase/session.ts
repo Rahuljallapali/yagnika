@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { homeForRole, priestGateAllows, priestStage, priestStagePath, rolesForPath } from '@/lib/roles';
-import type { UserRole } from '@yagnika/shared';
+import { ADMIN_LOGIN, adminSecurityRedirect, homeForRole, priestGateAllows, priestStage, priestStagePath, rolesForPath } from '@/lib/roles';
+import type { AdminSecurity, UserRole } from '@yagnika/shared';
 
 /**
  * Refreshes the Supabase session cookie on every request and enforces role-based access to
@@ -48,7 +48,8 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     return res;
   };
 
-  if (!user) return redirectTo(`/login?next=${encodeURIComponent(pathname + search)}`);
+  const adminArea = pathname === '/admin' || pathname.startsWith('/admin/');
+  if (!user) return redirectTo(`${adminArea ? ADMIN_LOGIN : '/login'}?next=${encodeURIComponent(pathname + search)}`);
 
   const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
   const role = (profile?.role ?? null) as UserRole | null;
@@ -56,6 +57,14 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   if (needsRoleChoice) return role ? redirectTo(homeForRole(role)) : response;
   if (!role) return redirectTo(`/onboarding/role?next=${encodeURIComponent(pathname + search)}`);
   if (allowed && !allowed.includes(role)) return redirectTo(homeForRole(role));
+
+  // Admin console: password / email code alone (aal1) isn't enough while the authenticator step is
+  // required — send the admin to the code step, or to first-time setup when no authenticator exists.
+  if (adminArea && role === 'ADMIN') {
+    const { data: sec } = await supabase.rpc('my_admin_security');
+    const gate = adminSecurityRedirect(sec as AdminSecurity | null, pathname + search);
+    if (gate) return redirectTo(gate);
+  }
 
   // Pandit activation gate: until paid + approved (and while suspended), only onboarding, the
   // payment/review page and — when suspended — earnings are reachable. Done here (before rendering)

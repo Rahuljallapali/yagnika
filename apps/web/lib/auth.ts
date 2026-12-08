@@ -2,9 +2,9 @@ import 'server-only';
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import type { User } from '@supabase/supabase-js';
-import type { Priest, Profile, UserRole } from '@yagnika/shared';
+import type { AdminSecurity, Priest, Profile, UserRole } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/server';
-import { homeForRole, priestStage, priestStagePath } from '@/lib/roles';
+import { ADMIN_LOGIN, adminSecurityRedirect, homeForRole, priestStage, priestStagePath } from '@/lib/roles';
 
 /** Current user + profile for this request (deduplicated across layouts and pages). */
 export const getSession = cache(async () => {
@@ -25,12 +25,28 @@ export const getSession = cache(async () => {
  */
 export async function requireRole(roles: UserRole[], nextPath: string) {
   const session = await getSession();
-  if (!session.user) redirect(`/login?next=${encodeURIComponent(nextPath)}`);
+  const adminOnly = roles.length === 1 && roles[0] === 'ADMIN';
+  if (!session.user) redirect(`${adminOnly ? ADMIN_LOGIN : '/login'}?next=${encodeURIComponent(nextPath)}`);
   const role = session.profile?.role ?? null;
   if (!role) redirect(`/onboarding/role?next=${encodeURIComponent(nextPath)}`);
   if (!roles.includes(role)) redirect(homeForRole(role));
+  if (adminOnly) {
+    // Admin console: the authenticator step must be done before anything renders (the DB also
+    // refuses admin reads at aal1 — this sends the admin to the right step instead of empty pages).
+    const gate = adminSecurityRedirect(await getAdminSecurity(), nextPath);
+    if (gate) redirect(gate);
+  }
   return { supabase: session.supabase, user: session.user, profile: session.profile as Profile & { role: UserRole } };
 }
+
+/** The signed-in account's admin sign-in state (role, aal, whether the authenticator step is required). */
+export const getAdminSecurity = cache(async (): Promise<AdminSecurity | null> => {
+  const { supabase, user } = await getSession();
+  if (!user) return null;
+  const { data, error } = await supabase.rpc('my_admin_security');
+  if (error || !data) return null;
+  return data as AdminSecurity;
+});
 
 export const getMyPriest = cache(async (): Promise<Priest | null> => {
   const { supabase, user } = await getSession();

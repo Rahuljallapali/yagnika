@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, PackageX, RotateCcw } from 'lucide-react';
 import { formatDateTimeIST, formatINR, friendlyError, type AdminRefundRequest, type AdminRefundStatus, type Refund, type RefundKind } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
+import { ADMIN_LOGIN } from '@/lib/roles';
 import { functionErrorMessage, cn } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Alert, Spinner, StatusBadge } from '@/components/ui/Feedback';
@@ -103,6 +104,14 @@ export function RefundPanel({
     if (err) {
       // 502 = some parts failed; the body still lists each refund
       const ctx = (err as { context?: Response }).context;
+      if (ctx && typeof ctx.clone === 'function' && ctx.status === 403) {
+        // The session hasn't done the authenticator step (aal1) — finish it, then come back here.
+        const body = (await ctx.clone().json().catch(() => null)) as { error?: string } | null;
+        if (body?.error === 'MFA_REQUIRED') {
+          router.push(`${ADMIN_LOGIN}?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+          return;
+        }
+      }
       if (ctx && typeof ctx.clone === 'function' && ctx.status === 502) {
         try {
           result = (await ctx.clone().json()) as RefundResult;

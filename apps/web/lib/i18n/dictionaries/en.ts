@@ -380,6 +380,7 @@ export const en = {
     loginIntro: 'Sign in to book verified Vedic Pandits, track your pooja live and keep your Samagri lists in one place.',
     signInTo: 'Sign in to Yagnika',
     sameSignIn: 'Devotees and Pandits use the same sign-in.',
+    staffSignIn: 'Yagnika staff? Staff sign-in',
     google: 'Continue with Google',
     orCode: 'or use a one-time code',
     method: 'Sign-in method',

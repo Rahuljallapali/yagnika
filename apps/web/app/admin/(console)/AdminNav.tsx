@@ -16,6 +16,8 @@ import {
   Package,
   ReceiptIndianRupee,
   Settings,
+  ShieldCheck,
+  ShieldAlert,
   UserCheck,
   Users,
   Wallet,
@@ -57,15 +59,28 @@ const GROUPS = [
       { href: '/admin/samagri', label: 'Samagri', Icon: ListChecks },
       { href: '/admin/settings', label: 'Platform settings', Icon: Settings },
       { href: '/admin/activity', label: 'Activity log', Icon: History },
+      { href: '/admin/security', label: 'Security', Icon: ShieldCheck },
     ],
   },
 ];
 
-export function AdminNav() {
+/** Sidebar; secured = this session passed the authenticator step (aal2). */
+export function AdminNav({ secured }: { secured: boolean }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Admin" className="lg:sticky lg:top-24 lg:self-start">
-      <p className="eyebrow mb-3 hidden lg:block">Admin console</p>
+      <p className="eyebrow mb-2 hidden lg:block">Admin console</p>
+      <Link
+        href="/admin/security"
+        className={cn(
+          'mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold',
+          secured ? 'bg-success/10 text-success' : 'bg-sand text-muted hover:text-sandalwood',
+        )}
+        title={secured ? 'This session passed the authenticator-app step' : 'This session did not use the authenticator app'}
+      >
+        {secured ? <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> : <ShieldAlert className="h-3.5 w-3.5" aria-hidden />}
+        {secured ? 'Signed in with authenticator ✓' : 'Authenticator not used'}
+      </Link>
       <ul className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:gap-1 lg:px-0">
         {GROUPS.map((g, gi) => (
           <li key={g.label} className="contents">
