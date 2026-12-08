@@ -1,11 +1,15 @@
-import { brand, VERIFICATION_LABEL } from '@yagnika/shared';
+import { brand, VERIFICATION_LABEL_I18N } from '@yagnika/shared';
 import { router } from 'expo-router';
-import { BadgeCheck, FilePenLine, LogOut } from 'lucide-react-native';
+import { BadgeCheck, ChevronRight, FilePenLine, History, LogOut } from 'lucide-react-native';
 import { useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
 
-import { PriestAvatar } from '@/components/PriestCard';
+import { AvatarUpload } from '@/components/AvatarUpload';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { LegalLinks } from '@/components/Legal';
+import { BlockedNotice } from '@/components/Notices';
 import { OrnateDivider } from '@/components/brand/Divider';
+import { Text } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, Row } from '@/components/ui/Card';
 import { AppHeader, Screen } from '@/components/ui/Screen';
@@ -17,9 +21,12 @@ import { errorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 import { colors } from '@/lib/theme';
 import { useAuth } from '@/providers/AuthProvider';
+import { languageName } from '@/i18n';
+import { useI18n } from '@/providers/I18nProvider';
 import { usePriest } from '@/providers/PriestProvider';
 
 export default function PriestAccount() {
+  const { t, fmt, locale } = useI18n();
   const { signOut, profile } = useAuth();
   const { priest, setPriest } = usePriest();
   const [toggling, setToggling] = useState(false);
@@ -52,20 +59,24 @@ export default function PriestAccount() {
   };
 
   return (
-    <Screen inTabs header={<AppHeader title="Profile" back={false} logo />}>
+    <Screen inTabs header={<AppHeader title={t.priestForm.profileTitle} back={false} logo />}>
       <View className="items-center pt-2">
-        <PriestAvatar name={priest.full_name} size={88} />
-        <View className="mt-3 flex-row items-center gap-1.5">
+        <View className="flex-row items-center gap-1.5">
           <H2 className="text-center">{priest.full_name}</H2>
           <BadgeCheck size={20} color={colors.success} />
         </View>
         <View className="mt-1 flex-row items-center gap-3">
           <RatingSummary avg={priest.rating_avg} count={priest.rating_count} />
-          <Badge label={VERIFICATION_LABEL[priest.verification_status]} tone="success" />
+          <Badge label={VERIFICATION_LABEL_I18N[locale][priest.verification_status]} tone="success" />
         </View>
         {profile?.email ? <Caption className="mt-1">{profile.email}</Caption> : null}
       </View>
 
+      {profile?.is_blocked ? (
+        <View className="mt-3">
+          <BlockedNotice reason={profile.blocked_reason} compact />
+        </View>
+      ) : null}
       {error ? (
         <View className="mt-3">
           <Banner tone="error">
@@ -74,38 +85,56 @@ export default function PriestAccount() {
         </View>
       ) : null}
 
-      <Card className="mt-5 flex-row items-center justify-between">
+      <Card className="mt-4">
+        <Overline className="mb-3">{t.priestForm.photo}</Overline>
+        <AvatarUpload name={priest.full_name} hint={t.priestForm.photoHint} />
+      </Card>
+
+      <Card className="mt-4 flex-row items-center justify-between">
         <View className="flex-1 pr-3">
-          <Text className="font-body-bold text-[15px] text-sandalwood">Available for bookings</Text>
-          <Caption>When off, devotees can’t pick you and Auto-Assign skips you.</Caption>
+          <Text className="font-body-bold text-[15px] text-sandalwood">{t.accountApp.available}</Text>
+          <Caption>{t.accountApp.availableHint}</Caption>
         </View>
         <Switch value={priest.is_available} disabled={toggling} onValueChange={(v) => void toggle(v)} trackColor={{ true: colors.success, false: colors.line }} thumbColor={colors.white} />
       </Card>
 
       <Card className="mt-4">
-        <Overline className="mb-1">Your profile</Overline>
-        <Row label="Mobile" value={`+91 ${priest.phone}`} />
-        {priest.gotra ? <Row label="Gotra" value={priest.gotra} /> : null}
-        {priest.vedic_qualification ? <Row label="Qualification" value={priest.vedic_qualification} /> : null}
-        {priest.vedic_school ? <Row label="Pathshala" value={priest.vedic_school} /> : null}
-        <Row label="Experience" value={`${priest.years_experience} years`} />
-        <Row label="Languages" value={priest.languages.join(', ') || '—'} />
-        <Row label="Base" value={`${priest.base_city} · ${priest.service_radius_km} km radius`} />
-        <Row label="Poojas" value={priest.specializations.length ? `${priest.specializations.length} selected` : 'All poojas'} />
-        <Row label="Completed on Yagnika" value={String(priest.completed_count)} />
-        <Button
-          title="Edit profile"
-          icon={FilePenLine}
-          variant="outline"
-          className="mt-3"
-          onPress={() => router.push({ pathname: '/onboarding', params: { mode: 'edit' } })}
-        />
+        <Overline className="mb-1">{t.accountApp.yourProfile}</Overline>
+        <Row label={t.priestForm.mobile} value={`+91 ${priest.phone}`} />
+        <Caption className="-mt-1 mb-1">{t.priestForm.mobileHint}</Caption>
+        {priest.gotra ? <Row label={t.priestForm.gotra} value={priest.gotra} /> : null}
+        {priest.vedic_qualification ? <Row label={t.priestForm.qualification} value={priest.vedic_qualification} /> : null}
+        {priest.vedic_school ? <Row label={t.priestCard.pathshala} value={priest.vedic_school} /> : null}
+        <Row label={t.priestForm.years} value={fmt(t.accountApp.experience, { n: priest.years_experience })} />
+        <Row label={t.priestForm.languages} value={priest.languages.map((l) => languageName(t, l)).join(', ') || '—'} />
+        <Row label={t.priestForm.area} value={fmt(t.accountApp.base, { city: priest.base_city, km: priest.service_radius_km })} />
+        <Row label={t.accountApp.poojas} value={priest.specializations.length ? fmt(t.accountApp.selected, { n: priest.specializations.length }) : t.priestCard.allPoojas} />
+        <Row label={t.accountApp.completed} value={String(priest.completed_count)} />
+        <Button title={t.accountApp.editProfile} icon={FilePenLine} variant="outline" className="mt-3" onPress={() => router.push({ pathname: '/onboarding', params: { mode: 'edit' } })} />
       </Card>
 
-      <Button title="Sign out" icon={LogOut} variant="outline" className="mt-6" loading={signingOut} onPress={() => void doSignOut()} />
+      <Pressable onPress={() => router.push('/past-jobs')} className="mt-4 flex-row items-center rounded-2xl border border-line bg-white p-4 active:opacity-80">
+        <View className="h-10 w-10 items-center justify-center rounded-full bg-sand">
+          <History size={20} color={colors.saffron} />
+        </View>
+        <View className="ml-3 flex-1">
+          <Text className="font-body-bold text-[15px] text-sandalwood">{t.earningsApp.pastJobs}</Text>
+          <Caption>{t.earningsApp.pastJobsHint}</Caption>
+        </View>
+        <ChevronRight size={18} color={colors.muted} />
+      </Pressable>
+
+      <Card className="mt-4">
+        <Overline className="mb-2">{t.language.appLanguage}</Overline>
+        <LanguageSwitcher variant="list" />
+      </Card>
+
+      <LegalLinks />
+
+      <Button title={t.app.signOut} icon={LogOut} variant="outline" className="mt-6" loading={signingOut} onPress={() => void doSignOut()} />
       <OrnateDivider style={{ marginTop: 28 }} />
       <Mantra className="text-center">{brand.mantra}</Mantra>
-      <Caption className="mt-1 text-center">{brand.mantraMeaning}</Caption>
+      <Caption className="mt-1 text-center">{t.brand.mantraMeaning}</Caption>
     </Screen>
   );
 }

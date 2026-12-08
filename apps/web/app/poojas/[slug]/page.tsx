@@ -1,16 +1,21 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ChevronLeft, Clock, Flame, Tag } from 'lucide-react';
-import { cartFromPooja, groupSamagri, localized } from '@yagnika/shared';
-import { getPlatformSettings, getPoojaBySlug, getPoojaSamagri, getSamagriCatalog } from '@/lib/data';
+import { ChevronLeft, Clock, Flame, IndianRupee, Tag } from 'lucide-react';
+import { cartFromPooja, formatINR, groupSamagri, localized } from '@yagnika/shared';
+import { getHelpline, getPlatformSettings, getPoojaBySlug, getPoojaSamagri, getPublicOffers, getSamagriCatalog } from '@/lib/data';
+import { Helpline } from '@/components/layout/Helpline';
+import { offersFor } from '@/lib/offers';
+import { OfferCards } from '@/components/offers/OfferCards';
 import { getI18n } from '@/lib/i18n/server';
-import { formatDurationL } from '@/lib/i18n/format';
+import { formatPoojaDurationL, formatStartingPriceL } from '@/lib/i18n/format';
 import { checklistInfo, soldOutLines } from '@/lib/samagri';
 import { DeityCredit, PoojaImage } from '@/components/media/PoojaImage';
 import { PoojaDetailClient } from './PoojaDetailClient';
 
 type Params = { slug: string };
+
+const nowMs = () => Date.now();
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { slug } = await params;
@@ -23,9 +28,11 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 
 export default async function PoojaDetailPage({ params }: { params: Promise<Params> }) {
   const { slug } = await params;
-  const [{ locale, t }, pooja] = await Promise.all([getI18n(), getPoojaBySlug(slug)]);
+  const [{ locale, t, fmt }, pooja] = await Promise.all([getI18n(), getPoojaBySlug(slug)]);
   if (!pooja) notFound();
-  const [rows, settings, catalog] = await Promise.all([getPoojaSamagri(pooja.id), getPlatformSettings(), getSamagriCatalog()]);
+  const [rows, settings, catalog, allOffers] = await Promise.all([getPoojaSamagri(pooja.id), getPlatformSettings(), getSamagriCatalog(), getPublicOffers()]);
+  const helpline = pooja.price_varies ? await getHelpline(locale) : null;
+  const offers = offersFor(allOffers, null, pooja.id, nowMs());
   const groups = groupSamagri(rows, locale);
 
   const name = localized(pooja, 'name', locale);
@@ -52,7 +59,9 @@ export default async function PoojaDetailPage({ params }: { params: Promise<Para
           name_sanskrit: pooja.name_sanskrit,
           deity,
           duration_minutes: pooja.duration_minutes,
+          duration_max_minutes: pooja.duration_max_minutes,
           base_dakshina: pooja.base_dakshina,
+          price_varies: pooja.price_varies,
         }}
         groups={groups}
         itemInfo={checklistInfo(rows)}
@@ -94,7 +103,10 @@ export default async function PoojaDetailPage({ params }: { params: Promise<Para
                 <Flame className="h-4 w-4 text-saffron" aria-hidden /> {deity}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Clock className="h-4 w-4 text-saffron" aria-hidden /> {formatDurationL(pooja.duration_minutes, locale)}
+                <Clock className="h-4 w-4 text-saffron" aria-hidden /> {formatPoojaDurationL(pooja, locale)}
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-vermilion">
+                <IndianRupee className="h-4 w-4" aria-hidden /> {t.price.dakshina} {formatStartingPriceL(formatINR(pooja.base_dakshina), pooja.price_varies, locale)}
               </span>
             </div>
             {occasions.length > 0 && (
@@ -121,7 +133,15 @@ export default async function PoojaDetailPage({ params }: { params: Promise<Para
               {significance}
             </blockquote>
           )}
+          {pooja.price_varies && (
+            <p className="mt-5 rounded-2xl border border-gold/50 bg-white/70 px-4 py-3 text-sm text-sandalwood">
+              {fmt(t.pooja.priceVariesNote, { amount: formatINR(pooja.base_dakshina) })}
+            </p>
+          )}
+          {pooja.price_varies && <Helpline info={helpline} variant="inline" pooja={name} className="mt-4" />}
         </section>
+
+        {offers.length > 0 && <OfferCards offers={offers} compact={offers.length === 1} className="mt-8" />}
       </PoojaDetailClient>
     </div>
   );

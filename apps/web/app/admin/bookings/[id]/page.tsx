@@ -19,13 +19,13 @@ import {
 } from '@yagnika/shared';
 import { requireRole } from '@/lib/auth';
 import { ORDER_ITEMS_EMBED } from '@/lib/samagri';
-import { formatPhone } from '@/lib/utils';
+import { cn, formatPhone } from '@/lib/utils';
 import { StatusBadge, Stars } from '@/components/ui/Feedback';
 import { PoojaImage } from '@/components/media/PoojaImage';
 import { PriestAvatar } from '@/components/priest/PriestCard';
 import { LiveBookingsRefresher } from '@/components/booking/LiveBookingsRefresher';
 import { OrderItemsTable, OrderStatusBadge, OrderTotals, type OrderWithItems } from '@/components/samagri/OrderParts';
-import { MarkRefundedButton } from '../../transactions/MarkRefundedButton';
+import { RefundPanel } from '../../_ui/RefundPanel';
 import { BookingActions } from './BookingActions';
 import { ChatTranscript } from './ChatTranscript';
 import { auditSummary } from '../../activity/audit';
@@ -33,7 +33,7 @@ import { auditSummary } from '../../activity/audit';
 export const metadata: Metadata = { title: 'Booking' };
 
 type Detail = Booking & {
-  poojas: { id: string; name: string; slug: string; deity: string; image_url: string | null; duration_minutes: number } | null;
+  poojas: { id: string; name: string; slug: string; deity: string; image_url: string | null; duration_minutes: number; duration_max_minutes: number | null; price_varies: boolean } | null;
   devotee: { id: string; full_name: string | null; email: string | null; phone: string | null; is_blocked: boolean; blocked_reason: string | null } | null;
   priest: {
     id: string;
@@ -61,7 +61,7 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
   const { data, error } = await supabase
     .from('bookings')
     .select(
-      '*, poojas(id, name, slug, deity, image_url, duration_minutes), devotee:profiles!bookings_user_id_fkey(id, full_name, email, phone, is_blocked, blocked_reason), priest:priests!bookings_priest_id_fkey(id, full_name, phone, base_city, rating_avg, rating_count, completed_count, verification_status, profiles!priests_id_fkey(avatar_url, email)), requested:priests!bookings_requested_priest_id_fkey(id, full_name)',
+      '*, poojas(id, name, slug, deity, image_url, duration_minutes, duration_max_minutes, price_varies), devotee:profiles!bookings_user_id_fkey(id, full_name, email, phone, is_blocked, blocked_reason), priest:priests!bookings_priest_id_fkey(id, full_name, phone, base_city, rating_avg, rating_count, completed_count, verification_status, profiles!priests_id_fkey(avatar_url, email)), requested:priests!bookings_requested_priest_id_fkey(id, full_name)',
     )
     .eq('id', id)
     .maybeSingle();
@@ -151,6 +151,12 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
               scheduled_end: b.scheduled_end,
               amount_paid: b.amount_paid,
               assignment_mode: b.assignment_mode,
+              dakshina_amount: b.dakshina_amount,
+              samagri_amount: b.samagri_amount,
+              platform_fee: b.platform_fee,
+              discount_amount: b.discount_amount,
+              total_amount: b.total_amount,
+              price_varies: b.poojas?.price_varies ?? false,
             }}
             priestName={b.priest?.full_name ?? null}
             requestedName={b.requested?.full_name ?? null}
@@ -164,7 +170,10 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
               {(
                 [
                   ['Muhurat', b.muhurat_label],
-                  ['Duration', b.poojas ? `${b.poojas.duration_minutes} min` : '—'],
+                  [
+                    'Duration',
+                    b.poojas ? (b.poojas.duration_max_minutes ? `${b.poojas.duration_minutes}–${b.poojas.duration_max_minutes} min` : `${b.poojas.duration_minutes} min`) : '—',
+                  ],
                   ['Assignment', b.assignment_mode === 'AUTO' ? 'Auto-match' : 'Devotee chose a Pandit'],
                   ['Samagri', SAMAGRI_OPTION_LABEL[b.samagri_option]],
                   ['Payment option', b.payment_option === 'ADVANCE' ? `Advance ${formatINR(b.advance_amount)}` : 'Pay after pooja'],
@@ -293,7 +302,7 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
                 <a href={`tel:+91${b.priest.phone}`} className="mt-2 flex items-center gap-1 font-semibold text-saffron hover:underline">
                   <Phone className="h-3.5 w-3.5" aria-hidden /> +91 {formatPhone(b.priest.phone)} <span className="font-normal text-muted">(admin only)</span>
                 </a>
-                <Link href={`/admin/priests?id=${b.priest.id}`} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-saffron hover:underline">
+                <Link href={`/admin/pandits/${b.priest.id}`} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-saffron hover:underline">
                   Pandit record <ExternalLink className="h-3 w-3" aria-hidden />
                 </Link>
               </div>
@@ -315,7 +324,19 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
               </h2>
               <StatusBadge tone={b.payment_status === 'PAID' ? 'done' : b.payment_status === 'ADVANCE_PAID' ? 'active' : 'waiting'}>{PAYMENT_STATUS_LABEL[b.payment_status]}</StatusBadge>
             </div>
-            <dl className="mt-3 space-y-1.5">
+            <dl className="mt-3 flex flex-col gap-1.5">
+              {b.discount_amount > 0 && (
+                <div className="order-2 flex justify-between gap-2 text-success">
+                  <dt>
+                    Offer discount{' '}
+                    <Link href="/admin/offers" className="font-mono text-xs font-semibold hover:underline">
+                      {b.coupon_code ?? 'automatic'}
+                    </Link>
+                    <span className="block text-[11px] text-muted">Borne by Yagnika — the Pandit’s Dakshina is unchanged</span>
+                  </dt>
+                  <dd className="font-semibold">−{formatINR(b.discount_amount)}</dd>
+                </div>
+              )}
               {(
                 [
                   ['Dakshina', b.dakshina_amount],
@@ -326,13 +347,20 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
                   ['Tips', b.tip_amount],
                 ] as const
               ).map(([k, v]) => (
-                <div key={k} className={k === 'Total' ? 'flex justify-between border-t border-dashed border-line pt-1.5 font-bold' : 'flex justify-between'}>
+                <div
+                  key={k}
+                  className={cn(
+                    'flex justify-between',
+                    k === 'Dakshina' || k === 'Samagri' || k === 'Platform fee' ? 'order-1' : 'order-3',
+                    k === 'Total' && 'border-t border-dashed border-line pt-1.5 font-bold',
+                  )}
+                >
                   <dt className="text-sandalwood-soft">{k}</dt>
                   <dd className="font-semibold">{formatINR(v)}</dd>
                 </div>
               ))}
               {b.status !== 'CANCELLED' && due > 0 && (
-                <div className="flex justify-between text-saffron-dark">
+                <div className="order-3 flex justify-between text-saffron-dark">
                   <dt>Balance due</dt>
                   <dd className="font-semibold">{formatINR(due)}</dd>
                 </div>
@@ -354,11 +382,13 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
                 ))}
               </ul>
             )}
-            {refundDue && (
-              <div className="mt-3 rounded-xl border border-danger/30 bg-red-50 px-3 py-2">
-                <p className="text-xs font-semibold text-red-900">Refund due: {formatINR(b.amount_paid)}</p>
-                <MarkRefundedButton bookingId={b.id} bookingCode={b.booking_code} amount={b.amount_paid} />
-              </div>
+            {b.cancellation_fee > 0 && (
+              <p className="mt-3 text-xs text-sandalwood-soft">
+                Cancellation fee kept: <span className="font-semibold">{formatINR(b.cancellation_fee)}</span> (credited to the Pandit)
+              </p>
+            )}
+            {(refundDue || b.status === 'CANCELLED') && (
+              <RefundPanel kind="BOOKING" id={b.id} label={b.booking_code} manualRpc="admin_mark_refunded" editableAmount className="mt-3" />
             )}
           </section>
 

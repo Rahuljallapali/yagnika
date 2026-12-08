@@ -4,6 +4,8 @@ export interface Quote {
   dakshina: number;
   samagri: number;
   platformFee: number;
+  /** Offer discount (Yagnika bears it; the Pandit's dakshina is unchanged) */
+  discount: number;
   total: number;
   advance: number;
   payableNow: number;
@@ -19,19 +21,24 @@ export function computeQuote(
   samagriOption: SamagriOption,
   paymentOption: PaymentOption,
   settings: Pick<PlatformSettings, 'platform_fee' | 'advance_percent' | 'min_advance'>,
+  /** Offer discount in ₹ (from preview_booking_offer) */
+  discount = 0,
 ): Quote {
   const dakshina = pooja.base_dakshina;
   const samagri = samagriOption === 'KIT' ? pooja.samagri_kit_price : 0;
   const platformFee = settings.platform_fee;
-  const total = dakshina + samagri + platformFee;
+  const gross = dakshina + samagri + platformFee;
+  const off = Math.max(0, Math.min(Math.floor(discount), gross));
+  const total = gross - off;
   const advance =
-    paymentOption === 'ADVANCE'
+    paymentOption === 'ADVANCE' && total > 0
       ? Math.min(total, Math.max(settings.min_advance, Math.ceil((total * settings.advance_percent) / 100)))
       : 0;
   return {
     dakshina,
     samagri,
     platformFee,
+    discount: off,
     total,
     advance,
     payableNow: advance,

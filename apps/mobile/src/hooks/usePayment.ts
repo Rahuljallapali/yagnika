@@ -3,6 +3,8 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { dictionaries } from '@/i18n';
+import { getRuntimeLocale } from '@/i18n/runtime';
 import { functionErrorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 import { supabase } from '@/lib/supabase';
@@ -10,7 +12,8 @@ import { supabase } from '@/lib/supabase';
 export type PayRequest =
   | { purpose: 'PRIEST_ONBOARDING' }
   | { purpose: 'BOOKING_ADVANCE' | 'BOOKING_BALANCE'; bookingId: string }
-  | { purpose: 'DAKSHINA_TIP'; bookingId: string; amount: number };
+  | { purpose: 'DAKSHINA_TIP'; bookingId: string; amount: number }
+  | { purpose: 'SAMAGRI_ORDER'; orderId: string };
 
 export type PaymentOutcome = 'CAPTURED' | 'FAILED' | 'TIMEOUT' | 'CLOSED' | 'ERROR';
 
@@ -100,13 +103,14 @@ export function usePayment() {
 
     const returnUrl = Linking.createURL('payment-complete');
     const body: Record<string, unknown> = { purpose: req.purpose, channel: 'mobile', return_url: returnUrl };
-    if (req.purpose !== 'PRIEST_ONBOARDING') body.booking_id = req.bookingId;
+    if (req.purpose === 'SAMAGRI_ORDER') body.order_id = req.orderId;
+    else if (req.purpose !== 'PRIEST_ONBOARDING') body.booking_id = req.bookingId;
     if (req.purpose === 'DAKSHINA_TIP') body.amount = req.amount;
 
     const { data, error } = await supabase.functions.invoke<CreatePaymentResponse>('create-payment', { body });
     if (controller.signal.aborted) return 'CLOSED';
     if (error || !data || data.channel !== 'mobile') {
-      const message = error ? await functionErrorMessage(error) : 'The payment gateway returned an unexpected response.';
+      const message = error ? await functionErrorMessage(error) : dictionaries[getRuntimeLocale()].app.unexpectedPayment;
       haptic.error();
       setState((s) => ({ ...s, phase: 'error', message }));
       return 'ERROR';
@@ -130,20 +134,15 @@ export function usePayment() {
       controller.signal,
     );
 
+    const t = dictionaries[getRuntimeLocale()];
     if (outcome === 'CAPTURED') {
       haptic.success();
       setState((s) => ({ ...s, phase: 'captured', message: null }));
     } else if (outcome === 'FAILED') {
       haptic.error();
-      setState((s) => ({ ...s, phase: 'failed', message: 'The payment did not go through. No money was taken; please try again.' }));
+      setState((s) => ({ ...s, phase: 'failed', message: t.payment.failedText }));
     } else if (outcome === 'TIMEOUT') {
-      setState((s) => ({
-        ...s,
-        phase: 'timeout',
-        message: dismissed
-          ? 'The payment window was closed before it finished. If you did pay, it will reflect here automatically.'
-          : 'We have not received confirmation from the bank yet. If money was debited it will reflect here automatically.',
-      }));
+      setState((s) => ({ ...s, phase: 'timeout', message: dismissed ? t.payApp.dismissed : t.payApp.timeout }));
     }
     return outcome;
   }, []);

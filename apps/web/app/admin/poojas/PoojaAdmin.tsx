@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { Eye, EyeOff, Pencil, Plus } from 'lucide-react';
+import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import { formatDuration, formatINR, friendlyError, poojaDeityImage, type Pooja, type PoojaCategory } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
 import { en } from '@/lib/i18n/dictionaries/en';
@@ -41,7 +41,9 @@ type Draft = {
   description: string;
   significance: string;
   duration_minutes: string;
+  duration_max_minutes: string;
   base_dakshina: string;
+  price_varies: boolean;
   image_url: string;
   is_active: boolean;
   sort_order: string;
@@ -59,7 +61,9 @@ const toDraft = (p: Pooja | null, categories: PoojaCategory[]): Draft => ({
   description: p?.description ?? '',
   significance: p?.significance ?? '',
   duration_minutes: String(p?.duration_minutes ?? 120),
+  duration_max_minutes: p?.duration_max_minutes ? String(p.duration_max_minutes) : '',
   base_dakshina: String(p?.base_dakshina ?? ''),
+  price_varies: p?.price_varies ?? false,
   image_url: p?.image_url ?? '',
   is_active: p?.is_active ?? true,
   sort_order: String(p?.sort_order ?? 0),
@@ -73,9 +77,24 @@ const slugify = (s: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
-export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories: PoojaCategory[] }) {
+export function PoojaAdmin({ poojas, categories, bookingCounts }: { poojas: Pooja[]; categories: PoojaCategory[]; bookingCounts: Record<string, number> }) {
   const router = useRouter();
   const supabase = createClient();
+  const [deleting, setDeleting] = useState<Pooja | null>(null);
+  const [confirmName, setConfirmName] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  async function deletePermanently() {
+    if (!deleting || confirmName.trim() !== deleting.name) return;
+    setBusy(`del-${deleting.id}`);
+    setDeleteError(null);
+    const { error: err } = await supabase.rpc('admin_delete_pooja', { p_pooja_id: deleting.id });
+    setBusy(null);
+    if (err) return setDeleteError(friendlyError(err));
+    if (deleting.image_url) void removePublicImage(CATALOG_BUCKET, deleting.image_url);
+    setDeleting(null);
+    router.refresh();
+  }
   const [editing, setEditing] = useState<{ id: string | null; draft: Draft } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +119,7 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
     const d = editing.draft;
     setError(null);
     const duration = Number(d.duration_minutes);
+    const durationMax = d.duration_max_minutes.trim() ? Number(d.duration_max_minutes) : null;
     const dakshina = Number(d.base_dakshina);
     const sort = Number(d.sort_order || 0);
     if (!/^[a-z0-9-]+$/.test(d.slug)) return setError('Slug may only contain lowercase letters, digits and hyphens.');
@@ -109,6 +129,8 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
     if (d.short_description.trim().length < 10) return setError('Enter a short description (at least 10 characters).');
     if (d.description.trim().length < 20) return setError('Enter the full description (at least 20 characters).');
     if (!Number.isInteger(duration) || duration < 15 || duration > 720) return setError('Duration must be 15–720 minutes.');
+    if (durationMax !== null && (!Number.isInteger(durationMax) || durationMax <= duration || durationMax > 720))
+      return setError('Maximum duration must be longer than the duration and at most 720 minutes (leave it empty for a fixed length).');
     if (!Number.isInteger(dakshina) || dakshina <= 0) return setError('Dakshina must be a positive whole number of rupees.');
     if (!Number.isInteger(sort)) return setError('Sort order must be a whole number.');
 
@@ -126,7 +148,9 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
       description: d.description.trim(),
       significance: d.significance.trim() || null,
       duration_minutes: duration,
+      duration_max_minutes: durationMax,
       base_dakshina: dakshina,
+      price_varies: d.price_varies,
       image_url: d.image_url.trim() || null,
       is_active: d.is_active,
       sort_order: sort,
@@ -234,8 +258,13 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
                   </div>
                 </td>
                 <td className="px-4 py-3">{catName.get(p.category_id) ?? '—'}</td>
-                <td className="px-4 py-3">{formatDuration(p.duration_minutes)}</td>
-                <td className="px-4 py-3 text-right font-semibold">{formatINR(p.base_dakshina)}</td>
+                <td className="px-4 py-3">
+                  {p.duration_max_minutes ? `${formatDuration(p.duration_minutes)} – ${formatDuration(p.duration_max_minutes)}` : formatDuration(p.duration_minutes)}
+                </td>
+                <td className="px-4 py-3 text-right font-semibold">
+                  {formatINR(p.base_dakshina)}
+                  {p.price_varies && <span className="block text-[11px] font-normal text-muted">onwards</span>}
+                </td>
                 <td className="px-4 py-3 text-right">{p.samagri_kit_price ? formatINR(p.samagri_kit_price) : '—'}</td>
                 <td className="px-4 py-3">
                   <StatusBadge tone={p.is_active ? 'done' : 'cancelled'}>{p.is_active ? 'Active' : 'Inactive'}</StatusBadge>
@@ -259,6 +288,27 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
                     <Link href={`/admin/samagri?pooja=${p.id}`} className="btn-ghost btn-sm">
                       Samagri
                     </Link>
+                    {(bookingCounts[p.id] ?? 0) === 0 ? (
+                      <button
+                        type="button"
+                        className="btn-ghost btn-sm !px-2 text-danger"
+                        onClick={() => {
+                          setDeleting(p);
+                          setConfirmName('');
+                          setListError(null);
+                        }}
+                        aria-label={`Delete ${p.name} permanently`}
+                        title="Delete permanently (never booked)"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </button>
+                    ) : (
+                      <span title={`Has ${bookingCounts[p.id]} booking${bookingCounts[p.id] === 1 ? '' : 's'} — deactivate instead`} className="inline-flex">
+                        <button type="button" className="btn-ghost btn-sm !px-2 text-danger" disabled aria-label={`${p.name} has bookings — deactivate instead`}>
+                          <Trash2 className="h-4 w-4" aria-hidden />
+                        </button>
+                      </span>
+                    )}
                   </div>
                 </td>
               </tr>
@@ -266,6 +316,40 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
           </tbody>
         </table>
       </div>
+
+      <Modal
+        open={!!deleting}
+        onClose={() => setDeleting(null)}
+        title={deleting ? `Delete “${deleting.name}” permanently?` : 'Delete pooja'}
+        size="sm"
+        footer={
+          <>
+            <button type="button" className="btn-ghost" onClick={() => setDeleting(null)}>
+              Cancel
+            </button>
+            <button type="button" className="btn-secondary" onClick={deletePermanently} disabled={!deleting || confirmName.trim() !== deleting.name || busy !== null}>
+              {busy?.startsWith('del-') ? <Spinner /> : <Trash2 className="h-4 w-4" aria-hidden />} Delete permanently
+            </button>
+          </>
+        }
+      >
+        {deleting && (
+          <div className="space-y-3 text-sm text-sandalwood-soft">
+            <p>
+              This can’t be undone. The pooja and its Samagri checklist are removed, and it is taken out of any offers and Pandit specialisations. It has never been
+              booked, so no booking history is affected.
+            </p>
+            <p>If you might want it back later, deactivate it instead.</p>
+            <div>
+              <label htmlFor="del-confirm" className="label">
+                Type <span className="font-mono text-sandalwood">{deleting.name}</span> to confirm
+              </label>
+              <input id="del-confirm" className="input" value={confirmName} onChange={(e) => setConfirmName(e.target.value)} autoComplete="off" />
+            </div>
+            {deleteError && <Alert tone="error">{deleteError}</Alert>}
+          </div>
+        )}
+      </Modal>
 
       <Modal open={!!editing} onClose={closeEditor} title={editing?.id ? 'Edit pooja' : 'New pooja'} size="xl">
         {editing && (
@@ -302,8 +386,19 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
             </div>
             {input('deity', 'Deity')}
             {input('occasions', 'Occasions (comma-separated)')}
-            {input('duration_minutes', 'Duration (minutes)', { inputMode: 'numeric' })}
-            {input('base_dakshina', 'Dakshina (₹)', { inputMode: 'numeric' })}
+            {input('duration_minutes', editing.draft.duration_max_minutes ? 'Minimum duration (minutes)' : 'Duration (minutes)', { inputMode: 'numeric' })}
+            <div>
+              {input('duration_max_minutes', 'Maximum duration (minutes, optional)', { inputMode: 'numeric', placeholder: 'e.g. 180' })}
+              <p className="hint">For poojas whose length depends on the rituals chosen — shown as a range (e.g. 1–3 hrs). Bookings reserve the Pandit for the maximum.</p>
+            </div>
+            {input('base_dakshina', editing.draft.price_varies ? 'Starting Dakshina (₹)' : 'Dakshina (₹)', { inputMode: 'numeric' })}
+            <label className="flex items-start gap-2 self-end rounded-xl border border-line bg-white/70 p-3 text-sm">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-saffron" checked={editing.draft.price_varies} onChange={(e) => set('price_varies', e.target.checked)} />
+              <span>
+                <span className="block font-semibold text-sandalwood">Price varies (starting price)</span>
+                <span className="block text-xs text-muted">Shown as “₹X onwards”. The Pandit confirms the final Dakshina — set it on the booking in Admin → Bookings.</span>
+              </span>
+            </label>
             <div>
               <p className="label">Samagri kit price</p>
               <p className="input bg-sand/50 text-sandalwood" aria-readonly="true">

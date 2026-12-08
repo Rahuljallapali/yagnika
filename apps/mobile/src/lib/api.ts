@@ -8,21 +8,34 @@ import type {
   Booking,
   BookingContact,
   BookingOtp,
+  BookingStatus,
+  CancellationPreview,
+  CartLineInput,
   Lead,
+  Locale,
   Message,
   NearbyPriest,
+  Offer,
+  OfferPreview,
+  Payment,
   PaymentOption,
   PlatformSettings,
   Pooja,
   PoojaCategory,
   PoojaSamagri,
   Priest,
+  PriestBalance,
+  PriestPayout,
   PriestPublic,
   Profile,
+  Refund,
   Review,
   SamagriItem,
   SamagriOption,
+  SamagriOrder,
+  SamagriOrderItem,
   StartRitualResult,
+  Translations,
   UserRole,
 } from '@yagnika/shared';
 
@@ -46,15 +59,57 @@ export async function setMyRole(role: Extract<UserRole, 'USER' | 'PRIEST'>): Pro
   return unwrap<Profile>(await supabase.rpc('set_my_role', { p_role: role }));
 }
 
-/** Only full_name / phone / avatar_url are client-updatable (column grants). */
+/** Only full_name / phone / avatar_url / preferred_language are client-updatable (column grants). */
 export async function updateMyProfile(userId: string, patch: { full_name: string | null; phone: string | null }): Promise<Profile> {
   return unwrap<Profile>(await supabase.from('profiles').update(patch).eq('id', userId).select('*').single());
+}
+
+export async function updateMyLanguage(userId: string, locale: Locale): Promise<Profile> {
+  return unwrap<Profile>(await supabase.from('profiles').update({ preferred_language: locale }).eq('id', userId).select('*').single());
+}
+
+export async function setMyAvatar(userId: string, url: string | null): Promise<Profile> {
+  return unwrap<Profile>(await supabase.from('profiles').update({ avatar_url: url }).eq('id', userId).select('*').single());
+}
+
+export const AVATAR_BUCKET = 'avatars';
+/** Mirrors storage.buckets.file_size_limit for `avatars`. */
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+
+const AVATAR_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+
+/** Uploads a prepared photo to `avatars/<uid>/photo-<ts>.<ext>` and returns its public URL. */
+export async function uploadAvatar(userId: string, file: { uri: string; mimeType: string }): Promise<string> {
+  const ext = AVATAR_TYPES[file.mimeType] ?? 'jpg';
+  const contentType = AVATAR_TYPES[file.mimeType] ? file.mimeType : 'image/jpeg';
+  const buffer = await (await fetch(file.uri)).arrayBuffer();
+  if (buffer.byteLength > AVATAR_MAX_BYTES) throw new Error('AVATAR_TOO_LARGE');
+  const path = `${userId}/photo-${Date.now()}.${ext}`;
+  const storage = supabase.storage.from(AVATAR_BUCKET);
+  const { error } = await storage.upload(path, buffer, { contentType, cacheControl: '31536000', upsert: false });
+  if (error) throw error;
+  return storage.getPublicUrl(path).data.publicUrl;
+}
+
+/** Best-effort removal of a replaced photo (a leftover file is harmless). */
+export async function removeAvatarFile(url: string | null | undefined): Promise<void> {
+  if (!url) return;
+  const marker = `/storage/v1/object/public/${AVATAR_BUCKET}/`;
+  const i = url.indexOf(marker);
+  if (i === -1) return;
+  const path = decodeURIComponent(url.slice(i + marker.length).split('?')[0]);
+  if (!path) return;
+  try {
+    await supabase.storage.from(AVATAR_BUCKET).remove([path]);
+  } catch {
+    // ignore — the file is simply left behind
+  }
 }
 
 // ------------------------------------------------------------------------------------------
 // Catalog
 // ------------------------------------------------------------------------------------------
-export type PoojaWithCategory = Pooja & { pooja_categories: Pick<PoojaCategory, 'slug' | 'name'> | null };
+export type PoojaWithCategory = Pooja & { pooja_categories: Pick<PoojaCategory, 'slug' | 'name' | 'translations'> | null };
 export type SamagriRow = PoojaSamagri & { samagri_items: SamagriItem };
 
 export async function fetchSettings(): Promise<PlatformSettings> {
@@ -62,25 +117,96 @@ export async function fetchSettings(): Promise<PlatformSettings> {
 }
 
 export async function fetchCategories(): Promise<PoojaCategory[]> {
-  return unwrap<PoojaCategory[]>(await supabase.from('pooja_categories').select('*').order('sort_order'));
+  return unwrap<PoojaCategory[]>(await supabase.from('pooja_categories').select('*').order('sort_order').order('name'));
 }
+
+const POOJA_SELECT = '*, pooja_categories(slug, name, translations)';
 
 export async function fetchPoojas(): Promise<PoojaWithCategory[]> {
   return unwrap<PoojaWithCategory[]>(
-    await supabase.from('poojas').select('*, pooja_categories(slug, name)').eq('is_active', true).order('sort_order'),
+    await supabase.from('poojas').select(POOJA_SELECT).eq('is_active', true).order('sort_order').order('name'),
   );
 }
 
 export async function fetchPoojaBySlug(slug: string): Promise<PoojaWithCategory | null> {
-  return unwrap<PoojaWithCategory | null>(
-    await supabase.from('poojas').select('*, pooja_categories(slug, name)').eq('slug', slug).maybeSingle(),
+  return unwrap<PoojaWithCategory | null>(await supabase.from('poojas').select(POOJA_SELECT).eq('slug', slug).maybeSingle());
+}
+
+/** The pooja's checklist with each item's catalog row (price, stock, picture, translations). */
+export async function fetchSamagri(poojaId: string): Promise<SamagriRow[]> {
+  const rows = unwrap<SamagriRow[]>(
+    await supabase.from('pooja_samagri_map').select('*, samagri_items(*)').eq('pooja_id', poojaId).order('sort_order'),
+  );
+  return (rows ?? []).filter((r) => r.samagri_items);
+}
+
+/** Everything the shop sells right now (available and priced), in catalog order. */
+export async function fetchSamagriCatalog(): Promise<SamagriItem[]> {
+  return unwrap<SamagriItem[]>(
+    await supabase.from('samagri_items').select('*').eq('is_available', true).gt('price', 0).order('category').order('sort_order').order('name'),
   );
 }
 
-export async function fetchSamagri(poojaId: string): Promise<SamagriRow[]> {
-  return unwrap<SamagriRow[]>(
-    await supabase.from('pooja_samagri_map').select('*, samagri_items(*)').eq('pooja_id', poojaId).order('sort_order'),
+// ------------------------------------------------------------------------------------------
+// Offers
+// ------------------------------------------------------------------------------------------
+export type PublicOffer = Pick<
+  Offer,
+  | 'id'
+  | 'code'
+  | 'title'
+  | 'description'
+  | 'translations'
+  | 'discount_type'
+  | 'discount_value'
+  | 'max_discount'
+  | 'scope'
+  | 'pooja_ids'
+  | 'item_ids'
+  | 'min_order_amount'
+  | 'first_order_only'
+  | 'auto_apply'
+  | 'is_public'
+  | 'is_active'
+  | 'starts_at'
+  | 'ends_at'
+  | 'usage_limit'
+>;
+
+const PUBLIC_OFFER_SELECT =
+  'id, code, title, description, translations, discount_type, discount_value, max_discount, scope, pooja_ids, item_ids, min_order_amount, first_order_only, auto_apply, is_public, is_active, starts_at, ends_at, usage_limit';
+
+/** Live public offers (RLS returns only those to non-admins). Offers are decoration: never throws. */
+export async function fetchPublicOffers(): Promise<PublicOffer[]> {
+  const { data, error } = await supabase
+    .from('offers')
+    .select(PUBLIC_OFFER_SELECT)
+    .eq('is_public', true)
+    .eq('is_active', true)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) return [];
+  return (data ?? []) as PublicOffer[];
+}
+
+export async function previewBookingOffer(
+  poojaId: string,
+  samagriOption: SamagriOption,
+  items: CartLineInput[] | null,
+  code: string | null,
+): Promise<OfferPreview> {
+  return unwrap<OfferPreview>(
+    await supabase.rpc('preview_booking_offer', {
+      p_pooja_id: poojaId,
+      p_samagri_option: samagriOption,
+      p_samagri_items: items && items.length ? items : null,
+      p_coupon_code: code,
+    }),
   );
+}
+
+export async function previewSamagriOffer(items: CartLineInput[], poojaId: string | null, code: string | null): Promise<OfferPreview> {
+  return unwrap<OfferPreview>(await supabase.rpc('preview_samagri_offer', { p_items: items, p_pooja_id: poojaId, p_coupon_code: code }));
 }
 
 // ------------------------------------------------------------------------------------------
@@ -124,7 +250,7 @@ const normalizePriest = <T extends PriestPublic>(p: T): T => ({
 
 export async function nearbyPriests(lat: number, lng: number, poojaSlug: string | null): Promise<NearbyPriest[]> {
   const rows = unwrap<NearbyPriest[]>(
-    await supabase.rpc('nearby_priests', { p_lat: lat, p_lng: lng, p_pooja_slug: poojaSlug, p_limit: 30 }),
+    await supabase.rpc('nearby_priests', { p_lat: lat, p_lng: lng, p_pooja_slug: poojaSlug, p_limit: 50 }),
   );
   return (rows ?? []).map((r) => ({ ...normalizePriest(r), distance_km: num(r.distance_km) }));
 }
@@ -143,10 +269,14 @@ export async function fetchPriestReviews(priestId: string): Promise<Review[]> {
 // ------------------------------------------------------------------------------------------
 // Bookings (devotee)
 // ------------------------------------------------------------------------------------------
-export type BookingPooja = Pick<Pooja, 'id' | 'name' | 'slug' | 'deity' | 'name_sanskrit' | 'duration_minutes'>;
+export type BookingPooja = Pick<
+  Pooja,
+  'id' | 'name' | 'slug' | 'deity' | 'name_sanskrit' | 'duration_minutes' | 'duration_max_minutes' | 'translations' | 'image_url' | 'price_varies' | 'base_dakshina'
+>;
 export type BookingWithPooja = Booking & { poojas: BookingPooja | null };
 
-const BOOKING_SELECT = '*, poojas(id, name, slug, deity, name_sanskrit, duration_minutes)';
+const POOJA_REF = 'poojas(id, name, slug, deity, name_sanskrit, duration_minutes, duration_max_minutes, translations, image_url, price_varies, base_dakshina)';
+const BOOKING_SELECT = `*, ${POOJA_REF}`;
 
 export interface CreateBookingInput {
   poojaId: string;
@@ -165,6 +295,10 @@ export interface CreateBookingInput {
   lat: number;
   lng: number;
   notes: string | null;
+  /** KIT only: the ticked cart lines (null = the pooja's default kit) */
+  samagriItems: CartLineInput[] | null;
+  /** Typed offer code; null = the server applies the best automatic offer */
+  couponCode: string | null;
 }
 
 export async function createBooking(i: CreateBookingInput): Promise<Booking> {
@@ -186,13 +320,15 @@ export async function createBooking(i: CreateBookingInput): Promise<Booking> {
       p_lat: i.lat,
       p_lng: i.lng,
       p_notes: i.notes,
+      p_samagri_items: i.samagriOption === 'KIT' ? i.samagriItems : null,
+      p_coupon_code: i.couponCode,
     }),
   );
 }
 
 export async function fetchMyBookings(userId: string): Promise<BookingWithPooja[]> {
   return unwrap<BookingWithPooja[]>(
-    await supabase.from('bookings').select(BOOKING_SELECT).eq('user_id', userId).order('created_at', { ascending: false }),
+    await supabase.from('bookings').select(BOOKING_SELECT).eq('user_id', userId).order('created_at', { ascending: false }).limit(200),
   );
 }
 
@@ -214,7 +350,27 @@ export async function cancelBooking(bookingId: string, reason: string): Promise<
   return unwrap<Booking>(await supabase.rpc('cancel_booking', { p_booking_id: bookingId, p_reason: reason }));
 }
 
-/** Set-returning RPC — the single counterparty row for the caller. */
+/** What the devotee would pay / get back if they cancelled now (cancellation policy). */
+export async function previewCancellation(bookingId: string): Promise<CancellationPreview> {
+  const p = unwrap<CancellationPreview>(await supabase.rpc('preview_cancellation', { p_booking_id: bookingId }));
+  return { ...p, paid: num(p.paid), fee: num(p.fee), refund: num(p.refund) };
+}
+
+/** The signed-in devotee's refunds for a booking or a Samagri order (RLS: own rows only). */
+export async function fetchRefunds(target: { bookingIds?: string[]; orderIds?: string[] }): Promise<Refund[]> {
+  const ids = target.bookingIds ?? target.orderIds ?? [];
+  if (!ids.length) return [];
+  const column = target.bookingIds ? 'booking_id' : 'samagri_order_id';
+  return unwrap<Refund[]>(
+    await supabase
+      .from('refunds')
+      .select('id, kind, user_id, booking_id, samagri_order_id, payment_id, amount, status, razorpay_refund_id, reason, error, created_by, created_at, processed_at')
+      .in(column, ids)
+      .order('created_at'),
+  );
+}
+
+/** Set-returning RPC — the single counterparty row for the caller (never a phone number). */
 export async function fetchBookingContact(bookingId: string): Promise<BookingContact | null> {
   const rows = unwrap<BookingContact[] | null>(await supabase.rpc('booking_contact', { p_booking_id: bookingId }));
   const first = rows?.[0];
@@ -230,6 +386,273 @@ export async function submitReview(bookingId: string, rating: number, comment: s
   return unwrap<Review>(
     await supabase.rpc('submit_review', { p_booking_id: bookingId, p_rating: rating, p_comment: comment.trim() || null }),
   );
+}
+
+// ------------------------------------------------------------------------------------------
+// Samagri orders
+// ------------------------------------------------------------------------------------------
+/** Order line with the catalog item (its name in every language and its picture). */
+export type OrderItemRow = SamagriOrderItem & {
+  samagri_items: Pick<SamagriItem, 'name' | 'pack_label' | 'translations' | 'slug' | 'category' | 'image_url'> | null;
+};
+export type OrderWithItems = SamagriOrder & { samagri_order_items: OrderItemRow[] };
+export type OrderPooja = { name: string; slug: string; deity: string; translations: Translations | null; image_url: string | null };
+export type OrderDetail = OrderWithItems & { poojas: OrderPooja | null };
+export type OrderListRow = SamagriOrder & { poojas: Pick<OrderPooja, 'name' | 'slug' | 'translations'> | null; samagri_order_items: { qty: number }[] };
+
+const ORDER_ITEMS_EMBED = 'samagri_order_items(*, samagri_items(name, pack_label, translations, slug, category, image_url))';
+
+export interface CreateOrderInput {
+  items: CartLineInput[];
+  poojaId: string | null;
+  contactName: string;
+  contactPhone: string;
+  addressLine: string;
+  locality: string;
+  city: string;
+  pincode: string;
+  lat: number | null;
+  lng: number | null;
+  notes: string | null;
+  couponCode: string | null;
+}
+
+export async function createSamagriOrder(i: CreateOrderInput): Promise<SamagriOrder> {
+  return unwrap<SamagriOrder>(
+    await supabase.rpc('create_samagri_order', {
+      p_items: i.items,
+      p_pooja_id: i.poojaId,
+      p_contact_name: i.contactName,
+      p_contact_phone: i.contactPhone,
+      p_address_line: i.addressLine,
+      p_locality: i.locality,
+      p_city: i.city,
+      p_pincode: i.pincode,
+      p_lat: i.lat,
+      p_lng: i.lng,
+      p_notes: i.notes,
+      p_coupon_code: i.couponCode,
+    }),
+  );
+}
+
+export async function cancelSamagriOrder(orderId: string, reason: string | null): Promise<SamagriOrder> {
+  return unwrap<SamagriOrder>(await supabase.rpc('cancel_samagri_order', { p_order_id: orderId, p_reason: reason }));
+}
+
+export async function fetchMyOrders(userId: string): Promise<OrderListRow[]> {
+  return unwrap<OrderListRow[]>(
+    await supabase
+      .from('samagri_orders')
+      .select('*, poojas(name, slug, translations), samagri_order_items(qty)')
+      .eq('user_id', userId)
+      .eq('fulfilment', 'DELIVERY')
+      .order('created_at', { ascending: false })
+      .limit(100),
+  );
+}
+
+export async function fetchOrder(id: string): Promise<OrderDetail | null> {
+  return unwrap<OrderDetail | null>(
+    await supabase.from('samagri_orders').select(`*, ${ORDER_ITEMS_EMBED}, poojas(name, slug, deity, translations, image_url)`).eq('id', id).maybeSingle(),
+  );
+}
+
+/** The itemised kit attached to a booking (WITH_PRIEST order), if the kit was itemised. */
+export async function fetchKitOrder(bookingId: string): Promise<OrderWithItems | null> {
+  return unwrap<OrderWithItems | null>(
+    await supabase.from('samagri_orders').select(`*, ${ORDER_ITEMS_EMBED}`).eq('booking_id', bookingId).eq('fulfilment', 'WITH_PRIEST').maybeSingle(),
+  );
+}
+
+// ------------------------------------------------------------------------------------------
+// History (devotee)
+// ------------------------------------------------------------------------------------------
+export interface HistoryFilter {
+  year: number | null;
+  /** 0–11, only with a year */
+  month: number | null;
+  poojaId: string | null;
+  /** Free text: matched against the booking / order code and (via `searchPoojaIds`) pooja names */
+  search: string;
+  /** Pooja ids whose name in any language matches `search` (resolved from the catalog) */
+  searchPoojaIds: string[];
+}
+
+/** [from, to) in IST for a year / month filter. */
+export function istRange(year: number, month: number | null): [string, string] {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  if (month == null) return [`${year}-01-01T00:00:00+05:30`, `${year + 1}-01-01T00:00:00+05:30`];
+  const nextY = month === 11 ? year + 1 : year;
+  const nextM = month === 11 ? 0 : month + 1;
+  return [`${year}-${pad(month + 1)}-01T00:00:00+05:30`, `${nextY}-${pad(nextM + 1)}-01T00:00:00+05:30`];
+}
+
+/** PostgREST `or` filter for a search box, or null when the text can match nothing. */
+function searchClause(f: HistoryFilter, codeColumn: string): string | null | undefined {
+  const text = f.search.trim();
+  if (!text) return undefined;
+  const code = text.replace(/[^A-Za-z0-9-]/g, '');
+  const parts: string[] = [];
+  if (code.length >= 2) parts.push(`${codeColumn}.ilike.*${code}*`);
+  if (f.searchPoojaIds.length) parts.push(`pooja_id.in.(${f.searchPoojaIds.join(',')})`);
+  return parts.length ? parts.join(',') : null;
+}
+
+// A narrow structural view of the PostgREST builder, so one helper can filter several selects.
+interface Filterable<Q> {
+  gte(column: string, value: string): Q;
+  lt(column: string, value: string): Q;
+  eq(column: string, value: string): Q;
+  or(filters: string): Q;
+}
+
+function applyFilter<Q extends Filterable<Q>>(q: Q, f: HistoryFilter, dateColumn: string, codeColumn: string): Q | null {
+  let out = q;
+  if (f.year != null) {
+    const [from, to] = istRange(f.year, f.month);
+    out = out.gte(dateColumn, from).lt(dateColumn, to);
+  }
+  if (f.poojaId) out = out.eq('pooja_id', f.poojaId);
+  const clause = searchClause(f, codeColumn);
+  if (clause === null) return null;
+  if (clause) out = out.or(clause);
+  return out;
+}
+
+export interface Page<T> {
+  rows: T[];
+  count: number;
+}
+
+/**
+ * A page from a ranged, counted select. When rows disappear between pages (e.g. a booking was
+ * cancelled meanwhile) the requested range can lie past the end — PostgREST answers 416 / PGRST103;
+ * that simply means "no more rows".
+ */
+function pageOf<T>(res: { data: unknown; error: { message: string; code?: string } | null; count: number | null }, offset: number): Page<T> {
+  if (res.error) {
+    if (res.error.code === 'PGRST103') return { rows: [], count: offset };
+    throw res.error;
+  }
+  return { rows: (res.data ?? []) as T[], count: res.count ?? 0 };
+}
+
+export async function fetchBookingHistory(userId: string, statuses: BookingStatus[], f: HistoryFilter, offset: number, limit: number): Promise<Page<BookingWithPooja>> {
+  const base = supabase.from('bookings').select(BOOKING_SELECT, { count: 'exact' }).eq('user_id', userId).in('status', statuses);
+  const q = applyFilter(base, f, 'scheduled_start', 'booking_code');
+  if (!q) return { rows: [], count: 0 };
+  return pageOf<BookingWithPooja>(await q.order('scheduled_start', { ascending: false }).range(offset, offset + limit - 1), offset);
+}
+
+export interface BookingTotals {
+  count: number;
+  spent: number;
+  tips: number;
+  saved: number;
+}
+
+/** Sums over every booking matching the filters (not just the loaded page). */
+export async function fetchBookingTotals(userId: string, statuses: BookingStatus[], f: HistoryFilter): Promise<BookingTotals> {
+  const base = supabase.from('bookings').select('amount_paid, tip_amount, discount_amount').eq('user_id', userId).in('status', statuses);
+  const q = applyFilter(base, f, 'scheduled_start', 'booking_code');
+  if (!q) return { count: 0, spent: 0, tips: 0, saved: 0 };
+  const rows = unwrap<{ amount_paid: number; tip_amount: number; discount_amount: number }[]>(await q.limit(1000));
+  return rows.reduce(
+    (t, r) => ({ count: t.count + 1, spent: t.spent + r.amount_paid + r.tip_amount, tips: t.tips + r.tip_amount, saved: t.saved + r.discount_amount }),
+    { count: 0, spent: 0, tips: 0, saved: 0 },
+  );
+}
+
+export async function fetchOrderHistory(userId: string, f: HistoryFilter, offset: number, limit: number): Promise<Page<OrderListRow>> {
+  const base = supabase
+    .from('samagri_orders')
+    .select('*, poojas(name, slug, translations), samagri_order_items(qty)', { count: 'exact' })
+    .eq('user_id', userId)
+    .eq('fulfilment', 'DELIVERY');
+  const q = applyFilter(base, f, 'created_at', 'order_code');
+  if (!q) return { rows: [], count: 0 };
+  return pageOf<OrderListRow>(await q.order('created_at', { ascending: false }).range(offset, offset + limit - 1), offset);
+}
+
+export async function fetchOrderTotals(userId: string, f: HistoryFilter): Promise<BookingTotals> {
+  const base = supabase
+    .from('samagri_orders')
+    .select('total_amount, discount_amount, payment_status, status')
+    .eq('user_id', userId)
+    .eq('fulfilment', 'DELIVERY');
+  const q = applyFilter(base, f, 'created_at', 'order_code');
+  if (!q) return { count: 0, spent: 0, tips: 0, saved: 0 };
+  const rows = unwrap<{ total_amount: number; discount_amount: number; payment_status: string; status: string }[]>(await q.limit(1000));
+  return rows.reduce(
+    (t, r) => {
+      const counts = r.payment_status === 'PAID' && r.status !== 'CANCELLED';
+      return { count: t.count + 1, spent: t.spent + (counts ? r.total_amount : 0), tips: 0, saved: t.saved + (counts ? r.discount_amount : 0) };
+    },
+    { count: 0, spent: 0, tips: 0, saved: 0 },
+  );
+}
+
+/** Booking ids (of those given) that the signed-in devotee has already reviewed. */
+export async function fetchReviewedBookingIds(bookingIds: string[]): Promise<Set<string>> {
+  if (!bookingIds.length) return new Set();
+  const rows = unwrap<{ booking_id: string }[]>(await supabase.from('reviews').select('booking_id').in('booking_id', bookingIds));
+  return new Set(rows.map((r) => r.booking_id));
+}
+
+// ------------------------------------------------------------------------------------------
+// Receipts
+// ------------------------------------------------------------------------------------------
+export type PaymentRow = Pick<
+  Payment,
+  'id' | 'purpose' | 'method' | 'amount_paise' | 'status' | 'razorpay_payment_id' | 'razorpay_payment_link_id' | 'captured_at' | 'created_at'
+>;
+
+const PAYMENT_COLUMNS = 'id, purpose, method, amount_paise, status, razorpay_payment_id, razorpay_payment_link_id, captured_at, created_at';
+
+export interface BookingReceiptData {
+  booking: BookingWithPooja;
+  place: { contact_name: string; address_line: string } | null;
+  kit: OrderWithItems | null;
+  payments: PaymentRow[];
+  refunds: Refund[];
+  priestName: string | null;
+}
+
+export async function fetchBookingReceiptData(bookingId: string): Promise<BookingReceiptData> {
+  const booking = await fetchBooking(bookingId);
+  if (!booking) throw new Error('BOOKING_NOT_FOUND');
+  const [place, kit, payments, refunds, priest] = await Promise.all([
+    supabase.from('booking_private').select('contact_name, address_line').eq('booking_id', bookingId).maybeSingle(),
+    fetchKitOrder(bookingId),
+    supabase.from('payments').select(PAYMENT_COLUMNS).eq('booking_id', bookingId).in('status', ['CAPTURED', 'REFUNDED']).order('created_at'),
+    fetchRefunds({ bookingIds: [bookingId] }),
+    booking.priest_id ? fetchPriestPublic(booking.priest_id) : Promise.resolve(null),
+  ]);
+  return {
+    booking,
+    place: (place.data as BookingReceiptData['place']) ?? null,
+    kit,
+    payments: unwrap<PaymentRow[]>(payments) ?? [],
+    refunds,
+    priestName: priest?.full_name ?? null,
+  };
+}
+
+export interface OrderReceiptData {
+  order: OrderDetail;
+  payments: PaymentRow[];
+  refunds: Refund[];
+}
+
+export async function fetchOrderReceiptData(orderId: string): Promise<OrderReceiptData> {
+  const [order, payments, refunds] = await Promise.all([
+    fetchOrder(orderId),
+    supabase.from('payments').select(PAYMENT_COLUMNS).eq('samagri_order_id', orderId).in('status', ['CAPTURED', 'REFUNDED']).order('created_at'),
+    fetchRefunds({ orderIds: [orderId] }),
+  ]);
+  if (!order) throw new Error('ORDER_NOT_FOUND');
+  return { order, payments: unwrap<PaymentRow[]>(payments) ?? [], refunds };
 }
 
 // ------------------------------------------------------------------------------------------
@@ -315,11 +738,33 @@ export async function uploadIdProof(userId: string, file: { uri: string; name?: 
   const contentType = ID_PROOF_TYPES[ext];
   const response = await fetch(file.uri);
   const buffer = await response.arrayBuffer();
-  if (buffer.byteLength > ID_PROOF_MAX_BYTES) throw new Error('ID proof must be 5 MB or smaller.');
+  if (buffer.byteLength > ID_PROOF_MAX_BYTES) throw new Error('ID_PROOF_TOO_LARGE');
   const path = `${userId}/id-proof-${Date.now()}.${ext === 'jpeg' ? 'jpg' : ext}`;
   const { error } = await supabase.storage.from('priest-documents').upload(path, buffer, { contentType, upsert: false });
   if (error) throw error;
   return path;
+}
+
+/** What Yagnika owes the Pandit (or the reverse) — see priest_balance_rows() in SQL. */
+export async function fetchMyBalance(): Promise<PriestBalance | null> {
+  const rows = unwrap<PriestBalance[] | null>(await supabase.rpc('my_priest_balance'));
+  const r = rows?.[0];
+  if (!r) return null;
+  return {
+    ...r,
+    completed_bookings: num(r.completed_bookings),
+    earned: num(r.earned),
+    cash_collected: num(r.cash_collected),
+    paid_to_priest: num(r.paid_to_priest),
+    received_from_priest: num(r.received_from_priest),
+    balance: num(r.balance),
+  };
+}
+
+export async function fetchMyPayouts(priestId: string): Promise<PriestPayout[]> {
+  return unwrap<PriestPayout[]>(
+    await supabase.from('priest_payouts').select('*').eq('priest_id', priestId).order('paid_at', { ascending: false }).limit(200),
+  );
 }
 
 // ------------------------------------------------------------------------------------------
@@ -358,8 +803,103 @@ export async function recordCashPayment(id: string): Promise<Booking> {
   return unwrap<Booking>(await supabase.rpc('record_cash_payment', { p_booking_id: id }));
 }
 
+/**
+ * A booking as its Pandit sees it: the devotee's offer discount is Yagnika's business, so it is
+ * blanked out (dakshina_amount is never reduced by an offer).
+ */
+export const forPriest = <T extends Booking>(b: T): T => ({ ...b, discount_amount: 0, coupon_code: null, offer_id: null });
+
 export async function fetchPriestJobs(priestId: string): Promise<BookingWithPooja[]> {
-  return unwrap<BookingWithPooja[]>(
-    await supabase.from('bookings').select(BOOKING_SELECT).eq('priest_id', priestId).order('scheduled_start', { ascending: true }),
+  const rows = unwrap<BookingWithPooja[]>(
+    await supabase.from('bookings').select(BOOKING_SELECT).eq('priest_id', priestId).order('scheduled_start', { ascending: true }).limit(500),
+  );
+  return rows.map(forPriest);
+}
+
+// ------------------------------------------------------------------------------------------
+// Priest history & reviews
+// ------------------------------------------------------------------------------------------
+/** Pandit-safe columns: no discount, coupon, offer or devotee total. */
+const PRIEST_HISTORY_COLUMNS = `id, booking_code, pooja_id, status, scheduled_start, scheduled_end, samagri_option, dakshina_amount, samagri_amount, tip_amount, payment_status, payment_option, locality, city, pincode, completed_at, cancelled_at, cancel_reason, ${POOJA_REF}`;
+
+export type PriestHistoryRow = Pick<
+  Booking,
+  | 'id'
+  | 'booking_code'
+  | 'pooja_id'
+  | 'status'
+  | 'scheduled_start'
+  | 'scheduled_end'
+  | 'samagri_option'
+  | 'dakshina_amount'
+  | 'samagri_amount'
+  | 'tip_amount'
+  | 'payment_status'
+  | 'payment_option'
+  | 'locality'
+  | 'city'
+  | 'pincode'
+  | 'completed_at'
+  | 'cancelled_at'
+  | 'cancel_reason'
+> & { poojas: BookingPooja | null };
+
+export async function fetchPriestHistory(priestId: string, statuses: BookingStatus[], f: HistoryFilter, offset: number, limit: number): Promise<Page<PriestHistoryRow>> {
+  const base = supabase.from('bookings').select(PRIEST_HISTORY_COLUMNS, { count: 'exact' }).eq('priest_id', priestId).in('status', statuses);
+  const q = applyFilter(base, f, 'scheduled_start', 'booking_code');
+  if (!q) return { rows: [], count: 0 };
+  return pageOf<PriestHistoryRow>(await q.order('scheduled_start', { ascending: false }).range(offset, offset + limit - 1), offset);
+}
+
+/** Month ("YYYY-MM" IST, by scheduled start) → dakshina + tips earned on completed poojas. */
+export async function fetchPriestMonthTotals(priestId: string, statuses: BookingStatus[], f: HistoryFilter): Promise<{ months: Record<string, number>; earned: number; count: number }> {
+  const base = supabase.from('bookings').select('scheduled_start, dakshina_amount, tip_amount, status').eq('priest_id', priestId).in('status', statuses);
+  const q = applyFilter(base, f, 'scheduled_start', 'booking_code');
+  if (!q) return { months: {}, earned: 0, count: 0 };
+  const rows = unwrap<{ scheduled_start: string; dakshina_amount: number; tip_amount: number; status: BookingStatus }[]>(await q.limit(1000));
+  const months: Record<string, number> = {};
+  let earned = 0;
+  for (const r of rows) {
+    const d = new Date(new Date(r.scheduled_start).getTime() + 330 * 60000);
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    const amount = r.status === 'COMPLETED' ? r.dakshina_amount + r.tip_amount : 0;
+    months[key] = (months[key] ?? 0) + amount;
+    earned += amount;
+  }
+  return { months, earned, count: rows.length };
+}
+
+/** Cash the Pandit collected (₹) per booking id, from the booking payments the Pandit can read. */
+export async function fetchCashByBooking(bookingIds: string[]): Promise<Record<string, number>> {
+  if (!bookingIds.length) return {};
+  const rows = unwrap<{ booking_id: string; amount_paise: number }[]>(
+    await supabase.from('payments').select('booking_id, amount_paise').in('booking_id', bookingIds).eq('method', 'CASH').eq('status', 'CAPTURED'),
+  );
+  const out: Record<string, number> = {};
+  for (const r of rows) out[r.booking_id] = (out[r.booking_id] ?? 0) + Math.round(r.amount_paise / 100);
+  return out;
+}
+
+export async function fetchReviewsForBookings(bookingIds: string[]): Promise<Record<string, Pick<Review, 'rating' | 'comment'>>> {
+  if (!bookingIds.length) return {};
+  const rows = unwrap<{ booking_id: string; rating: number; comment: string | null }[]>(
+    await supabase.from('reviews').select('booking_id, rating, comment').in('booking_id', bookingIds),
+  );
+  return Object.fromEntries(rows.map((r) => [r.booking_id, { rating: r.rating, comment: r.comment }]));
+}
+
+export type PriestReviewRow = Review & {
+  bookings: { booking_code: string; scheduled_start: string; poojas: Pick<Pooja, 'name' | 'slug' | 'translations'> | null } | null;
+};
+
+export async function fetchMyReviews(priestId: string, offset: number, limit: number): Promise<Page<PriestReviewRow>> {
+  return pageOf<PriestReviewRow>(
+    await supabase
+      .from('reviews')
+      .select('*, bookings(booking_code, scheduled_start, poojas(name, slug, translations))', { count: 'exact' })
+      .eq('priest_id', priestId)
+      .order('created_at', { ascending: false })
+      .range(offset, offset + limit - 1),
+    offset,
   );
 }

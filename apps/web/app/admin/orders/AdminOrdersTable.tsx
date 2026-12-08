@@ -7,6 +7,7 @@ import { formatDateTimeIST, formatINR, friendlyError, mapsLink, type SamagriOrde
 import { createClient } from '@/lib/supabase/client';
 import { Modal } from '@/components/ui/Modal';
 import { Alert, EmptyState, Spinner } from '@/components/ui/Feedback';
+import { RefundPanel } from '../_ui/RefundPanel';
 import { OrderItemsTable, OrderStatusBadge, OrderStatusStepper, OrderTotals, type OrderWithItems } from '@/components/samagri/OrderParts';
 
 export type AdminOrder = OrderWithItems & {
@@ -89,6 +90,11 @@ export function AdminOrdersTable({ orders }: { orders: AdminOrder[] }) {
                 <td className="px-4 py-2.5 whitespace-nowrap">{formatDateTimeIST(o.paid_at ?? o.created_at)}</td>
                 <td className="px-4 py-2.5 text-right font-semibold">
                   {formatINR(o.total_amount)}
+                  {o.discount_amount > 0 && (
+                    <span className="block text-[11px] font-normal text-success">
+                      −{formatINR(o.discount_amount)} {o.coupon_code ?? 'offer'}
+                    </span>
+                  )}
                   <span className="block text-[11px] font-normal text-muted">{o.payment_status === 'PAID' ? 'Paid' : 'Unpaid'}</span>
                 </td>
                 <td className="px-4 py-2.5">
@@ -142,6 +148,16 @@ export function AdminOrdersTable({ orders }: { orders: AdminOrder[] }) {
               {selected.status === 'PENDING_PAYMENT' && <Alert tone="warning">Awaiting the devotee’s payment — it cannot be packed until paid.</Alert>}
               {error && <Alert tone="error">{error}</Alert>}
               <OrderItemsTable items={selected.samagri_order_items} />
+              {selected.payment_status === 'PAID' && (
+                <RefundPanel
+                  key={`${selected.id}-${selected.status}`}
+                  kind="ORDER"
+                  id={selected.id}
+                  label={selected.order_code}
+                  manualRpc="admin_mark_samagri_refunded"
+                  allowItemRefund={selected.status !== 'CANCELLED'}
+                />
+              )}
             </div>
             <div className="space-y-4 text-sm">
               <div className="rounded-xl bg-sand/50 p-4">

@@ -1,8 +1,10 @@
 import { forwardRef } from 'react';
-import { Text, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
+import { TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 
+import { NOTO_FAMILIES, Text } from './AppText';
 import { cn } from './Text';
 import { colors, fontFamily } from '@/lib/theme';
+import { useI18n } from '@/providers/I18nProvider';
 
 interface FieldProps extends TextInputProps {
   label?: string;
@@ -12,10 +14,17 @@ interface FieldProps extends TextInputProps {
   containerClassName?: string;
 }
 
+/** Font for typed text / placeholders: Noto for Telugu and Hindi, the brand body font otherwise. */
+export function useInputFont(): string {
+  const { locale } = useI18n();
+  return locale === 'te' ? NOTO_FAMILIES.te[400] : locale === 'hi' ? NOTO_FAMILIES.hi[400] : fontFamily.body;
+}
+
 export const Field = forwardRef<TextInputInstance, FieldProps>(function Field(
   { label, hint, error, prefix, containerClassName, multiline, style, ...input },
   ref,
 ) {
+  const inputFont = useInputFont();
   return (
     <View className={cn('mb-3.5', containerClassName)}>
       {label ? <Text className="mb-1.5 font-body-semibold text-[13px] text-sandalwood">{label}</Text> : null}
@@ -31,7 +40,7 @@ export const Field = forwardRef<TextInputInstance, FieldProps>(function Field(
           placeholderTextColor={colors.muted}
           multiline={multiline}
           textAlignVertical={multiline ? 'top' : 'center'}
-          style={[{ flex: 1, fontFamily: fontFamily.body, fontSize: 15, color: colors.ink, paddingVertical: multiline ? 0 : 10 }, style]}
+          style={[{ flex: 1, fontFamily: inputFont, fontSize: 15, color: colors.ink, paddingVertical: multiline ? 0 : 10 }, style]}
           {...input}
         />
       </View>

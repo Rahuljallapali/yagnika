@@ -7,6 +7,7 @@ import { homeForRole } from '@/lib/roles';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/client';
 import { Alert, Spinner } from '@/components/ui/Feedback';
+import { LegalAgree } from '@/components/legal/LegalAgree';
 import type { UserRole } from '@yagnika/shared';
 
 type Method = 'email' | 'phone';
@@ -219,6 +220,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
           <button type="submit" className="btn-primary w-full" disabled={busy !== null}>
             {busy === 'send' ? <Spinner label={t.auth.sending} /> : t.auth.sendCode}
           </button>
+          <LegalAgree className="text-center" />
         </form>
       ) : (
         <form onSubmit={verify} className="space-y-4" noValidate>

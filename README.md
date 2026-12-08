@@ -153,7 +153,7 @@ To make any real account an admin: `update profiles set role = 'ADMIN' where ema
 3. The devotee's tracker shows "Pandit on the way" and the 4-digit OTP. The Pandit enters it → In progress → Mark complete → Record cash.
 4. The devotee rates the Pandit and sends a Dakshina tip (Razorpay test card `4111 1111 1111 1111`, any future expiry, any CVV; or UPI `success@razorpay`).
 5. As **pandit.mukund**, upload an ID (and optionally a profile photo) → pay the joining fee (₹2,100 by default; set in **Admin → Platform settings**) → as **admin**, approve in `/admin/priests` → Mukund now sees leads.
-6. Cancel a booking that has a paid advance. It appears under **Admin → Transactions → Refunds due**. Refund it in the Razorpay dashboard, then click **Mark refunded**.
+6. Cancel a booking that has a paid advance (the cancel dialog shows the fee and refund from the cancellation policy in **Admin → Platform settings**). It appears under **Admin → Transactions → Refunds due**; open it and click **Refund ₹X via Razorpay** (the `admin-refund` edge function), or refund elsewhere and click **Mark refunded manually**. Every attempt is listed under **Transactions → Refunds**.
 7. As **admin**, open **Bookings** to assign, reassign, release, auto-match, move forward or cancel any booking; **Stock**, **Pandit payouts**, **Users**, **Reviews** and the **Activity log** cover the rest of the console.
 
 ## Deploy
@@ -164,6 +164,7 @@ npx supabase secrets set --env-file supabase/functions/.env
 npx supabase functions deploy create-payment
 npx supabase functions deploy razorpay-webhook --no-verify-jwt
 npx supabase functions deploy payment-return --no-verify-jwt
+npx supabase functions deploy admin-refund
 ```
 Then, in the hosted dashboard:
 - Enable Google and email OTP under **Auth → Providers**.
@@ -171,3 +172,8 @@ Then, in the hosted dashboard:
 - Under **URL Configuration**, add your web domain + `/auth/callback`, `yagnika://auth/callback` and `exp://**`.
 
 Deploy `apps/web` to Vercel with the three `NEXT_PUBLIC_*` variables. Build the mobile app with `eas build`.
+
+### Policy pages
+The web app publishes `/terms`, `/privacy`, `/refund-policy`, `/shipping-policy` and `/contact` (English, Telugu, Hindi; linked from the footer, checkout, booking, sign-in and Pandit registration — Razorpay asks for these during account activation). The cancellation hours and percentages, delivery fees, joining fee, legal name, support email, registered address, GSTIN and helpline are read from **Admin → Platform settings**, so fill those in before going live. The wording lives in `apps/web/lib/legal/content.ts` (bump `LEGAL_UPDATED` when it changes).
+
+> **Have the policy texts reviewed by your CA / lawyer before launch.** They are a sensible starting point written for an Indian marketplace (DPDP Act 2023, Consumer Protection (E-Commerce) Rules 2020, IT Rules), not legal advice.

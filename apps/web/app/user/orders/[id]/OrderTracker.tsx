@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { IndianRupee, MapPin, Package, RotateCcw, XCircle } from 'lucide-react';
+import { IndianRupee, MapPin, Package, ReceiptText, RotateCcw, XCircle } from 'lucide-react';
 import { devoteeCanCancelOrder, formatINR, localized, type SamagriOrder, type Translations } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
 import { formatDateTimeL } from '@/lib/i18n/format';
@@ -12,6 +12,7 @@ import { OrderItemsTable, OrderStatusBadge, OrderStatusStepper, OrderTotals, typ
 import { Alert, Spinner } from '@/components/ui/Feedback';
 import { Modal } from '@/components/ui/Modal';
 import { LiveDot } from '@/components/brand/Diya';
+import { RefundStatus } from '@/components/payments/RefundStatus';
 
 type Order = OrderWithItems & { poojas: { name: string; slug: string; translations?: Translations | null } | null };
 
@@ -82,13 +83,8 @@ export function OrderTracker({ initialOrder }: { initialOrder: Order }) {
                 </div>
               </Alert>
             )}
-            {paidThenCancelled && (
-              <Alert tone={order.refunded_at ? 'success' : 'info'} title={order.refunded_at ? o.refundedTitle : o.refundProgress} className="mt-5">
-                {order.refunded_at
-                  ? fmt(o.refundedText, { amount: formatINR(order.total_amount), date: formatDateTimeL(order.refunded_at, locale) })
-                  : fmt(o.refundProgressText, { amount: formatINR(order.total_amount) })}
-              </Alert>
-            )}
+            {paidThenCancelled && <RefundStatus orderId={order.id} expected={order.refunded_at ? 0 : order.total_amount} refreshKey={order.updated_at} className="mt-5" />}
+            {!paidThenCancelled && order.payment_status === 'PAID' && <RefundStatus orderId={order.id} expected={0} refreshKey={order.updated_at} className="mt-5" />}
             {!isDelivery && order.booking_id && (
               <p className="mt-5 text-sm text-sandalwood-soft">
                 {o.followsBooking}{' '}
@@ -125,6 +121,11 @@ export function OrderTracker({ initialOrder }: { initialOrder: Order }) {
                   ? o.notPaid
                   : o.paidWithBooking}
             </p>
+            {isDelivery && order.payment_status === 'PAID' && (
+              <Link href={`/user/orders/${order.id}/receipt`} className="btn-ghost btn-sm mt-3 w-full">
+                <ReceiptText className="h-4 w-4" aria-hidden /> {t.history.receipt}
+              </Link>
+            )}
           </section>
 
           {isDelivery && order.address_line && (

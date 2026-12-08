@@ -23,7 +23,9 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { data } = await supabase.from('bookings').select(`*, ${POOJA_REF_EMBED}`).eq('id', id).eq('priest_id', user.id).maybeSingle();
   if (!data) notFound();
-  const booking = data as BookingWithPooja;
+  // Offers are Yagnika's cost and the Pandit's Dakshina is never reduced, so the Pandit view leaves
+  // the devotee's discount out entirely.
+  const booking = { ...(data as BookingWithPooja), discount_amount: 0, coupon_code: null, offer_id: null };
   const [rows, { data: kit }] = await Promise.all([
     getPoojaSamagri(booking.pooja_id),
     // RLS shows the kit to the assigned Pandit once the booking is accepted.

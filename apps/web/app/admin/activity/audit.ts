@@ -30,6 +30,11 @@ export const ACTION_LABEL: Record<string, string> = {
   'payout.record': 'Recorded a payout',
   'review.hide': 'Hid a review',
   'review.unhide': 'Restored a review',
+  'booking.dakshina': 'Set the final Dakshina',
+  'offer.insert': 'Created an offer',
+  'offer.update': 'Edited an offer',
+  'offer.delete': 'Deleted an offer',
+  'pooja.delete': 'Deleted a pooja',
 };
 
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
@@ -78,6 +83,15 @@ export function auditSummary(a: Pick<AdminAuditEntry, 'action' | 'details'>, nam
       return `Hidden${tail}`;
     case 'review.unhide':
       return 'Made visible again';
+    case 'booking.dakshina':
+      return `Dakshina ${formatINR(Number(d.from) || 0)} → ${formatINR(Number(d.to) || 0)} · total ${formatINR(Number(d.total) || 0)}${tail}`;
+    case 'offer.insert':
+    case 'offer.update':
+      return `${str(d.title) ?? 'Offer'}${str(d.code) ? ` (${d.code})` : ''}${d.is_active === false ? ' · paused' : ''}`;
+    case 'offer.delete':
+      return `${str(d.title) ?? 'Offer'}${str(d.code) ? ` (${d.code})` : ''}`;
+    case 'pooja.delete':
+      return `${str(d.name) ?? 'Pooja'} (/${d.slug})`;
     default:
       return ACTION_LABEL[a.action] ?? a.action;
   }
@@ -90,13 +104,15 @@ export function entityHref(entity: string, id: string | null): string | null {
     case 'booking':
       return `/admin/bookings/${id}`;
     case 'priest':
-      return `/admin/priests?id=${id}`;
+      return `/admin/pandits/${id}`;
     case 'user':
       return `/admin/users?id=${id}`;
     case 'samagri_item':
       return `/admin/stock?item=${id}`;
     case 'review':
       return `/admin/reviews?id=${id}`;
+    case 'offer':
+      return '/admin/offers';
     default:
       return null;
   }

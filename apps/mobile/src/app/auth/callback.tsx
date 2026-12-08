@@ -8,6 +8,7 @@ import { exchangeCodeOnce } from '@/lib/auth';
 import { authErrorMessage } from '@/lib/errors';
 import { colors } from '@/lib/theme';
 import { useAuth } from '@/providers/AuthProvider';
+import { useI18n } from '@/providers/I18nProvider';
 
 /**
  * Deep-link landing for yagnika://auth/callback. Normally the in-app browser session hands the
@@ -17,6 +18,7 @@ import { useAuth } from '@/providers/AuthProvider';
 export default function AuthCallback() {
   const params = useLocalSearchParams<{ code?: string; error?: string; error_description?: string }>();
   const { session } = useAuth();
+  const { t } = useI18n();
   const [error, setError] = useState<string | null>(params.error_description ?? params.error ?? null);
 
   useEffect(() => {
@@ -31,10 +33,10 @@ export default function AuthCallback() {
       {error ? (
         <>
           <ErrorView message={error} />
-          <Button title="Back to sign in" variant="outline" onPress={() => router.replace('/sign-in')} />
+          <Button title={t.app.backToSignIn} variant="outline" onPress={() => router.replace('/sign-in')} />
         </>
       ) : (
-        <LoadingView label="Completing sign-in…" />
+        <LoadingView label={t.app.completingSignIn} />
       )}
     </View>
   );

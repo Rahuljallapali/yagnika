@@ -1,12 +1,12 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { BadgeCheck, Home, LocateFixed, Pencil, Plus, Star, Trash2 } from 'lucide-react';
+import { Home, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { normalizeIndianMobile, type Address } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
 import { validateAddress } from '@/components/address/useAddressPicker';
 import { createClient } from '@/lib/supabase/client';
-import { useGeolocation } from '@/lib/geo';
+import { fillEmpty, LocationField } from '@/components/map/LocationField';
 import { Alert, EmptyState, Spinner } from '@/components/ui/Feedback';
 import { Modal } from '@/components/ui/Modal';
 
@@ -24,7 +24,6 @@ export function AddressBook({ userId, initial }: { userId: string; initial: Addr
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-  const geo = useGeolocation();
 
   async function reload() {
     const { data } = await supabase.from('addresses').select('*').eq('user_id', userId).order('is_default', { ascending: false }).order('created_at', { ascending: false });
@@ -82,11 +81,6 @@ export function AddressBook({ userId, initial }: { userId: string; initial: Addr
     setBusy(null);
     if (e2) return setError(errText(e2));
     await reload();
-  }
-
-  async function pin() {
-    const pt = await geo.locate();
-    if (pt) setEditing((ed) => (ed ? { ...ed, draft: { ...ed.draft, lat: pt.lat, lng: pt.lng } } : ed));
   }
 
   const field = (key: keyof Draft, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) =>
@@ -173,19 +167,16 @@ export function AddressBook({ userId, initial }: { userId: string; initial: Addr
       <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? B.editTitle : B.addTitle} size="lg">
         {editing && (
           <form onSubmit={save} noValidate className="space-y-4">
-            <div className="surface flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
-              {editing.draft.lat !== null && editing.draft.lng !== null ? (
-                <span className="inline-flex items-center gap-1 text-success">
-                  <BadgeCheck className="h-4 w-4" aria-hidden /> {fmt(A.pinned, { lat: editing.draft.lat.toFixed(5), lng: editing.draft.lng.toFixed(5) })}
-                </span>
-              ) : (
-                <span className="text-muted">{B.pinRequired}</span>
-              )}
-              <button type="button" className="btn-outline btn-sm" onClick={pin} disabled={geo.state.status === 'locating'}>
-                {geo.state.status === 'locating' ? <Spinner /> : <LocateFixed className="h-4 w-4" aria-hidden />} {A.useLocation}
-              </button>
-              {geo.state.status === 'error' && <p className="w-full text-danger">{t.geo[geo.state.code]}</p>}
-            </div>
+            <LocationField
+              idPrefix="ad-pin"
+              title={A.pin}
+              lat={editing.draft.lat}
+              lng={editing.draft.lng}
+              onChange={(lat, lng) => setEditing((ed) => (ed ? { ...ed, draft: { ...ed.draft, lat, lng } } : ed))}
+              onPlace={(s) => setEditing((ed) => (ed ? { ...ed, draft: fillEmpty(ed.draft, s) } : ed))}
+              required
+              emptyHint={B.pinRequired}
+            />
             <div className="grid gap-4 sm:grid-cols-2">
               {field('label', B.labelField, { placeholder: B.labelPlaceholder })}
               {field('contact_name', A.contactName, { autoComplete: 'name' })}

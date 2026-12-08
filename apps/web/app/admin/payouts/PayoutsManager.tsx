@@ -26,13 +26,27 @@ export function PayoutsManager({
   balances,
   payouts,
   priests,
+  recordFor,
 }: {
   balances: PriestBalance[];
   payouts: (PriestPayout & PayoutRow)[];
   priests: { id: string; full_name: string; base_city: string }[];
+  /** Open the "Record payout" dialog for this Pandit (link from their detail page) */
+  recordFor: string | null;
 }) {
   const router = useRouter();
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(() => {
+    if (!recordFor || !priests.some((p) => p.id === recordFor)) return null;
+    const b = balances.find((x) => x.priest_id === recordFor);
+    return {
+      priestId: recordFor,
+      direction: b && b.balance < 0 ? 'FROM_PRIEST' : 'TO_PRIEST',
+      amount: b && b.balance !== 0 ? String(Math.abs(b.balance)) : '',
+      method: 'UPI',
+      reference: '',
+      note: '',
+    };
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -156,7 +170,7 @@ export function PayoutsManager({
               {balances.map((b) => (
                 <tr key={b.priest_id} className="hover:bg-sand/30">
                   <td className="px-4 py-2.5">
-                    <Link href={`/admin/priests?id=${b.priest_id}`} className="font-semibold text-sandalwood hover:text-saffron hover:underline">
+                    <Link href={`/admin/pandits/${b.priest_id}`} className="font-semibold text-sandalwood hover:text-saffron hover:underline">
                       {b.full_name}
                     </Link>
                     {b.last_payout_at && <span className="block text-xs text-muted">Last settled {formatDateTimeIST(b.last_payout_at)}</span>}

@@ -204,8 +204,10 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
                     <span className="block text-xs text-muted">{b.devotee?.email ?? ''}</span>
                   </td>
                   <td className="px-4 py-2.5">
-                    {b.priest ? (
-                      <span className="font-medium text-sandalwood">{b.priest.full_name}</span>
+                    {b.priest && b.priest_id ? (
+                      <Link href={`/admin/pandits/${b.priest_id}`} className="font-medium text-sandalwood hover:text-saffron hover:underline">
+                        {b.priest.full_name}
+                      </Link>
                     ) : b.status === 'PENDING' ? (
                       <span className="text-xs">
                         <span className="font-semibold text-danger">Needs a Pandit</span>

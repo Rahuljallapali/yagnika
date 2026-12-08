@@ -3,6 +3,14 @@ import '../global.css';
 
 import { Cinzel_500Medium } from '@expo-google-fonts/cinzel/500Medium';
 import { Cinzel_700Bold } from '@expo-google-fonts/cinzel/700Bold';
+import { NotoSansDevanagari_400Regular } from '@expo-google-fonts/noto-sans-devanagari/400Regular';
+import { NotoSansDevanagari_500Medium } from '@expo-google-fonts/noto-sans-devanagari/500Medium';
+import { NotoSansDevanagari_600SemiBold } from '@expo-google-fonts/noto-sans-devanagari/600SemiBold';
+import { NotoSansDevanagari_700Bold } from '@expo-google-fonts/noto-sans-devanagari/700Bold';
+import { NotoSansTelugu_400Regular } from '@expo-google-fonts/noto-sans-telugu/400Regular';
+import { NotoSansTelugu_500Medium } from '@expo-google-fonts/noto-sans-telugu/500Medium';
+import { NotoSansTelugu_600SemiBold } from '@expo-google-fonts/noto-sans-telugu/600SemiBold';
+import { NotoSansTelugu_700Bold } from '@expo-google-fonts/noto-sans-telugu/700Bold';
 import { PlayfairDisplay_400Regular_Italic } from '@expo-google-fonts/playfair-display/400Regular_Italic';
 import { PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display/700Bold';
 import { PlusJakartaSans_400Regular } from '@expo-google-fonts/plus-jakarta-sans/400Regular';
@@ -19,9 +27,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AnimatedSplash } from '@/components/brand/AnimatedSplash';
 import { ConfigMissing } from '@/components/ConfigMissing';
+import { LanguageSync } from '@/components/LanguageSync';
 import { isConfigured } from '@/lib/env';
 import { colors } from '@/lib/theme';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
+import { I18nProvider, useI18n } from '@/providers/I18nProvider';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -35,19 +45,31 @@ export default function RootLayout() {
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
+    // Telugu / Hindi text (see components/ui/AppText.tsx)
+    NotoSansTelugu_400Regular,
+    NotoSansTelugu_500Medium,
+    NotoSansTelugu_600SemiBold,
+    NotoSansTelugu_700Bold,
+    NotoSansDevanagari_400Regular,
+    NotoSansDevanagari_500Medium,
+    NotoSansDevanagari_600SemiBold,
+    NotoSansDevanagari_700Bold,
   });
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.parchment }}>
       <SafeAreaProvider>
         <StatusBar style="dark" />
-        {isConfigured ? (
-          <AuthProvider>
-            <RootNavigator fontsReady={fontsLoaded || !!fontError} />
-          </AuthProvider>
-        ) : (
-          <ConfigMissing />
-        )}
+        <I18nProvider>
+          {isConfigured ? (
+            <AuthProvider>
+              <LanguageSync />
+              <RootNavigator fontsReady={fontsLoaded || !!fontError} />
+            </AuthProvider>
+          ) : (
+            <ConfigMissing />
+          )}
+        </I18nProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -55,6 +77,7 @@ export default function RootLayout() {
 
 function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
   const { initialized, session, profile } = useAuth();
+  const { ready: languageReady } = useI18n();
   const [splashDone, setSplashDone] = useState(false);
   const onSplashFinished = useCallback(() => setSplashDone(true), []);
   const role = profile?.role ?? null;
@@ -69,6 +92,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
           animation: 'slide_from_right',
         }}>
         <Stack.Screen name="index" options={{ animation: 'fade' }} />
+        <Stack.Screen name="language" options={{ animation: 'fade' }} />
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
         </Stack.Protected>
@@ -84,7 +108,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
         <Stack.Screen name="auth/callback" options={{ animation: 'none' }} />
         <Stack.Screen name="payment-complete" options={{ animation: 'none' }} />
       </Stack>
-      {!splashDone ? <AnimatedSplash ready={fontsReady && initialized} onFinished={onSplashFinished} /> : null}
+      {!splashDone ? <AnimatedSplash ready={fontsReady && initialized && languageReady} onFinished={onSplashFinished} /> : null}
     </>
   );
 }

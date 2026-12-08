@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ShieldCheck } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { Card } from '@/components/ui/Card';
+import { Text } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { OtpInput } from '@/components/ui/OtpInput';
 import { AppHeader, Screen } from '@/components/ui/Screen';
 import { Banner, BannerText } from '@/components/ui/States';
@@ -13,11 +14,13 @@ import { sendEmailOtp, sendPhoneOtp, verifyEmailOtp, verifyPhoneOtp } from '@/li
 import { authErrorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 import { colors } from '@/lib/theme';
+import { useI18n } from '@/providers/I18nProvider';
 
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 30;
 
 export default function Verify() {
+  const { t, fmt } = useI18n();
   const { channel, target } = useLocalSearchParams<{ channel: 'email' | 'phone'; target: string }>();
   const [code, setCode] = useState('');
   const [verifying, setVerifying] = useState(false);
@@ -28,8 +31,8 @@ export default function Verify() {
 
   useEffect(() => {
     if (cooldown <= 0) return;
-    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
   }, [cooldown]);
 
   const verify = async (value: string) => {
@@ -65,7 +68,7 @@ export default function Verify() {
       else await sendEmailOtp(target);
       setCooldown(RESEND_SECONDS);
       submitted.current = '';
-      setNotice('A new code is on its way.');
+      setNotice(t.verify.newCode);
     } catch (e) {
       setError(authErrorMessage(e, channel === 'phone' ? 'phone' : 'email'));
     }
@@ -74,16 +77,14 @@ export default function Verify() {
   const display = channel === 'phone' ? `+91 ${target.slice(0, 5)} ${target.slice(5)}` : target;
 
   return (
-    <Screen header={<AppHeader title="Verify" fallback="/sign-in" />}>
+    <Screen header={<AppHeader title={t.verify.title} fallback="/sign-in" />}>
       <View className="items-center pt-6">
         <View className="h-16 w-16 items-center justify-center rounded-full bg-sand">
           <ShieldCheck size={30} color={colors.saffron} />
         </View>
-        <H2 className="mt-4 text-center">Enter your code</H2>
-        <Body className="mt-1 text-center text-sandalwood-soft">
-          We sent a {CODE_LENGTH}-digit code to{'\n'}
-          <Text className="font-body-bold text-sandalwood">{display}</Text>
-        </Body>
+        <H2 className="mt-4 text-center">{t.verify.heading}</H2>
+        <Body className="mt-1 text-center text-sandalwood-soft">{fmt(t.verify.sentTo, { n: CODE_LENGTH })}</Body>
+        <Text className="text-center font-body-bold text-[15px] text-sandalwood">{display}</Text>
       </View>
 
       <Card className="mt-6">
@@ -102,16 +103,14 @@ export default function Verify() {
             </Banner>
           </View>
         ) : null}
-        <Button title="Verify & continue" className="mt-5" loading={verifying} disabled={code.length !== CODE_LENGTH} onPress={() => void verify(code)} />
+        <Button title={t.auth.verify} className="mt-5" loading={verifying} disabled={code.length !== CODE_LENGTH} onPress={() => void verify(code)} />
         <Pressable disabled={cooldown > 0} onPress={() => void resend()} className="mt-4 items-center py-2" accessibilityRole="button">
           <Text className={cooldown > 0 ? 'font-body text-sm text-muted' : 'font-body-bold text-sm text-saffron-dark'}>
-            {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
+            {cooldown > 0 ? fmt(t.verify.resendIn, { s: cooldown }) : t.auth.resend}
           </Text>
         </Pressable>
       </Card>
-      {channel === 'email' ? (
-        <Body className="mt-4 text-center text-[13px] text-muted">Can’t find it? Check your spam or promotions folder.</Body>
-      ) : null}
+      {channel === 'email' ? <Body className="mt-4 text-center text-[13px] text-muted">{t.verify.spam}</Body> : null}
     </Screen>
   );
 }

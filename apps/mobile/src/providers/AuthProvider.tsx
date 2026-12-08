@@ -2,6 +2,8 @@ import type { Session } from '@supabase/supabase-js';
 import type { Profile } from '@yagnika/shared';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { dictionaries } from '@/i18n';
+import { getRuntimeLocale } from '@/i18n/runtime';
 import { fetchProfile } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
@@ -74,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((p) => {
         if (!active) return;
         setProfileState(p);
-        if (!p) setProfileError('Your profile could not be found. Please sign in again.');
+        if (!p) setProfileError(dictionaries[getRuntimeLocale()].app.profileMissing);
       })
       .catch((e) => {
         if (active) setProfileError(errorMessage(e));

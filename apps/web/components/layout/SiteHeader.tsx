@@ -9,7 +9,13 @@ function linksFor(role: string | null | undefined, n: Dictionary['nav']): NavLin
   const base: NavLink[] = [{ href: '/poojas', label: n.poojas }];
   switch (role) {
     case 'USER':
-      return [...base, { href: '/user', label: n.myBookings }, { href: '/user/orders', label: n.myOrders }, { href: '/user/profile', label: n.profile }];
+      return [
+        ...base,
+        { href: '/user', label: n.myBookings },
+        { href: '/user/history', label: n.history },
+        { href: '/user/orders', label: n.myOrders },
+        { href: '/user/profile', label: n.profile },
+      ];
     case 'PRIEST':
       return [
         { href: '/priest', label: n.leads },

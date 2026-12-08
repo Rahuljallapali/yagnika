@@ -2,11 +2,12 @@
 
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type FormEvent } from 'react';
-import { BadgeCheck, FileCheck2, LocateFixed, ShieldCheck, Upload } from 'lucide-react';
+import { FileCheck2, ShieldCheck, Upload } from 'lucide-react';
 import { INDIAN_LANGUAGES, normalizeIndianMobile, VEDIC_SHAKHAS, type Priest } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
 import { createClient } from '@/lib/supabase/client';
-import { useGeolocation } from '@/lib/geo';
+import { LocationField } from '@/components/map/LocationField';
+import { LegalAgree } from '@/components/legal/LegalAgree';
 import { cn } from '@/lib/utils';
 import { Alert, Spinner } from '@/components/ui/Feedback';
 import { AvatarUpload } from '@/components/media/AvatarUpload';
@@ -42,7 +43,6 @@ export function PriestProfileForm({
   const { t, fmt, err: errText } = useI18n();
   const F = t.priestForm;
   const supabase = createClient();
-  const geo = useGeolocation();
   const initialQ = splitQualification(priest?.vedic_qualification ?? null);
   const rejected = priest?.verification_status === 'REJECTED';
 
@@ -70,13 +70,6 @@ export function PriestProfileForm({
 
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
-  async function pin() {
-    const pt = await geo.locate();
-    if (pt) {
-      setLat(pt.lat);
-      setLng(pt.lng);
-    }
-  }
 
   function pickFile(f: File | null) {
     setError(null);
@@ -251,23 +244,20 @@ export function PriestProfileForm({
         <legend className="sr-only">{F.area}</legend>
         <h2 className="text-lg font-bold">{F.area}</h2>
         <TextField id="pp-city" label={F.city} value={city} onChange={setCity} autoComplete="address-level2" />
-        <div className="surface flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-          <div>
-            <p className="font-semibold text-sandalwood">{F.base}</p>
-            {lat !== null && lng !== null ? (
-              <p className="inline-flex items-center gap-1 text-success">
-                <BadgeCheck className="h-4 w-4" aria-hidden /> {fmt(F.baseSet, { lat: lat.toFixed(5), lng: lng.toFixed(5) })}
-              </p>
-            ) : (
-              <p className="text-muted">{F.baseRequired}</p>
-            )}
-            {geo.state.status === 'error' && <p className="mt-1 text-danger">{t.geo[geo.state.code]}</p>}
-          </div>
-          <button type="button" className="btn-outline btn-sm" onClick={pin} disabled={geo.state.status === 'locating'}>
-            {geo.state.status === 'locating' ? <Spinner /> : <LocateFixed className="h-4 w-4" aria-hidden />}
-            {lat !== null ? F.updateLocation : F.useLocation}
-          </button>
-        </div>
+        <LocationField
+          idPrefix="pp-pin"
+          title={F.base}
+          lat={lat}
+          lng={lng}
+          onChange={(a, b) => {
+            setLat(a);
+            setLng(b);
+          }}
+          onPlace={(s) => setCity((c) => (c.trim() ? c : (s.city ?? c)))}
+          radiusKm={radius}
+          required
+          emptyHint={F.baseRequired}
+        />
         <div>
           <label htmlFor="pp-radius" className="label flex justify-between">
             <span>{F.radius}</span>
@@ -314,7 +304,8 @@ export function PriestProfileForm({
       {error && <Alert tone="error">{error}</Alert>}
       {success && <Alert tone="success">{success}</Alert>}
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {mode === 'onboarding' && <LegalAgree className="flex-1" />}
         <button type="submit" className="btn-primary min-w-52" disabled={busy !== null}>
           {busy ? <Spinner label={busy} /> : mode === 'onboarding' ? F.saveContinue : F.saveProfile}
         </button>

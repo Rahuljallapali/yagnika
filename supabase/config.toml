@@ -18,7 +18,7 @@ major_version = 17
 enabled = true
 # seed.sql + seed_shop_prices.sql + seed_catalog_*.sql = production-safe catalog (run in this order);
 # seed_demo.sql = local demo accounts only
-sql_paths = ["./seed.sql", "./seed_shop_prices.sql", "./seed_catalog_poojas.sql", "./seed_catalog_samagri.sql", "./seed_demo.sql"]
+sql_paths = ["./seed.sql", "./seed_shop_prices.sql", "./seed_catalog_poojas.sql", "./seed_catalog_samagri.sql", "./seed_catalog_prices_2026_12.sql", "./seed_demo.sql"]
 
 [realtime]
 enabled = true
@@ -98,3 +98,6 @@ verify_jwt = false
 
 [functions.payment-return]
 verify_jwt = false
+
+[functions.admin-refund]
+verify_jwt = true

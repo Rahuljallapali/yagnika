@@ -68,6 +68,22 @@ export function createPaymentLink(input: {
   });
 }
 
+export interface RazorpayRefund {
+  id: string;
+  payment_id: string;
+  amount: number;
+  status: 'pending' | 'processed' | 'failed';
+}
+
+/** Refund part or all of a captured payment back to the original method ("normal" speed, 5–7 working days). */
+export function refundPayment(input: { razorpayPaymentId: string; amountPaise: number; notes: Record<string, string> }) {
+  return call<RazorpayRefund>(`/payments/${encodeURIComponent(input.razorpayPaymentId)}/refund`, {
+    amount: input.amountPaise,
+    speed: 'normal',
+    notes: input.notes,
+  });
+}
+
 const encoder = new TextEncoder();
 
 export async function hmacSha256Hex(secret: string, payload: string): Promise<string> {

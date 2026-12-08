@@ -18,14 +18,14 @@ import {
 import { usePoojaCart } from '@/lib/cart';
 import type { ChecklistItemInfo } from '@/lib/samagri';
 import { useI18n } from '@/lib/i18n/client';
-import { formatDurationL } from '@/lib/i18n/format';
+import { formatPoojaDurationL } from '@/lib/i18n/format';
 import { CartEditor } from '@/components/samagri/CartEditor';
 import { SamagriImage } from '@/components/media/SamagriImage';
 import { SamagriActions } from '@/components/pooja/SamagriActions';
 import { PriceBreakdown } from '@/components/pooja/PriceBreakdown';
 import { Ornament } from '@/components/brand/Ornament';
 
-type PoojaInfo = Pick<Pooja, 'id' | 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'duration_minutes' | 'base_dakshina'>;
+type PoojaInfo = Pick<Pooja, 'id' | 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'duration_minutes' | 'duration_max_minutes' | 'base_dakshina' | 'price_varies'>;
 type Settings = Pick<PlatformSettings, 'platform_fee' | 'advance_percent' | 'min_advance' | 'delivery_fee' | 'free_delivery_min'>;
 
 export function PoojaDetailClient({
@@ -184,7 +184,7 @@ export function PoojaDetailClient({
         <div className="card-arch sticky top-24 px-5 pt-7 pb-5">
           <p className="eyebrow">{t.pooja.yourCart}</p>
           <p className="mt-1 font-heading text-lg font-bold">{pooja.name}</p>
-          <p className="text-sm text-muted">{formatDurationL(pooja.duration_minutes, locale)}</p>
+          <p className="text-sm text-muted">{formatPoojaDurationL(pooja, locale)}</p>
           <dl className="mt-4 space-y-1.5 text-sm">
             <div className="flex justify-between">
               <dt className="text-sandalwood-soft">{t.pooja.samagriItems}</dt>

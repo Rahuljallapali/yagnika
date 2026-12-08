@@ -4,7 +4,9 @@ import {
   formatDateTimeIST,
   formatINR,
   PAYMENT_PURPOSE_LABEL,
+  type AdminOfferStats,
   type Booking,
+  type Refund,
   type Payment,
   type PaymentMethod,
   type PaymentPurpose,
@@ -29,6 +31,14 @@ type PaymentRow = Payment & {
 };
 type RefundRow = Booking & { poojas: { name: string } | null; profiles: { full_name: string | null; email: string | null; phone: string | null } | null };
 
+type RefundLogRow = Refund & {
+  devotee: { full_name: string | null; email: string | null } | null;
+  creator: { full_name: string | null } | null;
+  bookings: { id: string; booking_code: string } | null;
+  samagri_orders: { id: string; order_code: string } | null;
+};
+const REFUND_TONE: Record<Refund['status'], 'done' | 'waiting' | 'cancelled' | 'neutral'> = { PROCESSED: 'done', PENDING: 'waiting', FAILED: 'cancelled', MANUAL: 'neutral' };
+
 type SP = { purpose?: string; status?: string; method?: string; from?: string; to?: string };
 
 const statusTone = (s: PaymentStatus) => (s === 'CAPTURED' ? 'done' : s === 'FAILED' ? 'cancelled' : s === 'REFUNDED' ? 'neutral' : 'waiting');
@@ -48,7 +58,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   if (sp.from && /^\d{4}-\d{2}-\d{2}$/.test(sp.from)) q = q.gte('created_at', new Date(`${sp.from}T00:00:00+05:30`).toISOString());
   if (sp.to && /^\d{4}-\d{2}-\d{2}$/.test(sp.to)) q = q.lt('created_at', new Date(new Date(`${sp.to}T00:00:00+05:30`).getTime() + 86400000).toISOString());
 
-  const [{ data: payments, error }, { data: refunds, error: refundErr }] = await Promise.all([
+  const [{ data: payments, error }, { data: refunds, error: refundErr }, { data: offerStats }, { data: refundLog }] = await Promise.all([
     q,
     supabase
       .from('bookings')
@@ -57,7 +67,15 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       .gt('amount_paid', 0)
       .is('refunded_at', null)
       .order('cancelled_at', { ascending: false }),
+    supabase.rpc('admin_offer_stats'),
+    supabase
+      .from('refunds')
+      .select('*, devotee:profiles!refunds_user_id_fkey(full_name, email), creator:profiles!refunds_created_by_fkey(full_name), bookings(id, booking_code), samagri_orders(id, order_code)')
+      .order('created_at', { ascending: false })
+      .limit(200),
   ]);
+  const refundRowsAll = (refundLog ?? []) as unknown as RefundLogRow[];
+  const offerDiscounts = ((offerStats ?? []) as AdminOfferStats[]).reduce((n, s) => n + s.discount_total, 0);
   if (error) throw new Error(`Could not load payments: ${error.message}`);
   if (refundErr) throw new Error(`Could not load refunds: ${refundErr.message}`);
 
@@ -71,6 +89,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     { label: 'Cash recorded', value: formatINR(sum(captured.filter((p) => p.method === 'CASH'))) },
     { label: 'Pending / created', value: formatINR(sum(rows.filter((p) => p.status === 'CREATED'))), sub: `${rows.filter((p) => p.status === 'CREATED').length} payments` },
     { label: 'Failed', value: String(rows.filter((p) => p.status === 'FAILED').length) },
+    { label: 'Offer discounts', value: formatINR(offerDiscounts), sub: 'All time, borne by Yagnika', href: '/admin/offers' },
   ];
   const refundTotal = refundRows.reduce((n, b) => n + b.amount_paid, 0);
 
@@ -132,14 +151,25 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         </div>
       </form>
 
-      <dl className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-5">
-        {totals.map((t) => (
-          <div key={t.label} className="card px-4 py-3">
-            <dt className="text-xs font-semibold text-muted">{t.label}</dt>
-            <dd className="mt-1 font-heading text-lg font-bold text-sandalwood">{t.value}</dd>
-            {t.sub && <dd className="text-[11px] text-muted">{t.sub}</dd>}
-          </div>
-        ))}
+      <dl className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {totals.map((t) => {
+          const body = (
+            <>
+              <dt className="text-xs font-semibold text-muted">{t.label}</dt>
+              <dd className="mt-1 font-heading text-lg font-bold text-sandalwood">{t.value}</dd>
+              {t.sub && <dd className="text-[11px] text-muted">{t.sub}</dd>}
+            </>
+          );
+          return 'href' in t && t.href ? (
+            <Link key={t.label} href={t.href} className="card px-4 py-3 hover:border-saffron">
+              {body}
+            </Link>
+          ) : (
+            <div key={t.label} className="card px-4 py-3">
+              {body}
+            </div>
+          );
+        })}
       </dl>
       {rows.length === LIMIT && <p className="mt-2 text-xs text-muted">Showing the latest {LIMIT} payments — narrow the filters to see older ones. Totals cover the rows shown.</p>}
 
@@ -182,6 +212,70 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           </tbody>
         </table>
       </div>
+
+      <section id="refund-log" aria-labelledby="rlog-h" className="mt-12 scroll-mt-24">
+        <h2 id="rlog-h" className="text-xl font-bold">
+          Refunds
+        </h2>
+        <p className="mt-1 text-sm text-muted">
+          Every refund issued — through Razorpay (PENDING until Razorpay confirms, then PROCESSED) or recorded manually. FAILED ones were released and can be retried from the booking / order.
+        </p>
+        <div className="card mt-4 overflow-x-auto">
+          <table className="w-full min-w-[900px] text-left text-sm">
+            <thead className="bg-sand/60 text-xs tracking-wider text-gold-deep uppercase">
+              <tr>
+                <th className="px-4 py-3">When</th>
+                <th className="px-4 py-3">For</th>
+                <th className="px-4 py-3">Devotee / Pandit</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Razorpay refund</th>
+                <th className="px-4 py-3">By</th>
+                <th className="px-4 py-3 text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {refundRowsAll.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-4 py-6 text-center text-muted">
+                    No refunds yet.
+                  </td>
+                </tr>
+              )}
+              {refundRowsAll.map((r) => (
+                <tr key={r.id} className="hover:bg-sand/30">
+                  <td className="px-4 py-2.5 whitespace-nowrap">{formatDateTimeIST(r.created_at)}</td>
+                  <td className="px-4 py-2.5">
+                    {r.kind === 'BOOKING' && r.bookings ? (
+                      <Link href={`/admin/bookings/${r.bookings.id}`} className="font-mono text-xs text-saffron hover:underline">
+                        {r.bookings.booking_code}
+                      </Link>
+                    ) : r.kind === 'ORDER' && r.samagri_orders ? (
+                      <Link href="/admin/orders?status=ALL" className="font-mono text-xs text-saffron hover:underline">
+                        {r.samagri_orders.order_code}
+                      </Link>
+                    ) : r.kind === 'ONBOARDING' ? (
+                      <Link href={`/admin/pandits/${r.user_id}`} className="text-xs text-saffron hover:underline">
+                        Joining fee
+                      </Link>
+                    ) : (
+                      '—'
+                    )}
+                    {r.reason && <span className="block max-w-56 truncate text-[11px] text-muted">{r.reason}</span>}
+                  </td>
+                  <td className="px-4 py-2.5">{r.devotee?.full_name ?? r.devotee?.email ?? '—'}</td>
+                  <td className="px-4 py-2.5">
+                    <StatusBadge tone={REFUND_TONE[r.status]}>{r.status}</StatusBadge>
+                    {r.error && <span className="block max-w-48 truncate text-[11px] text-danger">{r.error}</span>}
+                  </td>
+                  <td className="px-4 py-2.5 font-mono text-[11px] text-muted">{r.razorpay_refund_id ?? '—'}</td>
+                  <td className="px-4 py-2.5 text-xs">{r.creator?.full_name ?? 'System'}</td>
+                  <td className="px-4 py-2.5 text-right font-semibold">{formatINR(r.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <section id="refunds" aria-labelledby="ref-h" className="mt-12 scroll-mt-24">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

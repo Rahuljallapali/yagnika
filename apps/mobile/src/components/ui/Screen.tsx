@@ -1,13 +1,15 @@
 import { router, type Href } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LogoMark } from '../brand/Logo';
+import { Text } from './AppText';
 import { Mandala } from '../brand/Mandala';
 import { haptic } from '@/lib/haptics';
 import { colors, fontFamily } from '@/lib/theme';
+import { useI18n } from '@/providers/I18nProvider';
 
 interface ScreenProps {
   children: ReactNode;
@@ -86,12 +88,13 @@ interface HeaderProps {
 }
 
 export function AppHeader({ title, subtitle, back = true, fallback = '/', right, logo }: HeaderProps) {
+  const { t } = useI18n();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, minHeight: 56 }}>
       {back ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Go back"
+          accessibilityLabel={t.app.goBack}
           hitSlop={10}
           onPress={() => {
             haptic.tap();

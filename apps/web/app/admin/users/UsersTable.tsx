@@ -114,7 +114,7 @@ export function UsersTable({ users, meId }: { users: AdminUserRow[]; meId: strin
                   <td className="px-4 py-2.5">
                     {p.role ? (
                       p.role === 'PRIEST' ? (
-                        <Link href={`/admin/priests?id=${p.id}`} className="font-medium text-saffron hover:underline">
+                        <Link href={`/admin/pandits/${p.id}`} className="font-medium text-saffron hover:underline">
                           Pandit
                         </Link>
                       ) : (

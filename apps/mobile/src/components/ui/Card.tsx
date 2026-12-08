@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
-import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { Text } from './AppText';
 
 import { cn } from './Text';
 import { haptic } from '@/lib/haptics';
@@ -121,13 +123,26 @@ export function Segmented<T extends string>({
 }
 
 /** Two-column label/value row used in summaries and price breakdowns. */
-export function Row({ label, value, strong, muted }: { label: string; value: string; strong?: boolean; muted?: boolean }) {
+export function Row({
+  label,
+  value,
+  strong,
+  muted,
+  tone,
+}: {
+  label: string;
+  value: string;
+  strong?: boolean;
+  muted?: boolean;
+  tone?: 'success' | 'danger' | 'accent';
+}) {
+  const toneClass = tone === 'success' ? 'text-success' : tone === 'danger' ? 'text-danger' : tone === 'accent' ? 'text-saffron-dark' : null;
   return (
     <View className="flex-row items-center justify-between py-1.5">
-      <Text className={cn('flex-1 pr-3 text-[14px]', strong ? 'font-body-bold text-sandalwood' : 'font-body text-ink', muted && 'text-muted')}>
+      <Text className={cn('flex-1 pr-3 text-[14px]', strong ? 'font-body-bold text-sandalwood' : 'font-body text-ink', muted && 'text-muted', toneClass)}>
         {label}
       </Text>
-      <Text className={cn('text-[14px]', strong ? 'font-body-bold text-sandalwood' : 'font-body-semibold text-ink', muted && 'text-muted')}>
+      <Text className={cn('text-[14px]', strong ? 'font-body-bold text-sandalwood' : 'font-body-semibold text-ink', muted && 'text-muted', toneClass)}>
         {value}
       </Text>
     </View>

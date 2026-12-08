@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { ArrowRight, BadgeCheck, CalendarClock, MapPinned, PackageCheck, ShieldCheck, Sparkles } from 'lucide-react';
 import { brand, localized, todayIST } from '@yagnika/shared';
-import { getActivePoojas, getCategories } from '@/lib/data';
+import { getActivePoojas, getCategories, getPublicOffers } from '@/lib/data';
+import { offersFor } from '@/lib/offers';
+import { OfferCards } from '@/components/offers/OfferCards';
 import { defaultLocation } from '@/lib/location';
 import { getI18n } from '@/lib/i18n/server';
 import { LogoMark } from '@/components/brand/Logo';
@@ -10,9 +12,12 @@ import { Diya } from '@/components/brand/Diya';
 import { PanchangWidget } from '@/components/panchang/PanchangWidget';
 import { PoojaCard } from '@/components/pooja/PoojaCard';
 
+const nowMs = () => Date.now();
+
 export default async function HomePage() {
   const { locale, t, plural } = await getI18n();
-  const [poojas, categories, loc] = await Promise.all([getActivePoojas(), getCategories(), defaultLocation(t.panchang.newDelhi)]);
+  const [poojas, categories, loc, allOffers] = await Promise.all([getActivePoojas(), getCategories(), defaultLocation(t.panchang.newDelhi), getPublicOffers()]);
+  const offers = offersFor(allOffers, null, null, nowMs()).slice(0, 6);
   const featured = poojas.slice(0, 6);
   const countByCategory = new Map<string, number>();
   for (const p of poojas) countByCategory.set(p.category_id, (countByCategory.get(p.category_id) ?? 0) + 1);
@@ -62,6 +67,12 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {offers.length > 0 && (
+        <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
+          <OfferCards offers={offers} />
+        </div>
+      )}
 
       {/* Panchang */}
       <section id="panchang" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6">

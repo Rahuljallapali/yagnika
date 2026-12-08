@@ -2,16 +2,33 @@
 
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { ArrowRight, Ban, CheckCircle2, MapPin, Search, Shuffle, Star, UserMinus, UserPlus, Users, XCircle } from 'lucide-react';
-import { friendlyError, type AdminBookingCandidate, type AssignmentMode, type Booking, type BookingStatus } from '@yagnika/shared';
+import { ArrowRight, Ban, CheckCircle2, IndianRupee, MapPin, Search, Shuffle, Star, UserMinus, UserPlus, Users, XCircle } from 'lucide-react';
+import { formatINR, friendlyError, type AdminBookingCandidate, type AssignmentMode, type Booking, type BookingStatus } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Alert, Spinner } from '@/components/ui/Feedback';
 import { PriestAvatar } from '@/components/priest/PriestCard';
 
-type B = Pick<Booking, 'id' | 'booking_code' | 'status' | 'priest_id' | 'requested_priest_id' | 'scheduled_start' | 'scheduled_end' | 'amount_paid'> & {
+type B = Pick<
+  Booking,
+  | 'id'
+  | 'booking_code'
+  | 'status'
+  | 'priest_id'
+  | 'requested_priest_id'
+  | 'scheduled_start'
+  | 'scheduled_end'
+  | 'amount_paid'
+  | 'dakshina_amount'
+  | 'samagri_amount'
+  | 'platform_fee'
+  | 'discount_amount'
+  | 'total_amount'
+> & {
   assignment_mode: AssignmentMode;
+  /** The pooja's Dakshina is a starting price — the final amount is set here */
+  price_varies: boolean;
 };
 
 const NEXT_STATUSES: Partial<Record<BookingStatus, { to: BookingStatus; label: string; hint: string }[]>> = {
@@ -27,7 +44,7 @@ const NEXT_STATUSES: Partial<Record<BookingStatus, { to: BookingStatus; label: s
   IN_PROGRESS: [{ to: 'COMPLETED', label: 'Pooja is complete', hint: 'Marks it done; the devotee is invited to review and offer Dakshina.' }],
 };
 
-type Dialog = 'assign' | 'unassign' | 'advance' | 'cancel' | null;
+type Dialog = 'assign' | 'unassign' | 'advance' | 'cancel' | 'dakshina' | null;
 const nowMs = () => Date.now();
 
 /** Admin control of one booking: assign / reassign / release / auto-match / move forward / cancel. */
@@ -50,6 +67,10 @@ export function BookingActions({ booking: b, priestName, requestedName }: { book
   const [autoMatch, setAutoMatch] = useState(true);
   const [target, setTarget] = useState<BookingStatus | null>(null);
   const [reason, setReason] = useState('');
+  const [dakshina, setDakshina] = useState('');
+  const canSetDakshina = b.status !== 'COMPLETED' && b.status !== 'CANCELLED';
+  const newDakshina = Number(dakshina);
+  const newTotal = Number.isInteger(newDakshina) && newDakshina > 0 ? Math.max(0, newDakshina + b.samagri_amount + b.platform_fee - b.discount_amount) : null;
 
   const slotOpen = Date.parse(b.scheduled_end) > nowMs();
   const canAssign = (b.status === 'PENDING' || b.status === 'ACCEPTED' || b.status === 'PRIEST_EN_ROUTE') && slotOpen;
@@ -66,6 +87,7 @@ export function BookingActions({ booking: b, priestName, requestedName }: { book
     setConflict(false);
     setAutoMatch(true);
     setTarget(nextOptions[0]?.to ?? null);
+    setDakshina(String(b.dakshina_amount));
     setDialog(d);
     if (d === 'assign') void loadCandidates();
   }
@@ -143,6 +165,18 @@ export function BookingActions({ booking: b, priestName, requestedName }: { book
     done(`${b.booking_code} moved to “${nextOptions.find((o) => o.to === target)?.label ?? target}”.`);
   }
 
+  async function saveDakshina() {
+    if (newTotal === null) return setError('Enter the Dakshina in whole rupees.');
+    if (newTotal < b.amount_paid) return setError(`The new total (${formatINR(newTotal)}) would be less than the ${formatINR(b.amount_paid)} already paid.`);
+    setBusy('dakshina');
+    setError(null);
+    const { data, error: err } = await supabase.rpc('admin_set_booking_dakshina', { p_booking_id: b.id, p_dakshina: newDakshina, p_note: note.trim() || null });
+    setBusy(null);
+    if (err) return setError(friendlyError(err));
+    const after = data as Booking;
+    done(`Dakshina set to ${formatINR(after.dakshina_amount)}. New total ${formatINR(after.total_amount)}; balance due ${formatINR(Math.max(0, after.total_amount - after.amount_paid))}. The devotee and Pandit see it live.`);
+  }
+
   async function cancel() {
     setBusy('cancel');
     setError(null);
@@ -187,6 +221,12 @@ export function BookingActions({ booking: b, priestName, requestedName }: { book
           {notice.text}
         </Alert>
       )}
+      {b.price_varies && canSetDakshina && (
+        <Alert tone="warning" className="mt-4" title="Price varies for this pooja">
+          {formatINR(b.dakshina_amount)} is the starting Dakshina. Once the Pandit has confirmed the rituals with the devotee, set the final Dakshina so the
+          balance is settled before the pooja.
+        </Alert>
+      )}
       {!slotOpen && (b.status === 'PENDING' || b.status === 'ACCEPTED' || b.status === 'PRIEST_EN_ROUTE') && (
         <Alert tone="warning" className="mt-4">
           This booking’s time slot has passed, so it can no longer be assigned. Move it forward if the pooja happened, or cancel it.
@@ -212,6 +252,11 @@ export function BookingActions({ booking: b, priestName, requestedName }: { book
         {nextOptions.length > 0 && (
           <button type="button" className="btn-outline btn-sm" onClick={() => open('advance')}>
             <ArrowRight className="h-4 w-4" aria-hidden /> Move forward
+          </button>
+        )}
+        {canSetDakshina && (
+          <button type="button" className={b.price_varies ? 'btn-secondary btn-sm' : 'btn-outline btn-sm'} onClick={() => open('dakshina')}>
+            <IndianRupee className="h-4 w-4" aria-hidden /> Set final Dakshina
           </button>
         )}
         {canCancel && (
@@ -407,6 +452,63 @@ export function BookingActions({ booking: b, priestName, requestedName }: { book
             {error}
           </Alert>
         )}
+      </Modal>
+
+      {/* Final dakshina */}
+      <Modal
+        open={dialog === 'dakshina'}
+        onClose={() => setDialog(null)}
+        title={`Final Dakshina · ${b.booking_code}`}
+        size="sm"
+        footer={
+          <>
+            <button type="button" className="btn-ghost" onClick={() => setDialog(null)}>
+              Cancel
+            </button>
+            <button type="button" className="btn-primary" onClick={saveDakshina} disabled={busy !== null || newTotal === null}>
+              {busy === 'dakshina' ? <Spinner /> : <CheckCircle2 className="h-4 w-4" aria-hidden />} Save Dakshina
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4 text-sm">
+          <p className="text-sandalwood-soft">
+            The Dakshina goes to the Pandit in full. The booking total and payment status are recalculated; the total can’t go below what the devotee has already paid.
+          </p>
+          <div>
+            <label htmlFor="dk-amt" className="label">
+              Final Dakshina (₹)
+            </label>
+            <input id="dk-amt" inputMode="numeric" className="input" value={dakshina} onChange={(e) => setDakshina(e.target.value.replace(/\D/g, '').slice(0, 7))} autoFocus />
+          </div>
+          <dl className="grid grid-cols-2 gap-2 rounded-xl bg-sand/60 p-3">
+            <div>
+              <dt className="text-[11px] font-semibold tracking-wide text-gold-deep uppercase">Now</dt>
+              <dd>Dakshina {formatINR(b.dakshina_amount)}</dd>
+              <dd>Total {formatINR(b.total_amount)}</dd>
+              <dd>Balance {formatINR(Math.max(0, b.total_amount - b.amount_paid))}</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] font-semibold tracking-wide text-gold-deep uppercase">After</dt>
+              <dd>Dakshina {newTotal === null ? '—' : formatINR(newDakshina)}</dd>
+              <dd className="font-semibold">Total {newTotal === null ? '—' : formatINR(newTotal)}</dd>
+              <dd className={cn(newTotal !== null && newTotal < b.amount_paid && 'font-semibold text-danger')}>
+                Balance {newTotal === null ? '—' : newTotal < b.amount_paid ? 'below amount paid' : formatINR(newTotal - b.amount_paid)}
+              </dd>
+            </div>
+          </dl>
+          <p className="text-xs text-muted">
+            Paid so far {formatINR(b.amount_paid)}
+            {b.discount_amount > 0 ? ` · offer discount ${formatINR(b.discount_amount)} stays` : ''}.
+          </p>
+          <div>
+            <label htmlFor="dk-note" className="label">
+              Note <span className="font-normal text-muted">(optional)</span>
+            </label>
+            <input id="dk-note" className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Navagraha + Rudra homam confirmed by Pandit" />
+          </div>
+          {error && <Alert tone="error">{error}</Alert>}
+        </div>
       </Modal>
 
       {/* Cancel */}

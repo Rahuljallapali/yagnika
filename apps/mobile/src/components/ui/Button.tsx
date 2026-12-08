@@ -1,5 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+
+import { Text } from './AppText';
 
 import { cn } from './Text';
 import { haptic } from '@/lib/haptics';

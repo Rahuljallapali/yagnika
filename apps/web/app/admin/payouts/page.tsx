@@ -6,7 +6,8 @@ import { PayoutsManager, type PayoutRow } from './PayoutsManager';
 
 export const metadata: Metadata = { title: 'Pandit payouts' };
 
-export default async function AdminPayoutsPage() {
+export default async function AdminPayoutsPage({ searchParams }: { searchParams: Promise<{ priest?: string }> }) {
+  const sp = await searchParams;
   const { supabase } = await requireRole(['ADMIN'], '/admin/payouts');
   const [{ data: balances, error }, { data: payouts, error: payoutErr }, { data: priests, error: priestErr }] = await Promise.all([
     supabase.rpc('admin_priest_balances'),
@@ -33,6 +34,7 @@ export default async function AdminPayoutsPage() {
         balances={(balances ?? []) as PriestBalance[]}
         payouts={(payouts ?? []) as unknown as (PriestPayout & PayoutRow)[]}
         priests={(priests ?? []) as { id: string; full_name: string; base_city: string }[]}
+        recordFor={sp.priest && /^[0-9a-f-]{36}$/i.test(sp.priest) ? sp.priest : null}
       />
     </div>
   );

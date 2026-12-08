@@ -1,4 +1,6 @@
-import { Text, type TextProps } from 'react-native';
+import type { TextProps } from 'react-native';
+
+import { Text } from './AppText';
 
 export const cn = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ');
 

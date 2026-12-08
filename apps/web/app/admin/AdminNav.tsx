@@ -3,10 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  BadgePercent,
   BookOpenCheck,
   Boxes,
   CalendarCheck,
+  ClipboardList,
   History,
+  LineChart,
   LayoutDashboard,
   ListChecks,
   MessageSquareWarning,
@@ -40,7 +43,10 @@ const GROUPS = [
   {
     label: 'Money',
     links: [
+      { href: '/admin/reports', label: 'Reports', Icon: LineChart },
+      { href: '/admin/pandits-report', label: 'Pandit report', Icon: ClipboardList },
       { href: '/admin/payouts', label: 'Pandit payouts', Icon: Wallet },
+      { href: '/admin/offers', label: 'Offers & coupons', Icon: BadgePercent },
       { href: '/admin/transactions', label: 'Transactions', Icon: ReceiptIndianRupee },
     ],
   },

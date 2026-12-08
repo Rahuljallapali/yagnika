@@ -1,14 +1,13 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { BadgeCheck, Home, LocateFixed, ShieldCheck } from 'lucide-react';
+import { Home, ShieldCheck } from 'lucide-react';
 import { isValidPincode, normalizeIndianMobile, type Address } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
 import type { Dictionary } from '@/lib/i18n/dictionaries';
 import { createClient } from '@/lib/supabase/client';
-import { useGeolocation } from '@/lib/geo';
 import { cn } from '@/lib/utils';
-import { Spinner } from '@/components/ui/Feedback';
+import { fillEmpty, LocationField } from '@/components/map/LocationField';
 
 export interface AddressValue {
   label: string;
@@ -68,7 +67,6 @@ export function useAddressPicker({
     lng: null,
   });
   const [save, setSave] = useState(true);
-  const geo = useGeolocation();
 
   const address: AddressValue | null = useMemo(() => {
     if (mode === 'saved') {
@@ -109,11 +107,6 @@ export function useAddressPicker({
     setMode('saved');
     setSave(false);
     return null;
-  }
-
-  async function pin() {
-    const pt = await geo.locate();
-    if (pt) setForm((f) => ({ ...f, lat: pt.lat, lng: pt.lng }));
   }
 
   const hintLine = (id?: string) =>
@@ -194,25 +187,20 @@ export function useAddressPicker({
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="surface flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-            <div>
-              <p className="font-semibold text-sandalwood">
+          <LocationField
+            idPrefix="ap-pin"
+            title={
+              <>
                 {A.pin} {requireLocation ? '' : <span className="font-normal text-muted">{t.common.optionalParen}</span>}
-              </p>
-              {form.lat != null && form.lng != null ? (
-                <p className="inline-flex items-center gap-1 text-success">
-                  <BadgeCheck className="h-4 w-4" aria-hidden /> {fmt(A.pinned, { lat: form.lat.toFixed(5), lng: form.lng.toFixed(5) })}
-                </p>
-              ) : (
-                <p className="text-muted">{requireLocation ? A.required : A.pinOptional}</p>
-              )}
-              {geo.state.status === 'error' && <p className="mt-1 text-danger">{t.geo[geo.state.code]}</p>}
-            </div>
-            <button type="button" className="btn-outline btn-sm" onClick={pin} disabled={geo.state.status === 'locating'}>
-              {geo.state.status === 'locating' ? <Spinner /> : <LocateFixed className="h-4 w-4" aria-hidden />}
-              {form.lat != null ? A.repin : A.useLocation}
-            </button>
-          </div>
+              </>
+            }
+            lat={form.lat}
+            lng={form.lng}
+            onChange={(lat, lng) => setForm((f) => ({ ...f, lat, lng }))}
+            onPlace={(s) => setForm((f) => fillEmpty(f, s))}
+            required={requireLocation}
+            emptyHint={requireLocation ? A.required : A.pinOptional}
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             {field('contact_name', A.contactName, { autoComplete: 'name' })}
             {field(

@@ -1,24 +1,31 @@
-import type { Lead } from '@yagnika/shared';
+import { localized, type Lead } from '@yagnika/shared';
 import { router, useFocusEffect } from 'expo-router';
-import { Radar } from 'lucide-react-native';
+import { Camera, Radar } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Alert, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, Switch, View } from 'react-native';
 
 import { LeadCard } from '@/components/LeadCard';
 import { Diya } from '@/components/brand/Diya';
+import { Text } from '@/components/ui/AppText';
 import { AppHeader, Screen } from '@/components/ui/Screen';
 import { Banner, BannerText, EmptyState, ErrorView, LoadingView } from '@/components/ui/States';
 import { Caption, Overline } from '@/components/ui/Text';
 import { useAsync } from '@/hooks/useAsync';
+import { useCatalog } from '@/hooks/useCatalog';
 import { useRealtime } from '@/hooks/useRealtime';
 import { acceptBooking, declineBooking, fetchNearbyLeads, setPriestAvailability } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 import { colors } from '@/lib/theme';
+import { useAuth } from '@/providers/AuthProvider';
+import { useI18n } from '@/providers/I18nProvider';
 import { usePriest } from '@/providers/PriestProvider';
 
 export default function LeadsRadar() {
+  const { t, fmt, locale } = useI18n();
+  const { profile } = useAuth();
   const { priest, setPriest } = usePriest();
+  const catalog = useCatalog();
   const { data, error, loading, refreshing, reload, setData } = useAsync(fetchNearbyLeads, []);
   const [busy, setBusy] = useState<{ id: string; kind: 'accept' | 'decline' } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -37,6 +44,7 @@ export default function LeadsRadar() {
     pingTimer.current = setTimeout(() => void reload({ silent: true }), 400);
   });
 
+  const poojaBySlug = useMemo(() => new Map((catalog.data?.poojas ?? []).map((p) => [p.slug, p])), [catalog.data]);
   const { direct, nearby } = useMemo(() => {
     const all = data ?? [];
     return { direct: all.filter((l) => l.is_direct_request), nearby: all.filter((l) => !l.is_direct_request) };
@@ -60,10 +68,11 @@ export default function LeadsRadar() {
   };
 
   const decline = (lead: Lead) => {
-    Alert.alert('Decline this request?', `${lead.pooja_name} in ${lead.locality}. It will no longer appear in your leads.`, [
-      { text: 'Keep', style: 'cancel' },
+    const pooja = poojaBySlug.get(lead.pooja_slug);
+    Alert.alert(t.leadsApp.declineTitle, fmt(t.leadsApp.declineText, { pooja: pooja ? localized(pooja, 'name', locale) : lead.pooja_name, area: lead.locality }), [
+      { text: t.app.keep, style: 'cancel' },
       {
-        text: 'Decline',
+        text: t.priest.decline,
         style: 'destructive',
         onPress: async () => {
           setBusy({ id: lead.booking_id, kind: 'decline' });
@@ -86,8 +95,7 @@ export default function LeadsRadar() {
     setToggling(true);
     setActionError(null);
     try {
-      const row = await setPriestAvailability(next);
-      setPriest(row);
+      setPriest(await setPriestAvailability(next));
       haptic.success();
     } catch (e) {
       setActionError(errorMessage(e));
@@ -102,6 +110,7 @@ export default function LeadsRadar() {
     <LeadCard
       key={l.booking_id}
       lead={l}
+      pooja={poojaBySlug.get(l.pooja_slug) ?? null}
       busy={busy?.id === l.booking_id ? busy.kind : null}
       onAccept={() => void accept(l)}
       onDecline={() => decline(l)}
@@ -113,14 +122,14 @@ export default function LeadsRadar() {
       inTabs
       header={
         <AppHeader
-          title="Leads Radar"
-          subtitle={`${priest?.base_city ?? ''} · ${priest?.service_radius_km ?? ''} km radius`}
+          title={t.leadsApp.title}
+          subtitle={fmt(t.leadsApp.subtitle, { city: priest?.base_city ?? '', km: priest?.service_radius_km ?? '' })}
           back={false}
           logo
           right={
             <View className="flex-row items-center gap-1.5">
               <Text className="font-body-semibold text-xs" style={{ color: available ? colors.success : colors.muted }}>
-                {available ? 'Available' : 'Away'}
+                {available ? t.priest.available : t.leadsApp.away}
               </Text>
               <Switch
                 value={available}
@@ -137,9 +146,7 @@ export default function LeadsRadar() {
       onRefresh={() => void reload()}>
       {!available ? (
         <Banner tone="warn">
-          <BannerText tone="warn">
-            You are marked Away — devotees can’t pick you and Auto-Assign skips you. You can still accept open requests below.
-          </BannerText>
+          <BannerText tone="warn">{t.leadsApp.awayBanner}</BannerText>
         </Banner>
       ) : null}
       {actionError ? (
@@ -147,33 +154,40 @@ export default function LeadsRadar() {
           <BannerText tone="error">{actionError}</BannerText>
         </Banner>
       ) : null}
+      {!profile?.avatar_url ? (
+        <Pressable onPress={() => router.push('/account')} className="mb-3 flex-row items-center gap-2 rounded-xl border border-gold/50 bg-sand px-3.5 py-3 active:opacity-80">
+          <Camera size={16} color={colors.saffronDark} />
+          <Text className="flex-1 font-body text-[13px] leading-5 text-sandalwood">{t.priest.addPhoto}</Text>
+          <Text className="font-body-bold text-xs text-saffron-dark">{t.priest.addPhotoCta}</Text>
+        </Pressable>
+      ) : null}
 
       <View className="mb-3 flex-row items-center gap-2">
         <Diya size={16} />
-        <Caption className="flex-1">Live — new requests within your radius appear here automatically.</Caption>
+        <Caption className="flex-1">{t.leadsApp.liveNote}</Caption>
       </View>
 
       {loading ? (
-        <LoadingView label="Scanning for nearby poojas…" />
+        <LoadingView label={t.leadsApp.scanning} />
       ) : error ? (
         <ErrorView message={error} onRetry={() => void reload()} />
       ) : !data?.length ? (
-        <EmptyState
-          icon={Radar}
-          title="No open requests right now"
-          body="Stay available — direct requests and new poojas within your service radius will appear here instantly."
-        />
+        <EmptyState icon={Radar} title={t.priest.noLeadsTitle} body={fmt(t.priest.noLeadsText, { radius: priest?.service_radius_km ?? '' })} />
       ) : (
         <>
           {direct.length ? (
             <>
-              <Overline className="mb-2">Requested you directly · {direct.length}</Overline>
+              <Overline className="mb-2">
+                {t.priest.requestedYou} · {direct.length}
+              </Overline>
               {direct.map(renderLead)}
             </>
           ) : null}
           {nearby.length ? (
             <>
-              <Overline className="mb-2 mt-1">Nearby requests · {nearby.length}</Overline>
+              <Overline className="mb-2 mt-1">
+                {t.priest.openNear} · {nearby.length}
+              </Overline>
               {nearby.map(renderLead)}
             </>
           ) : null}

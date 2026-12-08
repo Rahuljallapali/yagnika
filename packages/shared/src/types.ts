@@ -105,7 +105,11 @@ export interface Pooja {
   description: string;
   significance: string | null;
   duration_minutes: number;
+  /** Set when the length depends on the rituals (e.g. 60–180 min); bookings reserve the Pandit for this */
+  duration_max_minutes: number | null;
   base_dakshina: number;
+  /** true = base_dakshina is a starting price ("₹5,000 onwards"); the Pandit confirms the final dakshina */
+  price_varies: boolean;
   samagri_kit_price: number;
   image_url: string | null;
   is_active: boolean;
@@ -163,6 +167,25 @@ export interface PlatformSettings {
   /** Home-page banner text per language */
   announcement: Partial<Record<Locale, string>>;
   announcement_active: boolean;
+  /** Yagnika customer helpline (shown for poojas not listed); null = hidden */
+  helpline_phone: string | null;
+  /** The helpline number also takes WhatsApp messages */
+  helpline_whatsapp: boolean;
+  /** Helpline hours per language, e.g. { en: '9 am – 8 pm' } */
+  helpline_hours: Partial<Record<Locale, string>>;
+  /** Cancellation policy: free until this many hours before the muhurat */
+  free_cancel_hours: number;
+  /** Under this many hours (or Pandit on the way) the last-minute fee applies */
+  last_minute_hours: number;
+  /** Fee % of the booking value between last_minute_hours and free_cancel_hours */
+  late_cancel_fee_percent: number;
+  /** Fee % of the booking value inside last_minute_hours */
+  last_minute_fee_percent: number;
+  /** Business details for the Contact / policy pages and receipts */
+  legal_name: string | null;
+  support_email: string | null;
+  business_address: string | null;
+  gstin: string | null;
   updated_at: string;
 }
 
@@ -176,9 +199,11 @@ export interface SamagriOrder {
   status: SamagriOrderStatus;
   items_subtotal: number;
   delivery_fee: number;
-  /** Reserved for offers / coupons */
+  /** Offer discount on the items (Yagnika bears it); total = items + delivery − discount */
   discount_amount: number;
+  /** Code typed by the devotee (null for automatic offers) */
   coupon_code: string | null;
+  offer_id: string | null;
   total_amount: number;
   payment_status: BookingPaymentStatus;
   contact_name: string | null;
@@ -234,6 +259,12 @@ export interface Booking {
   dakshina_amount: number;
   samagri_amount: number;
   platform_fee: number;
+  /** Offer discount (Yagnika bears it — dakshina_amount is never reduced) */
+  discount_amount: number;
+  /** Code typed by the devotee (null for automatic offers) */
+  coupon_code: string | null;
+  offer_id: string | null;
+  /** dakshina + samagri + platform fee − discount */
   total_amount: number;
   payment_option: PaymentOption;
   advance_amount: number;
@@ -251,6 +282,8 @@ export interface Booking {
   cancelled_at: string | null;
   cancel_reason: string | null;
   cancelled_by: string | null;
+  /** Kept under the cancellation policy when the devotee cancelled late (credited to the Pandit) */
+  cancellation_fee: number;
   refunded_at: string | null;
   created_at: string;
   updated_at: string;
@@ -319,6 +352,8 @@ export interface Payment {
   razorpay_order_id: string | null;
   razorpay_payment_link_id: string | null;
   razorpay_payment_id: string | null;
+  /** Amount refunded so far (paise) */
+  refunded_paise: number;
   created_at: string;
   captured_at: string | null;
 }
@@ -493,3 +528,222 @@ export type CreatePaymentResponse =
       short_url: string;
       amount_paise: number;
     };
+
+// -------------------------------------------------------------------------------------
+// Offers
+// -------------------------------------------------------------------------------------
+export type OfferScope = 'ANY' | 'BOOKING' | 'SAMAGRI';
+export type OfferDiscountType = 'PERCENT' | 'FLAT';
+
+export interface Offer {
+  id: string;
+  /** Upper-case code devotees type; null = automatic-only offer */
+  code: string | null;
+  title: string;
+  description: string | null;
+  /** { te: { title, description }, hi: {...} } */
+  translations: Translations;
+  discount_type: OfferDiscountType;
+  /** % (1–100) or ₹ */
+  discount_value: number;
+  /** Cap in ₹ for % offers */
+  max_discount: number | null;
+  scope: OfferScope;
+  /** Empty = every pooja */
+  pooja_ids: string[];
+  /** Empty = whole order; else only these Samagri items' lines */
+  item_ids: string[];
+  min_order_amount: number;
+  first_order_only: boolean;
+  /** Applied without a code when it is the best offer */
+  auto_apply: boolean;
+  /** Listed on the site */
+  is_public: boolean;
+  is_active: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+  /** Total uses allowed (null = unlimited) */
+  usage_limit: number | null;
+  per_user_limit: number;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OfferRedemption {
+  id: string;
+  offer_id: string;
+  user_id: string;
+  booking_id: string | null;
+  samagri_order_id: string | null;
+  discount_amount: number;
+  /** Set when the booking / order was cancelled (the use was given back) */
+  released_at: string | null;
+  created_at: string;
+}
+
+/** RPC `preview_booking_offer` / `preview_samagri_offer` */
+export interface OfferPreview {
+  /** null = no offer applies */
+  offer_id: string | null;
+  code?: string | null;
+  title?: string;
+  description?: string | null;
+  translations?: Translations;
+  /** true when no code was typed and the best automatic offer was picked */
+  auto_applied?: boolean;
+  /** ₹ off */
+  discount: number;
+  /** Booking total / Samagri items subtotal before the discount */
+  order_amount: number;
+  /** Booking previews only: order_amount − discount */
+  total?: number;
+}
+
+/** RPC `admin_offer_stats` */
+export interface AdminOfferStats {
+  offer_id: string;
+  /** Uses that still count (not cancelled) */
+  uses: number;
+  /** Uses given back by cancellations */
+  released: number;
+  devotees: number;
+  /** ₹ given away (Yagnika's cost) */
+  discount_total: number;
+  last_used_at: string | null;
+}
+// -------------------------------------------------------------------------------------
+// Admin reports (₹, IST dates)
+// -------------------------------------------------------------------------------------
+export type ReportBucket = 'day' | 'week' | 'month';
+
+/** RPC `admin_business_report` — one row per day / week / month */
+export interface BusinessReportRow {
+  /** First day of the period (YYYY-MM-DD) */
+  period: string;
+  bookings_created: number;
+  bookings_completed: number;
+  bookings_cancelled: number;
+  /** Earned by Pandits on completed bookings */
+  dakshina: number;
+  tips: number;
+  platform_fees: number;
+  /** Gross Samagri sales: kits on completed bookings + paid delivery orders */
+  samagri_sales: number;
+  delivery_fees: number;
+  joining_fees: number;
+  /** Offer discounts Yagnika gave */
+  discounts: number;
+  refunds: number;
+  collected_online: number;
+  /** Cash Pandits collected from devotees */
+  cash_with_pandits: number;
+  samagri_orders: number;
+  new_devotees: number;
+  new_pandits: number;
+  /** platform fees + Samagri sales + delivery fees + joining fees − discounts */
+  yagnika_earnings: number;
+}
+
+/** RPC `admin_pooja_report` */
+export interface PoojaReportRow {
+  pooja_id: string;
+  slug: string;
+  name: string;
+  is_active: boolean;
+  bookings: number;
+  completed: number;
+  cancelled: number;
+  dakshina: number;
+  /** platform fee + Samagri − discount on completed bookings */
+  yagnika_earnings: number;
+  avg_rating: number | null;
+  reviews: number;
+}
+
+/** RPC `admin_priest_report` */
+export interface PriestReportRow {
+  priest_id: string;
+  full_name: string;
+  avatar_url: string | null;
+  base_city: string;
+  verification_status: VerificationStatus;
+  is_verified_paid: boolean;
+  is_available: boolean;
+  joined_at: string;
+  accepted: number;
+  completed: number;
+  cancelled: number;
+  declined_or_released: number;
+  dakshina: number;
+  tips: number;
+  cash_collected: number;
+  paid_out: number;
+  received: number;
+  rating_avg: number;
+  rating_count: number;
+  last_completed_at: string | null;
+  /** All-time: positive = Yagnika owes the Pandit */
+  balance: number;
+}
+// -------------------------------------------------------------------------------------
+// Cancellations & refunds
+// -------------------------------------------------------------------------------------
+export type CancellationRule = 'FREE' | 'LATE' | 'LAST_MINUTE';
+
+/** RPC `preview_cancellation` — shown before the devotee confirms a cancellation */
+export interface CancellationPreview {
+  can_cancel: boolean;
+  /** ₹ paid so far */
+  paid: number;
+  /** ₹ kept as the cancellation fee (credited to the Pandit) */
+  fee: number;
+  /** ₹ that will be refunded */
+  refund: number;
+  rule: CancellationRule | null;
+  hours_before?: number;
+  free_cancel_hours?: number;
+  last_minute_hours?: number;
+  late_cancel_fee_percent?: number;
+  last_minute_fee_percent?: number;
+}
+
+export type RefundKind = 'BOOKING' | 'ORDER' | 'ONBOARDING';
+export type RefundStatus = 'PENDING' | 'PROCESSED' | 'FAILED' | 'MANUAL';
+
+export interface Refund {
+  id: string;
+  kind: RefundKind;
+  user_id: string;
+  booking_id: string | null;
+  samagri_order_id: string | null;
+  payment_id: string | null;
+  /** ₹ */
+  amount: number;
+  status: RefundStatus;
+  razorpay_refund_id: string | null;
+  reason: string | null;
+  error: string | null;
+  created_by: string | null;
+  created_at: string;
+  processed_at: string | null;
+}
+
+/** RPC `admin_refund_status` (₹) */
+export interface AdminRefundStatus {
+  /** Due under the policy (or the refundable joining fee) */
+  due: number;
+  /** Still refundable through Razorpay (online payments) */
+  online: number;
+  refunded: number;
+  pending: number;
+}
+
+/** Edge function `admin-refund` */
+export interface AdminRefundRequest {
+  kind: RefundKind;
+  id: string;
+  /** ₹; omit for the policy amount. Required for damaged / missing items on a delivered order */
+  amount?: number;
+  reason?: string;
+}

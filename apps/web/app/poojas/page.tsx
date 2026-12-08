@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { localized, type Translations } from '@yagnika/shared';
-import { getActivePoojas, getCategories } from '@/lib/data';
+import { getActivePoojas, getCategories, getHelpline } from '@/lib/data';
+import { Helpline } from '@/components/layout/Helpline';
 import { getI18n } from '@/lib/i18n/server';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { PoojaCard } from '@/components/pooja/PoojaCard';
@@ -32,6 +33,7 @@ type SP = { q?: string; category?: string; deity?: string; occasion?: string; du
 export default async function PoojasPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const [{ locale, t, fmt }, poojas, categories] = await Promise.all([getI18n(), getActivePoojas(), getCategories()]);
+  const helpline = await getHelpline(locale);
 
   // Filter values stay English (stable URLs); labels are shown in the active language.
   const deityLabels = new Map<string, string>();
@@ -108,7 +110,10 @@ export default async function PoojasPage({ searchParams }: { searchParams: Promi
             {fmt(t.catalog.count, { shown: filtered.length, total: poojas.length })}
           </p>
           {filtered.length === 0 ? (
-            <EmptyState title={t.catalog.noMatchTitle}>{t.catalog.noMatchText}</EmptyState>
+            <div className="space-y-6">
+              <EmptyState title={t.catalog.noMatchTitle}>{t.catalog.noMatchText}</EmptyState>
+              <Helpline info={helpline} variant="block" />
+            </div>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {filtered.map((p) => (
@@ -121,6 +126,7 @@ export default async function PoojasPage({ searchParams }: { searchParams: Promi
               ))}
             </div>
           )}
+          {filtered.length > 0 && <Helpline info={helpline} variant="block" className="mt-10" />}
         </div>
       </div>
     </div>

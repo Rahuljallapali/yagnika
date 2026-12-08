@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { CheckCircle2, ExternalLink, FileText, RotateCcw, ShieldAlert, XCircle } from 'lucide-react';
@@ -9,6 +10,7 @@ import { formatPhone } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Alert, EmptyState, Spinner, StatusBadge } from '@/components/ui/Feedback';
 import { PriestAvatar } from '@/components/priest/PriestCard';
+import { RefundPanel } from '../_ui/RefundPanel';
 
 export interface AdminPriest {
   profiles: { email: string | null; avatar_url: string | null; is_blocked: boolean } | null;
@@ -17,7 +19,7 @@ export interface AdminPriest {
 const statusTone = (s: Priest['verification_status']) => (s === 'APPROVED' ? 'done' : s === 'REJECTED' || s === 'SUSPENDED' ? 'cancelled' : 'waiting');
 
 /** Mounted with `key={path}`, so each document starts from a clean loading state. */
-function DocumentViewer({ path }: { path: string }) {
+export function DocumentViewer({ path }: { path: string }) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const isPdf = path.toLowerCase().endsWith('.pdf');
@@ -134,7 +136,9 @@ export function PriestQueue({ priests }: { priests: (Priest & AdminPriest)[] }) 
                   <div className="flex items-center gap-3">
                     <PriestAvatar name={p.full_name} url={p.profiles?.avatar_url ?? null} size={40} />
                     <div className="min-w-0">
-                      <span className="font-semibold text-sandalwood">{p.full_name}</span>
+                      <Link href={`/admin/pandits/${p.id}`} className="font-semibold text-sandalwood hover:text-saffron hover:underline">
+                        {p.full_name}
+                      </Link>
                       {p.profiles?.is_blocked && <span className="badge ml-1.5 bg-red-50 text-danger ring-1 ring-danger/30">Blocked</span>}
                       <span className="block text-xs text-muted">{p.profiles?.email ?? `+91 ${formatPhone(p.phone)}`}</span>
                     </div>
@@ -240,6 +244,9 @@ export function PriestQueue({ priests }: { priests: (Priest & AdminPriest)[] }) 
                   {selected.verification_notes ?? 'No reason recorded.'}
                   {selected.profiles?.is_blocked && <p className="mt-1">This account is blocked — unblock it in Users to reinstate the Pandit.</p>}
                 </Alert>
+              )}
+              {selected.is_verified_paid && (selected.verification_status === 'PENDING' || selected.verification_status === 'REJECTED') && (
+                <RefundPanel kind="ONBOARDING" id={selected.id} label={`${selected.full_name}’s joining fee`} className="mt-4" />
               )}
               <label htmlFor="review-notes" className="label mt-4">
                 {selected.verification_status === 'APPROVED' ? (

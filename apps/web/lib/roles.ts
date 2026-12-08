@@ -53,7 +53,7 @@ export function priestStagePath(stage: PriestStage): string {
 export function priestGateAllows(pathname: string, stage: PriestStage): boolean {
   if (stage === 'ACTIVE') return true;
   if (pathname.startsWith('/priest/onboarding') || pathname.startsWith('/priest/payment')) return true;
-  return stage === 'SUSPENDED' && pathname.startsWith('/priest/earnings');
+  return stage === 'SUSPENDED' && (pathname.startsWith('/priest/earnings') || pathname.startsWith('/priest/history'));
 }
 
 /** Only allow same-origin relative redirects. */

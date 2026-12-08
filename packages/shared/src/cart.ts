@@ -93,7 +93,7 @@ export interface CartTotals {
   itemCount: number;
   subtotal: number;
   deliveryFee: number;
-  /** Reserved for offers; always 0 until coupons ship */
+  /** Offer discount on the items (₹) */
   discount: number;
   total: number;
   /** How much more to spend for free delivery (0 when already free) */
@@ -108,16 +108,19 @@ export function cartTotals(
   lines: CartLine[],
   settings: Pick<PlatformSettings, 'delivery_fee' | 'free_delivery_min'>,
   withDelivery: boolean,
+  /** Offer discount in ₹ (from preview_samagri_offer); comes off the items, never the delivery fee */
+  discount = 0,
 ): CartTotals {
   const chosen = lines.filter((l) => l.selected);
   const subtotal = chosen.reduce((n, l) => n + l.unitPrice * l.qty, 0);
   const deliveryFee = withDelivery && subtotal > 0 && subtotal < settings.free_delivery_min ? settings.delivery_fee : 0;
+  const off = Math.max(0, Math.min(Math.floor(discount), subtotal));
   return {
     itemCount: chosen.reduce((n, l) => n + l.qty, 0),
     subtotal,
     deliveryFee,
-    discount: 0,
-    total: subtotal + deliveryFee,
+    discount: off,
+    total: subtotal + deliveryFee - off,
     toFreeDelivery: withDelivery && subtotal > 0 ? Math.max(0, settings.free_delivery_min - subtotal) : 0,
   };
 }

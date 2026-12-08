@@ -61,7 +61,7 @@ export function ReviewModeration({ reviews }: { reviews: (Review & AdminReviewRo
                   <span className="font-semibold text-sandalwood">{r.reviewer_name}</span>
                   <span className="text-xs text-muted">for</span>
                   {r.priests ? (
-                    <Link href={`/admin/priests?id=${r.priests.id}`} className="text-sm font-semibold text-saffron hover:underline">
+                    <Link href={`/admin/pandits/${r.priests.id}`} className="text-sm font-semibold text-saffron hover:underline">
                       {r.priests.full_name}
                     </Link>
                   ) : (

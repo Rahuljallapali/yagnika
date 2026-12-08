@@ -23,6 +23,7 @@ npm start                   # = expo start; scan the QR code with Expo Go
 | --- | --- |
 | `EXPO_PUBLIC_SUPABASE_URL` | Local: `http://<your-PC-LAN-IP>:54321` (a phone cannot reach `127.0.0.1`; the Android emulator can use `http://10.0.2.2:54321`). Hosted: `https://<ref>.supabase.co` |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | The anon key printed by `supabase start` (or the hosted project's anon key) |
+| `EXPO_PUBLIC_SITE_URL` | Optional. The website's origin (e.g. `https://yagnika.app`, or `http://<LAN-IP>:3000` for the local Next.js server). Serves the bundled deity pictures (`/deities/*.webp`), opens the legal pages (`/terms`, `/privacy`, `/refund-policy`, `/shipping-policy`, `/contact`) in the in-app browser, and identifies the app to OpenStreetMap. Unset → generated pooja artwork, legal links hidden. |
 
 Env vars are inlined at bundle time — restart with `npx expo start -c` after changing them.
 `@yagnika/shared` is consumed as TypeScript source via `file:../../packages/shared`; `metro.config.js`
@@ -68,7 +69,25 @@ To test locally:
    payment stays "Confirming…" and then reports that confirmation is pending.
 
 Flows that pay: booking advance (`BOOKING_ADVANCE`), balance after acceptance (`BOOKING_BALANCE`),
-digital Dakshina tip after completion (`DAKSHINA_TIP`), Pandit onboarding fee (`PRIEST_ONBOARDING`).
+digital Dakshina tip after completion (`DAKSHINA_TIP`), Pandit onboarding fee (`PRIEST_ONBOARDING`),
+Samagri home-delivery orders (`SAMAGRI_ORDER`). Bookings / orders fully covered by an offer (₹0)
+skip payment.
+
+## Languages
+
+English, తెలుగు and हिन्दी. UI strings live in `src/i18n/`: `web/*.ts` is a verbatim snapshot of the
+website's devotee / Pandit dictionary sections (regenerate with `npm run i18n:sync` when the site's
+wording changes), `app/*.ts` holds mobile-only strings; both are type-checked so `te` / `hi` can't
+miss a key. Catalog content uses `localized()`, statuses / errors the shared `*_I18N` tables. The
+choice is stored on the device and in `profiles.preferred_language`. `components/ui/AppText.tsx`
+renders Telugu / Devanagari runs in Noto Sans Telugu / Devanagari (loaded in `app/_layout.tsx`).
+
+## Maps
+
+`components/map/MapPicker.tsx` hosts Leaflet + OpenStreetMap tiles in `react-native-webview`
+(no API key, works in Expo Go). Address search / reverse geocoding use Nominatim from the phone,
+following its usage policy (search on submit only, ≤ 1 request/s, cached, `countrycodes=in`). If the
+map can't load, GPS and the typed fields still work.
 
 ## Structure
 
@@ -76,14 +95,19 @@ digital Dakshina tip after completion (`DAKSHINA_TIP`), Pandit onboarding fee (`
 src/app/                 Expo Router routes
   (auth)/                sign-in, verify (OTP)
   role.tsx               Devotee / Pandit selection
-  (devotee)/(tabs)/      home (Panchang), poojas, bookings, profile
-  (devotee)/             pooja/[slug], book/[slug], priest/[id], booking/[id], booking/chat/[id], addresses
-  (priest)/(tabs)/       leads (radar), jobs, earnings, account
-  (priest)/              onboarding, activation (fee + review), job/[id], job/chat/[id]
+  language.tsx           first-run language choice
+  (devotee)/(tabs)/      home (Panchang, offers), poojas, bookings, profile
+  (devotee)/             pooja/[slug] (Samagri cart), book/[slug], priest/[id], booking/[id], booking/chat/[id],
+                         addresses, samagri/checkout, orders/, orders/[id], history
+  (priest)/(tabs)/       leads (radar), jobs, earnings (balance + payouts), account
+  (priest)/              onboarding, activation (fee, review, suspended), job/[id], job/chat/[id], past-jobs, payouts
   auth/callback.tsx, payment-complete.tsx   deep-link landings
-src/components/brand/    Logo, Mandala, Diya, TempleArch, PoojaArt, AnimatedSplash, Divider
-src/components/ui/       Buttons, cards, fields, sheets, states
-src/lib/                 supabase client, api (all RPCs/tables), auth, errors, polyfills
-src/hooks/               useAsync, useRealtime, usePayment, useDeviceLocation, useCatalog
-src/providers/           AuthProvider, PriestProvider
+src/components/          map/ (Leaflet picker), samagri/ (cart, orders), offers/, media/ (pooja & Samagri pictures),
+                         history/, priest/, plus Helpline, Legal, Notices, RefundStatus, LanguageSwitcher …
+src/components/brand/    Logo, Mandala, Diya, TempleArch, AnimatedSplash, Divider
+src/components/ui/       AppText (Indic fonts), buttons, cards, fields, sheets, states
+src/i18n/                dictionaries (web snapshot + mobile-only), formatting, runtime locale
+src/lib/                 supabase client, api (all RPCs/tables), geocode, receipt (PDF), auth, errors, polyfills
+src/hooks/               useAsync, usePaged, useRealtime, usePayment, usePoojaCart, useOfferPreview, useReceipt, …
+src/providers/           AuthProvider, I18nProvider, PriestProvider
 ```

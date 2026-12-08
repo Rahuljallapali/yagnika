@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { IndianRupee, PackageCheck, Truck } from 'lucide-react';
 import {
   cartToInput,
@@ -21,6 +21,10 @@ import { CartEditor } from '@/components/samagri/CartEditor';
 import { useRazorpay } from '@/components/payments/useRazorpay';
 import { useI18n } from '@/lib/i18n/client';
 import { Alert, Spinner } from '@/components/ui/Feedback';
+import { useOfferPreview } from '@/lib/useOfferPreview';
+import { LegalAgree } from '@/components/legal/LegalAgree';
+import { OfferCodeBox } from '@/components/offers/OfferCodeBox';
+import { OfferCards, type PublicOffer } from '@/components/offers/OfferCards';
 
 type Settings = Pick<PlatformSettings, 'delivery_fee' | 'free_delivery_min'>;
 
@@ -33,6 +37,7 @@ export function CheckoutClient({
   settings,
   addresses,
   defaults,
+  offers,
 }: {
   userId: string;
   pooja: { id: string; slug: string; name: string };
@@ -43,12 +48,20 @@ export function CheckoutClient({
   settings: Settings;
   addresses: Address[];
   defaults: { name: string; phone: string };
+  /** Live public offers usable on this Samagri order */
+  offers: PublicOffer[];
 }) {
   const router = useRouter();
   const { t, fmt, err: errText } = useI18n();
   const c = t.checkout;
   const cart = usePoojaCart(pooja.slug, defaultCart, catalog);
-  const totals = useMemo(() => cartTotals(cart.lines, settings, true), [cart.lines, settings]);
+  const items = useMemo(() => cartToInput(cart.lines), [cart.lines]);
+  const runOffer = useCallback(
+    (code: string | null) => createClient().rpc('preview_samagri_offer', { p_items: items, p_pooja_id: pooja.id, p_coupon_code: code }),
+    [items, pooja.id],
+  );
+  const offer = useOfferPreview(runOffer, JSON.stringify(items), items.length > 0);
+  const totals = useMemo(() => cartTotals(cart.lines, settings, true, offer.discount), [cart.lines, settings, offer.discount]);
   const picker = useAddressPicker({ userId, initial: addresses, defaults, phoneHint: t.privacy.contactHintDelivery });
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
@@ -89,6 +102,8 @@ export function CheckoutClient({
       p_lat: a.lat,
       p_lng: a.lng,
       p_notes: notes.trim() || null,
+      // null = the server applies the best automatic offer itself
+      p_coupon_code: offer.code,
     });
     setBusy(false);
     if (rpcError && /OUT_OF_STOCK|ITEM_UNAVAILABLE/.test(rpcError.message ?? '')) {
@@ -103,6 +118,11 @@ export function CheckoutClient({
     const order = data as SamagriOrder;
     setCreated(order);
     clearStoredCart(pooja.slug);
+    // Fully covered by an offer: the order is already placed and paid — no payment to start.
+    if (order.total_amount === 0 || order.payment_status === 'PAID') {
+      router.push(`/user/orders/${order.id}`);
+      return;
+    }
     void razorpay.pay({ purpose: 'SAMAGRI_ORDER', order_id: order.id });
   }
 
@@ -138,6 +158,21 @@ export function CheckoutClient({
                   onReset={cart.reset}
                 />
               </div>
+            </section>
+
+            <section aria-label={t.offers.codeLabel} className="space-y-4">
+              <OfferCodeBox
+                idPrefix="checkout-offer"
+                code={offer.code}
+                preview={offer.preview}
+                error={offer.error}
+                busy={offer.busy}
+                onApply={offer.apply}
+                onRemove={offer.remove}
+              />
+              {!offer.code && offers.length > 0 && (
+                <OfferCards offers={offers} onApply={(code) => void offer.apply(code)} appliedCode={offer.preview?.code ?? null} compact={offers.length === 1} />
+              )}
             </section>
 
             <section aria-labelledby="co-addr" className="card-arch px-5 pt-7 pb-6 sm:px-6">
@@ -179,7 +214,10 @@ export function CheckoutClient({
             </div>
             {shown.discount > 0 && (
               <div className="flex justify-between text-success">
-                <dt>{c.discount}</dt>
+                <dt>
+                  {t.offers.discountLine}
+                  {(created?.coupon_code ?? offer.preview?.code) && <span className="ml-1 font-mono text-xs font-semibold">({created?.coupon_code ?? offer.preview?.code})</span>}
+                </dt>
                 <dd className="font-semibold">−{formatINR(shown.discount)}</dd>
               </div>
             )}
@@ -203,11 +241,18 @@ export function CheckoutClient({
               <Spinner label={c.placing} />
             ) : (
               <>
-                <IndianRupee className="h-4 w-4" aria-hidden /> {created ? fmt(c.pay, { amount: formatINR(created.total_amount) }) : fmt(c.placeAndPay, { amount: formatINR(shown.total) })}
+                <IndianRupee className="h-4 w-4" aria-hidden />{' '}
+                {created
+                  ? fmt(c.pay, { amount: formatINR(created.total_amount) })
+                  : shown.total === 0 && shown.subtotal > 0
+                    ? t.offers.placeFree
+                    : fmt(c.placeAndPay, { amount: formatINR(shown.total) })}
               </>
             )}
           </button>
+          {!created && shown.total === 0 && shown.subtotal > 0 && <p className="mt-2 rounded-xl bg-green-50 px-3 py-2 text-xs text-green-900">{t.offers.free}</p>}
           <p className="mt-2 text-center text-xs text-muted">{c.note}</p>
+          <LegalAgree className="mt-2 text-center" />
         </div>
       </aside>
     </div>

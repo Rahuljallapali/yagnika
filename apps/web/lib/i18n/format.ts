@@ -15,6 +15,23 @@ const DAYS_SHORT: Record<Locale, readonly string[]> = {
   hi: ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'],
 };
 
+/** Short month name, 0-based month. */
+export const monthNameL = (m: number, locale: Locale) => MONTHS_SHORT[locale][m];
+
+/** "Dec 2026" / "డిసెం 2026" for a "YYYY-MM" key. */
+export const monthYearL = (ym: string, locale: Locale) => `${MONTHS_SHORT[locale][Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+
+/** IST "YYYY-MM" of an instant. */
+export const istMonthKey = (input: Date | string) => new Date(new Date(input).getTime() + IST_OFFSET_MINUTES * 60000).toISOString().slice(0, 7);
+
+/** [start, end) ISO instants of an IST year or month (month 1–12, or null for the whole year). */
+export function istPeriodRange(year: number, month: number | null): [string, string] {
+  const off = IST_OFFSET_MINUTES * 60000;
+  const start = Date.UTC(year, month ? month - 1 : 0, 1) - off;
+  const end = (month ? Date.UTC(year, month, 1) : Date.UTC(year + 1, 0, 1)) - off;
+  return [new Date(start).toISOString(), new Date(end).toISOString()];
+}
+
 function istParts(input: Date | string) {
   const d = new Date(new Date(input).getTime() + IST_OFFSET_MINUTES * 60000);
   return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), dow: d.getUTCDay() };
@@ -60,6 +77,31 @@ export function formatDurationL(minutes: number, locale: Locale): string {
   }[locale];
   if (h === 0) return u.m(min);
   return min === 0 ? u.h(h) : `${u.h(h)} ${u.m(min)}`;
+}
+
+const HOURS_WORD: Record<Locale, string> = { en: 'hrs', te: 'గంటలు', hi: 'घंटे' };
+
+/**
+ * A pooja's length: "2 hrs", or a range when it depends on the rituals chosen
+ * ("1–3 hrs" / "1–3 గంటలు" / "1–3 घंटे"; "45 min – 2 hrs" when not whole hours).
+ */
+export function formatPoojaDurationL(p: { duration_minutes: number; duration_max_minutes?: number | null }, locale: Locale): string {
+  const min = p.duration_minutes;
+  const max = p.duration_max_minutes;
+  if (!max || max <= min) return formatDurationL(min, locale);
+  if (min % 60 === 0 && max % 60 === 0) return `${min / 60}–${max / 60} ${HOURS_WORD[locale]}`;
+  return `${formatDurationL(min, locale)} – ${formatDurationL(max, locale)}`;
+}
+
+const ONWARDS: Record<Locale, (amount: string) => string> = {
+  en: (a) => `${a} onwards`,
+  te: (a) => `${a} నుండి`,
+  hi: (a) => `${a} से`,
+};
+
+/** "₹5,000 onwards" for variable-price poojas, else "₹5,000" (`amount` already formatted). */
+export function formatStartingPriceL(amount: string, priceVaries: boolean | null | undefined, locale: Locale): string {
+  return priceVaries ? ONWARDS[locale](amount) : amount;
 }
 
 /** "5m ago" style relative time. */

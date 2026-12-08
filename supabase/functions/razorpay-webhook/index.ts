@@ -4,7 +4,7 @@
  * Configure in Razorpay Dashboard → Settings → Webhooks:
  *   URL:    https://<project>.supabase.co/functions/v1/razorpay-webhook
  *   Secret: RAZORPAY_WEBHOOK_SECRET
- *   Events: payment.captured, order.paid, payment_link.paid, payment.failed
+ *   Events: payment.captured, order.paid, payment_link.paid, payment.failed, refund.processed, refund.failed
  *
  * The X-Razorpay-Signature header (HMAC-SHA256 of the raw body) is verified before anything
  * is read. finalize_payment() is idempotent, so duplicate deliveries are harmless.
@@ -27,6 +27,7 @@ interface WebhookEvent {
     payment?: { entity: PaymentEntity };
     order?: { entity: { id: string; amount_paid: number; notes?: Record<string, string> | [] } };
     payment_link?: { entity: { id: string; reference_id: string; amount_paid: number; notes?: Record<string, string> | [] } };
+    refund?: { entity: { id: string; payment_id: string; amount: number; status: string; notes?: Record<string, string> | [] } };
   };
 }
 
@@ -103,6 +104,25 @@ Deno.serve(async (req) => {
           p_amount_paise: p?.amount ?? link.amount_paid,
           p_raw: event,
         });
+        if (error) throw error;
+        break;
+      }
+      case 'refund.processed':
+      case 'refund.failed': {
+        const r = event.payload.refund?.entity;
+        if (!r) break;
+        const { data: refundId } = await db.rpc('refund_by_razorpay', {
+          p_razorpay_refund_id: r.id,
+          p_refund_id: noteValue(r.notes, 'refund_id') ?? null,
+        });
+        if (!refundId) {
+          console.log(`[razorpay-webhook] ${event.event}: refund ${r.id} not created by Yagnika — skipped`);
+          break;
+        }
+        const { error } =
+          event.event === 'refund.processed'
+            ? await db.rpc('complete_refund', { p_refund_id: refundId, p_razorpay_refund_id: r.id, p_processed: true, p_raw: event })
+            : await db.rpc('fail_refund', { p_refund_id: refundId, p_error: 'Razorpay reported the refund as failed', p_raw: event });
         if (error) throw error;
         break;
       }

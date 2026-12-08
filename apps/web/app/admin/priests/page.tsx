@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import type { Priest } from '@yagnika/shared';
 import { requireRole } from '@/lib/auth';
 import { SectionHeading } from '@/components/brand/Ornament';
@@ -30,12 +32,17 @@ export default async function AdminPriestsPage({ searchParams }: { searchParams:
 
   return (
     <div>
-      <SectionHeading
-        as="h1"
-        eyebrow="Admin"
-        title="Pandits"
-        subtitle="Review ID proofs and credentials, approve or reject with notes, and suspend or reinstate active Pandits."
-      />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <SectionHeading
+          as="h1"
+          eyebrow="Admin"
+          title="Pandits"
+          subtitle="Review ID proofs and credentials, approve or reject with notes, and suspend or reinstate active Pandits. Click a name for their full history."
+        />
+        <Link href="/admin/pandits-report" className="btn-outline btn-sm">
+          Pandit report <ArrowRight className="h-4 w-4" aria-hidden />
+        </Link>
+      </div>
 
       <form method="get" className="card mt-6 grid gap-3 p-4 sm:grid-cols-[1fr_auto_auto_auto_auto] sm:items-end">
         <div>

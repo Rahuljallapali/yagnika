@@ -1,7 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, Gift, IndianRupee, KeyRound, MapPin, MessageSquare, RefreshCw, ShieldCheck, Star, XCircle } from 'lucide-react';
+import { CalendarDays, Gift, IndianRupee, KeyRound, MapPin, MessageSquare, ReceiptText, RefreshCw, ShieldCheck, Star, XCircle } from 'lucide-react';
 import {
   BOOKING_STATUS_META_I18N,
   contactUnlocked,
@@ -14,6 +15,7 @@ import {
   TIP_MIN,
   TIP_PRESETS,
   type BookingOtp,
+  type CancellationPreview,
   type PriestPublic,
   type Review,
 } from '@yagnika/shared';
@@ -26,6 +28,7 @@ import { useLiveBooking } from '@/components/booking/useLiveBooking';
 import { StatusStepper } from '@/components/booking/StatusStepper';
 import { Chat } from '@/components/booking/Chat';
 import { PrivacyNote } from '@/components/booking/PrivacyNote';
+import { RefundStatus } from '@/components/payments/RefundStatus';
 import { PriestAvatar, RatingInline } from '@/components/priest/PriestCard';
 import { PriestProfileModal } from '@/components/priest/PriestProfileModal';
 import { Alert, Spinner, Stars, StatusBadge } from '@/components/ui/Feedback';
@@ -64,7 +67,7 @@ export function BookingTracker({
   const razorpay = useRazorpay({ onCaptured: () => void refetch() });
   const status = booking.status;
   const meta = BOOKING_STATUS_META_I18N[locale][status];
-  const poojaName = booking.poojas ? localized(booking.poojas, 'name', locale) : t.orders.samagriOrder;
+  const poojaName = booking.poojas ? localized(booking.poojas, 'name', locale) : t.history.retiredPooja;
 
   // OTP stays live (regenerated from another device, or reset after failed attempts).
   useEffect(() => {
@@ -277,6 +280,9 @@ export function BookingTracker({
               <Row k={t.price.dakshina} v={formatINR(booking.dakshina_amount)} />
               <Row k={t.booking.samagri} v={booking.samagri_amount ? formatINR(booking.samagri_amount) : SAMAGRI_OPTION_LABEL_I18N[locale].SELF} />
               <Row k={t.price.platformFee} v={formatINR(booking.platform_fee)} />
+              {booking.discount_amount > 0 && (
+                <Row k={booking.coupon_code ? `${t.offers.discountLine} (${booking.coupon_code})` : t.offers.discountLine} v={`−${formatINR(booking.discount_amount)}`} tone="success" />
+              )}
               <Row k={t.common.total} v={formatINR(booking.total_amount)} strong />
               <Row k={tr.paid} v={formatINR(booking.amount_paid)} />
               {booking.tip_amount > 0 && <Row k={tr.tip} v={formatINR(booking.tip_amount)} />}
@@ -292,9 +298,22 @@ export function BookingTracker({
                 {fmt(tr.payBalance, { amount: formatINR(due) })}
               </button>
             )}
-            {status === 'CANCELLED' && booking.amount_paid > 0 && (
-              <p className="mt-3 text-xs text-sandalwood-soft">{fmt(tr.refundNote, { amount: formatINR(booking.amount_paid) })}</p>
+            {status === 'CANCELLED' && booking.cancellation_fee > 0 && (
+              <p className="mt-3 text-xs text-sandalwood-soft">
+                {t.cancelPolicy.fee}: {formatINR(booking.cancellation_fee)}
+              </p>
             )}
+            {status === 'CANCELLED' && booking.amount_paid > 0 && (
+              <RefundStatus
+                bookingId={booking.id}
+                expected={Math.max(0, booking.amount_paid - booking.cancellation_fee)}
+                refreshKey={booking.updated_at}
+                className="mt-3"
+              />
+            )}
+            <Link href={`/user/bookings/${booking.id}/receipt`} className="btn-ghost btn-sm mt-3 w-full">
+              <ReceiptText className="h-4 w-4" aria-hidden /> {t.history.receipt}
+            </Link>
           </section>
 
           {devoteeCanCancel(status) && <CancelBooking bookingId={booking.id} onCancelled={refetch} />}
@@ -312,11 +331,11 @@ export function BookingTracker({
   );
 }
 
-function Row({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
+function Row({ k, v, strong, tone }: { k: string; v: string; strong?: boolean; tone?: 'success' }) {
   return (
-    <div className={cn('flex justify-between gap-3', strong && 'border-t border-dashed border-line pt-1.5 font-bold')}>
-      <dt className={strong ? 'text-sandalwood' : 'text-sandalwood-soft'}>{k}</dt>
-      <dd className={strong ? 'text-vermilion' : 'font-semibold text-sandalwood'}>{v}</dd>
+    <div className={cn('flex justify-between gap-3', strong && 'border-t border-dashed border-line pt-1.5 font-bold', tone === 'success' && 'text-success')}>
+      <dt className={tone === 'success' ? '' : strong ? 'text-sandalwood' : 'text-sandalwood-soft'}>{k}</dt>
+      <dd className={tone === 'success' ? 'font-semibold' : strong ? 'text-vermilion' : 'font-semibold text-sandalwood'}>{v}</dd>
     </div>
   );
 }
@@ -326,9 +345,21 @@ function CancelBooking({ bookingId, onCancelled }: { bookingId: string; onCancel
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { t, err: errText } = useI18n();
+  const [preview, setPreview] = useState<CancellationPreview | null>(null);
+  const { t, fmt, err: errText } = useI18n();
   const tr = t.tracker;
+  const C = t.cancelPolicy;
   const REASONS = tr.reasons;
+
+  async function openDialog() {
+    setOpen(true);
+    setPreview(null);
+    setError(null);
+    // The fee depends on the time left and the booking's stage — always ask the server.
+    const { data, error: err } = await createClient().rpc('preview_cancellation', { p_booking_id: bookingId });
+    if (err) return setError(errText(err));
+    setPreview(data as CancellationPreview);
+  }
 
   async function cancel() {
     setBusy(true);
@@ -340,9 +371,18 @@ function CancelBooking({ bookingId, onCancelled }: { bookingId: string; onCancel
     onCancelled();
   }
 
+  const ruleText = (p: CancellationPreview) =>
+    p.rule === 'LATE'
+      ? fmt(C.late, { last: p.last_minute_hours ?? '', free: p.free_cancel_hours ?? '', pct: p.late_cancel_fee_percent ?? '' })
+      : p.rule === 'LAST_MINUTE'
+        ? fmt(C.lastMinute, { last: p.last_minute_hours ?? '', pct: p.last_minute_fee_percent ?? '' })
+        : (p.hours_before ?? 0) >= (p.free_cancel_hours ?? 0)
+          ? fmt(C.freeEarly, { hours: p.free_cancel_hours ?? '' })
+          : C.freeNoPandit;
+
   return (
     <>
-      <button type="button" className="btn-danger w-full" onClick={() => setOpen(true)}>
+      <button type="button" className="btn-danger w-full" onClick={openDialog}>
         <XCircle className="h-4 w-4" aria-hidden /> {tr.cancelBooking}
       </button>
       <Modal
@@ -355,12 +395,36 @@ function CancelBooking({ bookingId, onCancelled }: { bookingId: string; onCancel
             <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>
               {tr.keepBooking}
             </button>
-            <button type="button" className="btn-secondary" onClick={cancel} disabled={busy}>
-              {busy ? <Spinner label={tr.cancelling} /> : tr.cancelBooking}
+            <button type="button" className="btn-secondary" onClick={cancel} disabled={busy || !preview?.can_cancel}>
+              {busy ? <Spinner label={tr.cancelling} /> : preview && preview.fee > 0 ? fmt(C.confirmWithFee, { fee: formatINR(preview.fee) }) : tr.cancelBooking}
             </button>
           </>
         }
       >
+        {preview === null && !error ? (
+          <p className="py-2 text-sm text-muted">
+            <Spinner label={C.loading} />
+          </p>
+        ) : preview?.can_cancel ? (
+          <div className="mb-4 rounded-xl border border-gold/50 bg-sand/50 px-3.5 py-3 text-sm">
+            <p className={cn('font-semibold', preview.fee > 0 ? 'text-saffron-dark' : 'text-success')}>{ruleText(preview)}</p>
+            {preview.paid > 0 && (
+              <dl className="mt-2 space-y-1">
+                <Row k={C.paid} v={formatINR(preview.paid)} />
+                {preview.fee > 0 && <Row k={C.fee} v={`−${formatINR(preview.fee)}`} />}
+                <Row k={C.refund} v={formatINR(preview.refund)} strong />
+              </dl>
+            )}
+            {preview.fee > 0 && <p className="mt-2 text-xs text-muted">{C.feeCap}</p>}
+            {preview.refund > 0 && <p className="mt-1 text-xs text-muted">{C.refundTime}</p>}
+            <p className="mt-1 text-xs text-muted">
+              {C.tipsNote}{' '}
+              <Link href="/refund-policy" target="_blank" className="font-semibold text-saffron hover:underline">
+                {t.legal.refund}
+              </Link>
+            </p>
+          </div>
+        ) : null}
         <p className="text-sm text-sandalwood-soft">{tr.cancelWhy}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {REASONS.map((r) => (
@@ -425,7 +489,7 @@ function AfterPooja({
   const tipValid = tipAmount !== null && Number.isFinite(tipAmount) && tipAmount >= TIP_MIN && tipAmount <= TIP_MAX;
 
   return (
-    <section className="card-arch px-5 pt-7 pb-6" aria-labelledby="after-h">
+    <section id="review" className="card-arch scroll-mt-24 px-5 pt-7 pb-6" aria-labelledby="after-h">
       <h2 id="after-h" className="text-xl font-bold">
         {tr.blessings}
       </h2>

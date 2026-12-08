@@ -127,7 +127,12 @@ export function SamagriMaster({ items, categories }: { items: SamagriItem[]; cat
     setListError(null);
     const { error: err } = await supabase.from('samagri_items').delete().eq('id', i.id);
     setBusy(null);
-    if (err) return setListError(err.code === '23503' ? `“${i.name}” is used in pooja checklists. Remove it from those checklists first.` : friendlyError(err));
+    if (err)
+      return setListError(
+        err.code === '23503'
+          ? `“${i.name}” can’t be deleted because it is used in a pooja checklist or in past orders. Remove it from the checklists, or untick “Available in the shop” to stop selling it — past orders keep their history.`
+          : friendlyError(err),
+      );
     router.refresh();
   }
 

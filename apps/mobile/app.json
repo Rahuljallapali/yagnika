@@ -15,8 +15,8 @@
       "supportsTablet": false,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Yagnika uses your location to show today's Panchang, find verified Pandits near you and fill your pooja address.",
-        "NSCameraUsageDescription": "Yagnika uses the camera so Pandits can photograph their ID proof for verification.",
-        "NSPhotoLibraryUsageDescription": "Yagnika needs access to your photos so Pandits can upload their ID proof for verification."
+        "NSCameraUsageDescription": "Yagnika uses the camera for your profile photo and so Pandits can photograph their ID proof for verification.",
+        "NSPhotoLibraryUsageDescription": "Yagnika needs access to your photos for your profile photo and so Pandits can upload their ID proof for verification."
       }
     },
     "android": {
@@ -57,11 +57,12 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Yagnika needs access to your photos so Pandits can upload their ID proof for verification.",
-          "cameraPermission": "Yagnika uses the camera so Pandits can photograph their ID proof for verification."
+          "photosPermission": "Yagnika needs access to your photos for your profile photo and so Pandits can upload their ID proof for verification.",
+          "cameraPermission": "Yagnika uses the camera for your profile photo and so Pandits can photograph their ID proof for verification."
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": true

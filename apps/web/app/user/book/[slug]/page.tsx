@@ -5,10 +5,13 @@ import { ChevronLeft } from 'lucide-react';
 import { cartFromPooja, localized, type Address } from '@yagnika/shared';
 import { getI18n } from '@/lib/i18n/server';
 import { requireRole } from '@/lib/auth';
-import { getPlatformSettings, getPoojaBySlug, getPoojaSamagri, getSamagriCatalog } from '@/lib/data';
+import { getPlatformSettings, getPoojaBySlug, getPoojaSamagri, getPublicOffers, getSamagriCatalog } from '@/lib/data';
+import { offersFor } from '@/lib/offers';
 import { soldOutLines } from '@/lib/samagri';
 import { BlockedNotice } from '@/components/account/BlockedNotice';
 import { BookingWizard } from './BookingWizard';
+
+const nowMs = () => Date.now();
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -29,11 +32,12 @@ export default async function BookPage({ params, searchParams }: { params: Promi
       </div>
     );
   }
-  const [settings, rows, catalog, { data: addresses, error }] = await Promise.all([
+  const [settings, rows, catalog, { data: addresses, error }, allOffers] = await Promise.all([
     getPlatformSettings(),
     getPoojaSamagri(pooja.id),
     getSamagriCatalog(),
     supabase.from('addresses').select('*').eq('user_id', user.id).order('is_default', { ascending: false }).order('created_at', { ascending: false }),
+    getPublicOffers(),
   ]);
   if (error) throw new Error(`Could not load your addresses: ${error.message}`);
 
@@ -51,11 +55,14 @@ export default async function BookPage({ params, searchParams }: { params: Promi
           name_sanskrit: pooja.name_sanskrit,
           deity: pooja.deity,
           duration_minutes: pooja.duration_minutes,
+          duration_max_minutes: pooja.duration_max_minutes,
           base_dakshina: pooja.base_dakshina,
+          price_varies: pooja.price_varies,
           image_url: pooja.image_url,
         }}
         defaultCart={cartFromPooja(rows, locale)}
         soldOut={soldOutLines(rows, locale)}
+        offers={offersFor(allOffers, 'BOOKING', pooja.id, nowMs())}
         catalog={catalog}
         settings={{ platform_fee: settings.platform_fee, advance_percent: settings.advance_percent, min_advance: settings.min_advance }}
         addresses={(addresses ?? []) as Address[]}

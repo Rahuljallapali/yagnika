@@ -83,11 +83,16 @@ export default async function UserDashboard() {
 
           {past.length > 0 && (
             <section aria-labelledby="past-h">
-              <h2 id="past-h" className="text-xl font-bold">
-                {t.dashboard.past}
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="past-h" className="text-xl font-bold">
+                  {t.dashboard.past}
+                </h2>
+                <Link href="/user/history" className="btn-ghost btn-sm">
+                  {t.history.seeAll} <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+              </div>
               <ul className="mt-4 space-y-3">
-                {past.map((b) => (
+                {past.slice(0, 5).map((b) => (
                   <BookingListItem key={b.id} booking={b} href={`/user/bookings/${b.id}`} />
                 ))}
               </ul>

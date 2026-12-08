@@ -1,15 +1,14 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  BadgeCheck,
+  BadgePercent,
   CalendarDays,
   Check,
   Home,
-  LocateFixed,
   MapPin,
   Search,
   ShieldCheck,
@@ -28,6 +27,7 @@ import {
   PANCHANG_LABELS,
   formatINR,
   formatTimeIST,
+  localized,
   muhuratSlots,
   normalizeIndianMobile,
   todayIST,
@@ -45,7 +45,7 @@ import {
   type SamagriItem,
 } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
-import { useGeolocation } from '@/lib/geo';
+import { fillEmpty, LocationField } from '@/components/map/LocationField';
 import { cn } from '@/lib/utils';
 import { Alert, Spinner } from '@/components/ui/Feedback';
 import { PriestCard } from '@/components/priest/PriestCard';
@@ -57,11 +57,15 @@ import { useRazorpay } from '@/components/payments/useRazorpay';
 import { Modal } from '@/components/ui/Modal';
 import { CartEditor, CartLinesSummary } from '@/components/samagri/CartEditor';
 import { clearStoredCart, usePoojaCart } from '@/lib/cart';
+import { useOfferPreview } from '@/lib/useOfferPreview';
+import { LegalAgree } from '@/components/legal/LegalAgree';
+import { OfferCodeBox } from '@/components/offers/OfferCodeBox';
+import { OfferCards, type PublicOffer } from '@/components/offers/OfferCards';
 import { useI18n } from '@/lib/i18n/client';
-import { dayLabels, formatDateL, formatDurationL } from '@/lib/i18n/format';
+import { dayLabels, formatDateL, formatPoojaDurationL } from '@/lib/i18n/format';
 import { validateAddress as validateAddressL } from '@/components/address/useAddressPicker';
 
-type PoojaInfo = Pick<Pooja, 'id' | 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'duration_minutes' | 'base_dakshina' | 'image_url'>;
+type PoojaInfo = Pick<Pooja, 'id' | 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'duration_minutes' | 'duration_max_minutes' | 'base_dakshina' | 'price_varies' | 'image_url'>;
 type Settings = Pick<PlatformSettings, 'platform_fee' | 'advance_percent' | 'min_advance'>;
 
 const STEP_COUNT = 5;
@@ -90,6 +94,7 @@ export function BookingWizard({
   defaultCart,
   soldOut,
   catalog,
+  offers,
 }: {
   userId: string;
   pooja: PoojaInfo;
@@ -101,6 +106,8 @@ export function BookingWizard({
   /** Checklist items that are sold but out of stock right now */
   soldOut: CartLine[];
   catalog: SamagriItem[];
+  /** Live public offers that can apply to this pooja's booking */
+  offers: PublicOffer[];
 }) {
   const supabase = createClient();
   const { locale, t, fmt, plural, err: errText } = useI18n();
@@ -127,7 +134,6 @@ export function BookingWizard({
   });
   const [saveAddress, setSaveAddress] = useState(true);
   const [savingAddress, setSavingAddress] = useState(false);
-  const geo = useGeolocation();
 
   const address: AddressForm | null = useMemo(() => {
     if (addressMode === 'saved') {
@@ -158,7 +164,8 @@ export function BookingWizard({
   const strip = useMemo(() => dateStrip(todayIST(), DAYS_AHEAD), []);
   const [date, setDate] = useState<string>(strip[0].iso);
   const [slot, setSlot] = useState<MuhuratSlot | null>(null);
-  const duration = pooja.duration_minutes;
+  // Slots must fit the longest the pooja can take — the Pandit is reserved for that.
+  const duration = Math.max(pooja.duration_minutes, pooja.duration_max_minutes ?? 0);
   const muhurat = useMemo(() => (lat != null && lng != null ? muhuratSlots(date, duration, lat, lng) : null), [date, duration, lat, lng]);
   const pn = useMemo(() => (muhurat ? localizePanchang(muhurat.panchang, locale) : null), [muhurat, locale]);
   /** Slot reason in the active language (Rahu Kaal also shows its window). */
@@ -177,7 +184,22 @@ export function BookingWizard({
   const cartSubtotal = useMemo(() => cart.lines.filter((l) => l.selected).reduce((n, l) => n + l.unitPrice * l.qty, 0), [cart.lines]);
   const cartCount = useMemo(() => cart.lines.filter((l) => l.selected).reduce((n, l) => n + l.qty, 0), [cart.lines]);
   const pricing = useMemo(() => ({ base_dakshina: pooja.base_dakshina, samagri_kit_price: cartSubtotal }), [pooja.base_dakshina, cartSubtotal]);
-  const quote = useMemo(() => computeQuote(pricing, samagri, payment, settings), [pricing, samagri, payment, settings]);
+
+  // Offer: a typed code, else the best automatic offer — re-checked whenever the kit changes.
+  const kitItems = useMemo(() => (samagri === 'KIT' ? cartToInput(cart.lines) : null), [samagri, cart.lines]);
+  const runOffer = useCallback(
+    (code: string | null) =>
+      supabase.rpc('preview_booking_offer', {
+        p_pooja_id: pooja.id,
+        p_samagri_option: samagri,
+        p_samagri_items: kitItems && kitItems.length > 0 ? kitItems : null,
+        p_coupon_code: code,
+      }),
+    [supabase, pooja.id, samagri, kitItems],
+  );
+  const offer = useOfferPreview(runOffer, `${samagri}|${JSON.stringify(kitItems)}`, samagri === 'SELF' || (kitItems?.length ?? 0) > 0);
+  const quote = useMemo(() => computeQuote(pricing, samagri, payment, settings, offer.discount), [pricing, samagri, payment, settings, offer.discount]);
+  const free = quote.total === 0;
 
   // ---- Step 5: review
   const [notes, setNotes] = useState('');
@@ -215,11 +237,6 @@ export function BookingWizard({
     };
   }, [mode, lat, lng, locationKey, slug, supabase, errText]);
   const priestsLoading = mode === 'MANUAL' && priests === null;
-
-  async function pinLocation() {
-    const pt = await geo.locate();
-    if (pt) setForm((f) => ({ ...f, lat: pt.lat, lng: pt.lng }));
-  }
 
   async function next() {
     setError(null);
@@ -289,7 +306,7 @@ export function BookingWizard({
       return setError(b.errKitEmpty);
     }
     if (created) {
-      if (created.payment_option === 'ADVANCE') void razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: created.id });
+      if (created.payment_option === 'ADVANCE' && created.advance_amount > 0) void razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: created.id });
       else openBooking(created.id);
       return;
     }
@@ -313,6 +330,8 @@ export function BookingWizard({
       p_lng: address.lng,
       p_notes: notes.trim() || null,
       p_samagri_items: samagri === 'KIT' ? cartToInput(cart.lines) : null,
+      // null = the server applies the best automatic offer itself
+      p_coupon_code: offer.code,
     });
     setSubmitting(false);
     if (err || !data) {
@@ -352,7 +371,7 @@ export function BookingWizard({
         <div>
           <p className="eyebrow">{b.eyebrow}</p>
           <h1 className="text-2xl font-bold sm:text-3xl">{pooja.name}</h1>
-          <p className="text-sm text-muted">{formatDurationL(pooja.duration_minutes, locale)}</p>
+          <p className="text-sm text-muted">{formatPoojaDurationL(pooja, locale)}</p>
         </div>
       </div>
 
@@ -443,24 +462,16 @@ export function BookingWizard({
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="surface flex flex-wrap items-center justify-between gap-3 p-4">
-                    <div className="text-sm">
-                      <p className="font-semibold text-sandalwood">{b.pinRequired}</p>
-                      {form.lat != null && form.lng != null ? (
-                        <p className="inline-flex items-center gap-1 text-success">
-                          <BadgeCheck className="h-4 w-4" aria-hidden /> {fmt(t.address.pinned, { lat: form.lat.toFixed(5), lng: form.lng.toFixed(5) })}
-                          {geo.state.status === 'ok' && geo.state.point.accuracy ? ` · ±${Math.round(geo.state.point.accuracy)} m` : ''}
-                        </p>
-                      ) : (
-                        <p className="text-muted">{t.address.pinRequired}</p>
-                      )}
-                      {geo.state.status === 'error' && <p className="mt-1 text-danger">{t.geo[geo.state.code]}</p>}
-                    </div>
-                    <button type="button" className="btn-outline btn-sm" onClick={pinLocation} disabled={geo.state.status === 'locating'}>
-                      {geo.state.status === 'locating' ? <Spinner /> : <LocateFixed className="h-4 w-4" aria-hidden />}
-                      {form.lat != null ? t.address.repin : t.address.useLocation}
-                    </button>
-                  </div>
+                  <LocationField
+                    idPrefix="wizard-pin"
+                    title={b.pinRequired}
+                    lat={form.lat}
+                    lng={form.lng}
+                    onChange={(lat, lng) => setForm((f) => ({ ...f, lat, lng }))}
+                    onPlace={(s) => setForm((f) => fillEmpty(f, s))}
+                    required
+                    emptyHint={t.address.pinRequired}
+                  />
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field id="a-name" label={t.address.contactName} value={form.contact_name} onChange={(v) => setForm({ ...form, contact_name: v })} autoComplete="name" />
                     <Field
@@ -726,14 +737,30 @@ export function BookingWizard({
                   onReset={cart.reset}
                 />
               </Modal>
+              {pooja.price_varies && <Alert tone="info">{fmt(b.priceVaries, { amount: formatINR(pooja.base_dakshina) })}</Alert>}
+              <OfferCodeBox
+                idPrefix="wizard-offer"
+                code={offer.code}
+                preview={offer.preview}
+                error={offer.error}
+                busy={offer.busy}
+                onApply={offer.apply}
+                onRemove={offer.remove}
+              />
+              {!offer.code && offers.length > 0 && (
+                <OfferCards offers={offers} onApply={(c) => void offer.apply(c)} appliedCode={offer.preview?.code ?? null} compact={offers.length === 1} />
+              )}
               <div>
                 <h3 className="mb-2 font-heading text-sm font-bold tracking-widest text-saffron-dark uppercase">{b.payment}</h3>
+                {free ? (
+                  <Alert tone="success">{t.offers.free}</Alert>
+                ) : (
                 <div role="radiogroup" aria-label={b.payment} className="grid gap-3 sm:grid-cols-2">
                   {(
                     [
                       {
                         v: 'ADVANCE',
-                        title: fmt(b.payAdvance, { amount: formatINR(computeQuote(pricing, samagri, 'ADVANCE', settings).advance) }),
+                        title: fmt(b.payAdvance, { amount: formatINR(computeQuote(pricing, samagri, 'ADVANCE', settings, offer.discount).advance) }),
                         sub: b.payAdvanceSub,
                       },
                       { v: 'PAY_AFTER', title: b.payAfter, sub: b.payAfterSub },
@@ -752,6 +779,7 @@ export function BookingWizard({
                     </label>
                   ))}
                 </div>
+                )}
               </div>
             </section>
           )}
@@ -786,7 +814,15 @@ export function BookingWizard({
                     b.selfArrange
                   )}
                 </ReviewRow>
+                {offer.preview && (
+                  <ReviewRow icon={<BadgePercent className="h-4 w-4" />} label={t.offers.discountLine} onEdit={created ? undefined : () => setStep(3)}>
+                    {localized({ title: offer.preview.title ?? '', translations: offer.preview.translations ?? {} }, 'title', locale)} ·{' '}
+                    <span className="font-semibold text-success">−{formatINR(offer.preview.discount)}</span>
+                    {offer.preview.code && <span className="ml-1.5 font-mono text-xs">{offer.preview.code}</span>}
+                  </ReviewRow>
+                )}
               </dl>
+              {!created && offer.error && <Alert tone="error">{offer.error}</Alert>}
               <div>
                 <label htmlFor="notes" className="label">
                   {b.notes} <span className="font-normal text-muted">{t.common.optionalParen}</span>
@@ -802,9 +838,10 @@ export function BookingWizard({
                   disabled={!!created}
                 />
               </div>
+              {!created && <LegalAgree />}
               {created && (
                 <Alert tone="success" title={fmt(b.created, { code: created.booking_code })}>
-                  {created.payment_option === 'ADVANCE' ? b.createdAdvance : b.redirecting}
+                  {created.payment_option === 'ADVANCE' && created.advance_amount > 0 ? b.createdAdvance : b.redirecting}
                 </Alert>
               )}
             </section>
@@ -824,11 +861,13 @@ export function BookingWizard({
                 {submitting ? (
                   <Spinner label={b.booking} />
                 ) : created ? (
-                  created.payment_option === 'ADVANCE' ? (
+                  created.payment_option === 'ADVANCE' && created.advance_amount > 0 ? (
                     fmt(b.payAdvanceBtn, { amount: formatINR(created.advance_amount) })
                   ) : (
                     b.viewBooking
                   )
+                ) : free ? (
+                  t.offers.confirmFree
                 ) : payment === 'ADVANCE' ? (
                   fmt(b.confirmPay, { amount: formatINR(quote.advance) })
                 ) : (
@@ -849,7 +888,9 @@ export function BookingWizard({
                 <span className="block font-semibold">{slot.label}</span>
               </p>
             )}
-            <PriceBreakdown quote={quote} showPayment className="mt-4" />
+            <PriceBreakdown quote={quote} showPayment={!free} offerLabel={offer.preview?.code ?? null} className="mt-4" />
+            {free && <p className="mt-3 rounded-xl bg-green-50 px-3 py-2 text-xs text-green-900">{t.offers.free}</p>}
+            {pooja.price_varies && <p className="mt-3 text-xs text-muted">{fmt(b.priceVaries, { amount: formatINR(pooja.base_dakshina) })}</p>}
           </div>
         </aside>
       </div>

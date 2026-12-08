@@ -19,6 +19,8 @@ const ENTITIES: { v: string; l: string }[] = [
   { v: 'user', l: 'Users' },
   { v: 'samagri_item', l: 'Stock' },
   { v: 'review', l: 'Reviews' },
+  { v: 'offer', l: 'Offers' },
+  { v: 'pooja', l: 'Poojas' },
 ];
 const isUuid = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 

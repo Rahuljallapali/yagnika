@@ -1,31 +1,31 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
-import { friendlyError, TIP_MAX, TIP_MIN, formatINR } from '@yagnika/shared';
+import { friendlyErrorI18n } from '@yagnika/shared';
 
-/** Codes raised by the edge functions / auth that the shared RPC map does not cover. */
-const EXTRA_MESSAGES: Record<string, string> = {
-  ALREADY_PAID: 'This has already been paid. It will reflect here in a moment.',
-  PAYMENT_INIT_FAILED: 'We could not start the payment. The payment gateway may not be configured on the server yet.',
-  INVALID_AMOUNT: `Please enter an amount between ${formatINR(TIP_MIN)} and ${formatINR(TIP_MAX)}.`,
-  INVALID_REQUEST: 'That request was not valid. Please try again.',
-  METHOD_NOT_ALLOWED: 'That request was not valid. Please try again.',
-};
+import { dictionaries } from '@/i18n';
+import { getRuntimeLocale } from '@/i18n/runtime';
 
-const NETWORK_HINT =
-  'Cannot reach the Yagnika server. Check your internet connection. (On a phone, EXPO_PUBLIC_SUPABASE_URL must use your PC’s LAN IP, not 127.0.0.1.)';
+const NETWORK = /Network request failed|Failed to fetch|fetch failed|TypeError: Network|network error/i;
+const DEV_NETWORK_HINT = ' (On a phone, EXPO_PUBLIC_SUPABASE_URL must use your PC’s LAN IP, not 127.0.0.1.)';
 
-/** Turns any thrown value (PostgREST, auth, functions, network) into readable copy. */
+const rawMessage = (err: unknown): string =>
+  typeof err === 'string'
+    ? err
+    : err && typeof err === 'object' && 'message' in err
+      ? String((err as { message: unknown }).message)
+      : '';
+
+/**
+ * Turns any thrown value (PostgREST, auth, functions, network) into readable copy in the active
+ * language. RPC `raise exception` codes are mapped by the shared friendlyErrorI18n table.
+ */
 export function errorMessage(err: unknown): string {
-  const raw =
-    typeof err === 'string'
-      ? err
-      : err && typeof err === 'object' && 'message' in err
-        ? String((err as { message: unknown }).message)
-        : '';
-  const extra = Object.keys(EXTRA_MESSAGES).find((k) => raw.includes(k));
-  if (extra) return EXTRA_MESSAGES[extra];
-  if (/Network request failed|Failed to fetch|fetch failed|TypeError: Network/i.test(raw)) return NETWORK_HINT;
-  if (!raw) return 'Something went wrong. Please try again.';
-  return friendlyError(raw);
+  const locale = getRuntimeLocale();
+  const t = dictionaries[locale];
+  const raw = rawMessage(err);
+  if (NETWORK.test(raw)) return t.app.networkError + (__DEV__ ? DEV_NETWORK_HINT : '');
+  if (!raw) return t.common.somethingWrong;
+  // edge functions report METHOD_NOT_ALLOWED for malformed calls — same meaning as INVALID_REQUEST
+  return friendlyErrorI18n(raw.replace('METHOD_NOT_ALLOWED', 'INVALID_REQUEST'), locale);
 }
 
 /**
@@ -44,20 +44,19 @@ export async function functionErrorMessage(err: unknown): Promise<string> {
   return errorMessage(err);
 }
 
-/** Supabase Auth errors for phone sign-in when no SMS provider is configured. */
+/** Supabase Auth errors (sign-in screens), localised. */
 export function authErrorMessage(err: unknown, channel: 'email' | 'phone' | 'google'): string {
-  const raw = err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : String(err ?? '');
+  const t = dictionaries[getRuntimeLocale()];
+  const raw = rawMessage(err) || String(err ?? '');
   if (channel === 'phone' && /sms|provider|phone.*(disabled|not enabled|unsupported)|twilio|messagebird|vonage|textlocal/i.test(raw)) {
-    return 'Phone sign-in is not enabled on this Yagnika server yet (no SMS provider is configured). Please continue with Email or Google.';
+    return t.auth.errSms;
   }
-  if (/rate limit|security purposes|only request this after/i.test(raw)) {
-    return 'Please wait a few seconds before requesting another code.';
+  if (/rate limit|security purposes|only request this after/i.test(raw)) return t.authErrors.rateLimit;
+  if (/token has expired|invalid.*otp|otp.*(invalid|expired)|Token has expired or is invalid|otp_expired/i.test(raw)) {
+    return t.auth.errCodeInvalid;
   }
-  if (/token has expired|invalid.*otp|otp.*(invalid|expired)|Token has expired or is invalid/i.test(raw)) {
-    return 'That code is incorrect or has expired. Please check it or request a new one.';
-  }
-  if (channel === 'google' && /provider is not enabled|Unsupported provider/i.test(raw)) {
-    return 'Google sign-in is not enabled on this Yagnika server yet. Please continue with Email.';
-  }
+  if (channel === 'google' && /provider is not enabled|Unsupported provider/i.test(raw)) return t.authErrors.googleDisabled;
+  if (raw === 'GOOGLE_NO_CODE') return t.authErrors.googleNoCode;
+  if (raw === 'GOOGLE_UNAVAILABLE') return t.authErrors.googleUnavailable;
   return errorMessage(err);
 }

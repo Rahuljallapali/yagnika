@@ -5,11 +5,14 @@ import { ChevronLeft } from 'lucide-react';
 import { cartFromPooja, localized, type Address } from '@yagnika/shared';
 import { getI18n } from '@/lib/i18n/server';
 import { requireRole } from '@/lib/auth';
-import { getPlatformSettings, getPoojaBySlug, getPoojaSamagri, getSamagriCatalog } from '@/lib/data';
+import { getPlatformSettings, getPoojaBySlug, getPoojaSamagri, getPublicOffers, getSamagriCatalog } from '@/lib/data';
+import { offersFor } from '@/lib/offers';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { soldOutLines } from '@/lib/samagri';
 import { BlockedNotice } from '@/components/account/BlockedNotice';
 import { CheckoutClient } from './CheckoutClient';
+
+const nowMs = () => Date.now();
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -31,11 +34,12 @@ export default async function SamagriCheckoutPage({ searchParams }: { searchPara
     );
   }
 
-  const [rows, catalog, settings, { data: addresses, error }] = await Promise.all([
+  const [rows, catalog, settings, { data: addresses, error }, allOffers] = await Promise.all([
     getPoojaSamagri(pooja.id),
     getSamagriCatalog(),
     getPlatformSettings(),
     supabase.from('addresses').select('*').eq('user_id', user.id).order('is_default', { ascending: false }).order('created_at', { ascending: false }),
+    getPublicOffers(),
   ]);
   if (error) throw new Error(`Could not load your addresses: ${error.message}`);
 
@@ -54,6 +58,7 @@ export default async function SamagriCheckoutPage({ searchParams }: { searchPara
         settings={{ delivery_fee: settings.delivery_fee, free_delivery_min: settings.free_delivery_min }}
         addresses={(addresses ?? []) as Address[]}
         defaults={{ name: profile.full_name ?? '', phone: profile.phone ?? '' }}
+        offers={offersFor(allOffers, 'SAMAGRI', pooja.id, nowMs())}
       />
     </div>
   );

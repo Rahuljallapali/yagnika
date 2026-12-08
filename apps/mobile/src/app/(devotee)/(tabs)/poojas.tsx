@@ -1,32 +1,35 @@
-import { formatINR } from '@yagnika/shared';
+import { formatINR, localized } from '@yagnika/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { Search, SlidersHorizontal, X } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 
+import { Helpline } from '@/components/Helpline';
 import { PoojaCard } from '@/components/PoojaCard';
+import { Text } from '@/components/ui/AppText';
 import { Chip } from '@/components/ui/Card';
+import { useInputFont } from '@/components/ui/Field';
 import { AppHeader, Screen } from '@/components/ui/Screen';
 import { EmptyState, ErrorView, LoadingView } from '@/components/ui/States';
 import { Caption, Overline } from '@/components/ui/Text';
 import { useCatalog } from '@/hooks/useCatalog';
 import { haptic } from '@/lib/haptics';
-import { colors, fontFamily } from '@/lib/theme';
+import { colors } from '@/lib/theme';
+import { useI18n } from '@/providers/I18nProvider';
 
 type Duration = 'short' | 'medium' | 'long';
 type Price = 'low' | 'mid' | 'high';
 
-const DURATIONS: { value: Duration; label: string; test: (m: number) => boolean }[] = [
-  { value: 'short', label: 'Up to 2 hrs', test: (m) => m <= 120 },
-  { value: 'medium', label: '2 – 3 hrs', test: (m) => m > 120 && m < 180 },
-  { value: 'long', label: '3 hrs +', test: (m) => m >= 180 },
-];
-
-const PRICES: { value: Price; label: string; test: (n: number) => boolean }[] = [
-  { value: 'low', label: `Under ${formatINR(4000)}`, test: (n) => n < 4000 },
-  { value: 'mid', label: `${formatINR(4000)} – ${formatINR(5500)}`, test: (n) => n >= 4000 && n <= 5500 },
-  { value: 'high', label: `Above ${formatINR(5500)}`, test: (n) => n > 5500 },
-];
+const DURATION_TEST: Record<Duration, (m: number) => boolean> = {
+  short: (m) => m <= 120,
+  medium: (m) => m > 120 && m < 180,
+  long: (m) => m >= 180,
+};
+const PRICE_TEST: Record<Price, (n: number) => boolean> = {
+  low: (n) => n < 4000,
+  mid: (n) => n >= 4000 && n <= 5500,
+  high: (n) => n > 5500,
+};
 
 function FilterGroup<T extends string>({
   title,
@@ -52,6 +55,8 @@ function FilterGroup<T extends string>({
 }
 
 export default function PoojaCatalog() {
+  const { t, fmt, locale } = useI18n();
+  const inputFont = useInputFont();
   const params = useLocalSearchParams<{ category?: string }>();
   const { data, error, loading, refreshing, reload } = useCatalog();
   const [query, setQuery] = useState('');
@@ -66,21 +71,45 @@ export default function PoojaCatalog() {
     if (params.category) setCategory(params.category);
   }, [params.category]);
 
-  const deities = useMemo(() => [...new Set((data?.poojas ?? []).map((p) => p.deity))].sort(), [data]);
-  const occasions = useMemo(() => [...new Set((data?.poojas ?? []).flatMap((p) => p.occasions))].sort(), [data]);
+  const poojas = useMemo(() => data?.poojas ?? [], [data]);
+  // Filters keep the English value as the key and show the localised label.
+  const deities = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of poojas) m.set(p.deity, localized(p, 'deity', locale));
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }));
+  }, [poojas, locale]);
+  const occasions = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of poojas) {
+      const local = localized(p, 'occasions', locale) as string[];
+      p.occasions.forEach((o, i) => m.set(o, local?.[i] ?? o));
+    }
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }));
+  }, [poojas, locale]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (data?.poojas ?? []).filter((p) => {
+    return poojas.filter((p) => {
       if (category && p.pooja_categories?.slug !== category) return false;
       if (deity && p.deity !== deity) return false;
       if (occasion && !p.occasions.includes(occasion)) return false;
-      if (duration && !DURATIONS.find((d) => d.value === duration)!.test(p.duration_minutes)) return false;
-      if (price && !PRICES.find((x) => x.value === price)!.test(p.base_dakshina)) return false;
+      if (duration && !DURATION_TEST[duration](p.duration_minutes)) return false;
+      if (price && !PRICE_TEST[price](p.base_dakshina)) return false;
       if (!q) return true;
-      return [p.name, p.name_sanskrit ?? '', p.deity, p.short_description, ...p.occasions].some((s) => s.toLowerCase().includes(q));
+      const fields = [
+        p.name,
+        localized(p, 'name', locale),
+        p.name_sanskrit ?? '',
+        p.deity,
+        localized(p, 'deity', locale),
+        p.short_description,
+        localized(p, 'short_description', locale),
+        ...p.occasions,
+        ...((localized(p, 'occasions', locale) as string[]) ?? []),
+      ];
+      return fields.some((s) => String(s).toLowerCase().includes(q));
     });
-  }, [data, query, category, deity, occasion, duration, price]);
+  }, [poojas, query, category, deity, occasion, duration, price, locale]);
 
   const activeCount = [category, deity, occasion, duration, price].filter(Boolean).length;
   const clearAll = () => {
@@ -93,27 +122,28 @@ export default function PoojaCatalog() {
   };
 
   return (
-    <Screen inTabs header={<AppHeader title="Poojas" subtitle="Vedic rituals performed at your home" back={false} logo />} refreshing={refreshing} onRefresh={() => void reload()}>
+    <Screen inTabs header={<AppHeader title={t.catalog.title} subtitle={t.catalogApp.subtitle} back={false} logo />} refreshing={refreshing} onRefresh={() => void reload()}>
       <View className="mb-3 flex-row items-center gap-2">
         <View className="h-12 flex-1 flex-row items-center rounded-full border border-line bg-white px-4">
           <Search size={18} color={colors.muted} />
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Search Griha Pravesh, Shiva, Purnima…"
+            placeholder={t.catalog.searchPlaceholder}
             placeholderTextColor={colors.muted}
             returnKeyType="search"
-            style={{ flex: 1, marginLeft: 8, fontFamily: fontFamily.body, fontSize: 15, color: colors.ink }}
+            accessibilityLabel={t.catalog.search}
+            style={{ flex: 1, marginLeft: 8, fontFamily: inputFont, fontSize: 15, color: colors.ink }}
           />
           {query ? (
-            <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Clear search">
+            <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel={t.app.clearSearch}>
               <X size={16} color={colors.muted} />
             </Pressable>
           ) : null}
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Filters"
+          accessibilityLabel={t.catalog.filters}
           onPress={() => {
             haptic.tap();
             setShowFilters((s) => !s);
@@ -126,22 +156,40 @@ export default function PoojaCatalog() {
 
       {data ? (
         <View className="mb-1 flex-row flex-wrap">
-          <Chip label="All" selected={!category} onPress={() => setCategory(null)} />
+          <Chip label={t.catalog.all} selected={!category} onPress={() => setCategory(null)} />
           {data.categories.map((c) => (
-            <Chip key={c.id} label={c.name} selected={category === c.slug} onPress={() => setCategory(category === c.slug ? null : c.slug)} />
+            <Chip key={c.id} label={localized(c, 'name', locale)} selected={category === c.slug} onPress={() => setCategory(category === c.slug ? null : c.slug)} />
           ))}
         </View>
       ) : null}
 
       {showFilters && data ? (
         <View className="mb-3 rounded-2xl border border-line bg-sand p-3.5">
-          <FilterGroup title="Deity" options={deities.map((d) => ({ value: d, label: d }))} value={deity} onChange={setDeity} />
-          <FilterGroup title="Occasion" options={occasions.map((o) => ({ value: o, label: o }))} value={occasion} onChange={setOccasion} />
-          <FilterGroup title="Duration" options={DURATIONS} value={duration} onChange={setDuration} />
-          <FilterGroup title="Dakshina" options={PRICES} value={price} onChange={setPrice} />
+          <FilterGroup title={t.catalog.deity} options={deities} value={deity} onChange={setDeity} />
+          <FilterGroup title={t.catalog.occasion} options={occasions} value={occasion} onChange={setOccasion} />
+          <FilterGroup
+            title={t.catalog.duration}
+            options={[
+              { value: 'short', label: t.catalog.short },
+              { value: 'medium', label: t.catalog.medium },
+              { value: 'long', label: t.catalog.long },
+            ]}
+            value={duration}
+            onChange={setDuration}
+          />
+          <FilterGroup
+            title={t.catalogApp.dakshina}
+            options={[
+              { value: 'low', label: fmt(t.catalogApp.under, { amount: formatINR(4000) }) },
+              { value: 'mid', label: fmt(t.catalogApp.between, { from: formatINR(4000), to: formatINR(5500) }) },
+              { value: 'high', label: fmt(t.catalogApp.above, { amount: formatINR(5500) }) },
+            ]}
+            value={price}
+            onChange={setPrice}
+          />
           {activeCount ? (
             <Pressable onPress={clearAll} className="mt-1 self-start">
-              <Text className="font-body-bold text-[13px] text-vermilion">Clear all filters</Text>
+              <Text className="font-body-bold text-[13px] text-vermilion">{t.catalog.clear}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -152,15 +200,17 @@ export default function PoojaCatalog() {
       ) : error ? (
         <ErrorView message={error} onRetry={() => void reload()} />
       ) : results.length === 0 ? (
-        <EmptyState icon={Search} title="No poojas match" body="Try a different search or clear some filters." />
+        <>
+          <EmptyState icon={Search} title={t.catalog.noMatchTitle} body={t.catalog.noMatchText} />
+          <Helpline settings={data?.settings} variant="block" />
+        </>
       ) : (
         <>
-          <Caption className="mb-3">
-            {results.length} {results.length === 1 ? 'pooja' : 'poojas'}
-          </Caption>
+          <Caption className="mb-3">{fmt(t.catalog.count, { shown: results.length, total: poojas.length })}</Caption>
           {results.map((p) => (
-            <PoojaCard key={p.id} pooja={p} category={p.pooja_categories?.name} />
+            <PoojaCard key={p.id} pooja={p} category={p.pooja_categories ? localized(p.pooja_categories, 'name', locale) : null} categorySlug={p.pooja_categories?.slug} />
           ))}
+          <Helpline settings={data?.settings} variant="block" />
         </>
       )}
     </Screen>

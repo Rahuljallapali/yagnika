@@ -1,26 +1,36 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AlertTriangle, ArrowRight, Ban, Boxes, CalendarClock, EyeOff, PackageX, ShieldAlert, UserCheck, Wallet } from 'lucide-react';
-import { BOOKING_STATUS_META, formatDateTimeIST, formatINR, PAYMENT_STATUS_LABEL, type AdminStats, type Booking } from '@yagnika/shared';
+import { BOOKING_STATUS_META, formatDateTimeIST, formatINR, PAYMENT_STATUS_LABEL, type AdminOfferStats, type AdminStats, type Booking, type Offer } from '@yagnika/shared';
 import { requireRole } from '@/lib/auth';
+import { offerState } from '@/lib/offers';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { StatusBadge } from '@/components/ui/Feedback';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Admin dashboard' };
 
+const nowMs = () => Date.now();
+
 type RecentBooking = Booking & { poojas: { name: string } | null; profiles: { full_name: string | null; email: string | null } | null };
 
 export default async function AdminDashboard() {
   const { supabase } = await requireRole(['ADMIN'], '/admin');
-  const [{ data: stats, error }, { data: recent, error: recentErr }] = await Promise.all([
+  const [{ data: stats, error }, { data: recent, error: recentErr }, { data: offerRows }, { data: offerStats }] = await Promise.all([
     supabase.rpc('admin_dashboard_stats'),
     supabase.from('bookings').select('*, poojas(name), profiles!bookings_user_id_fkey(full_name, email)').order('created_at', { ascending: false }).limit(12),
+    supabase.from('offers').select('id, is_active, starts_at, ends_at, usage_limit'),
+    supabase.rpc('admin_offer_stats'),
   ]);
   if (error) throw new Error(`Could not load stats: ${error.message}`);
   if (recentErr) throw new Error(`Could not load bookings: ${recentErr.message}`);
   const s = stats as AdminStats;
   const bookings = (recent ?? []) as RecentBooking[];
+  const usesByOffer = new Map(((offerStats ?? []) as AdminOfferStats[]).map((x) => [x.offer_id, x]));
+  const liveOffers = ((offerRows ?? []) as Pick<Offer, 'id' | 'is_active' | 'starts_at' | 'ends_at' | 'usage_limit'>[]).filter(
+    (o) => offerState(o, usesByOffer.get(o.id)?.uses ?? 0, nowMs()) === 'LIVE',
+  ).length;
+  const givenAway = ((offerStats ?? []) as AdminOfferStats[]).reduce((n, x) => n + x.discount_total, 0);
 
   const money = [
     { label: 'Gross collected', value: formatINR(s.gross_collected), hint: 'All captured payments' },
@@ -29,6 +39,7 @@ export default async function AdminDashboard() {
     { label: 'Dakshina tips', value: formatINR(s.tips_total), hint: 'Passed to Pandits' },
     { label: 'Samagri sales', value: formatINR(s.samagri_sales ?? 0), hint: 'Paid deliveries + delivered kits', href: '/admin/orders?status=ALL' },
     { label: 'Refunds due', value: formatINR(s.refunds_due), hint: 'Bookings + Samagri orders', alert: s.refunds_due > 0, href: '/admin/transactions#refunds' },
+    { label: 'Offers given', value: formatINR(givenAway), hint: `${liveOffers} live offer${liveOffers === 1 ? '' : 's'} · Yagnika’s cost`, href: '/admin/offers' },
   ];
   const counts = [
     { label: 'Devotees', value: s.total_users, href: '/admin/users?role=USER' },
@@ -75,7 +86,17 @@ export default async function AdminDashboard() {
 
   return (
     <div>
-      <SectionHeading as="h1" eyebrow="Admin" title="Dashboard" />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <SectionHeading as="h1" eyebrow="Admin" title="Dashboard" />
+        <div className="flex gap-2">
+          <Link href="/admin/reports" className="btn-outline btn-sm">
+            Reports <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+          <Link href="/admin/pandits-report" className="btn-ghost btn-sm">
+            Pandit report
+          </Link>
+        </div>
+      </div>
 
       <section aria-labelledby="att-h" className="mt-6">
         <h2 id="att-h" className="text-sm font-bold tracking-widest text-gold-deep uppercase">
@@ -115,7 +136,7 @@ export default async function AdminDashboard() {
         <h2 id="rev-h" className="text-sm font-bold tracking-widest text-gold-deep uppercase">
           Revenue
         </h2>
-        <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
           {money.map((m) => {
             const body = (
               <>

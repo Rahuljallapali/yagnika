@@ -17,7 +17,7 @@ export function BookingListItem({ booking, href, audience = 'devotee' }: { booki
   const { locale, t, fmt } = useI18n();
   const meta = BOOKING_STATUS_META_I18N[locale][booking.status];
   const live = isActiveBooking(booking.status) && booking.status !== 'PENDING';
-  const name = booking.poojas ? localized(booking.poojas, 'name', locale) : t.orders.samagriOrder;
+  const name = booking.poojas ? localized(booking.poojas, 'name', locale) : t.history.retiredPooja;
   return (
     <li>
       <Link href={href} className="card group flex items-center gap-4 p-3 transition hover:border-saffron sm:p-4">

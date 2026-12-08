@@ -1,17 +1,20 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { AlertTriangle } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { Diya } from '../brand/Diya';
+import { Text } from './AppText';
 import { Button } from './Button';
 import { colors } from '@/lib/theme';
+import { useI18n } from '@/providers/I18nProvider';
 
-export function LoadingView({ label = 'Lighting the lamp…' }: { label?: string }) {
+export function LoadingView({ label }: { label?: string }) {
+  const { t } = useI18n();
   return (
     <View className="flex-1 items-center justify-center py-16">
       <Diya size={36} />
-      <Text className="mt-3 font-body-medium text-sm text-sandalwood-soft">{label}</Text>
+      <Text className="mt-3 font-body-medium text-sm text-sandalwood-soft">{label ?? t.app.lamp}</Text>
     </View>
   );
 }
@@ -25,11 +28,12 @@ export function InlineLoader() {
 }
 
 export function ErrorView({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const { t } = useI18n();
   return (
     <View className="items-center px-6 py-12">
       <AlertTriangle size={30} color={colors.danger} />
       <Text className="mt-3 text-center font-body-medium text-[15px] text-ink">{message}</Text>
-      {onRetry ? <Button title="Try again" variant="outline" block={false} className="mt-4" onPress={onRetry} /> : null}
+      {onRetry ? <Button title={t.common.tryAgain} variant="outline" block={false} className="mt-4" onPress={onRetry} /> : null}
     </View>
   );
 }

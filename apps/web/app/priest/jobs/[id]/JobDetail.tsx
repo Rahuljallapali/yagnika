@@ -41,7 +41,7 @@ export function JobDetail({
   const supabase = createClient();
   const { locale, t, fmt, plural, err: errText } = useI18n();
   const P = t.priest;
-  const poojaName = initialBooking.poojas ? localized(initialBooking.poojas, 'name', locale) : t.orders.samagriOrder;
+  const poojaName = initialBooking.poojas ? localized(initialBooking.poojas, 'name', locale) : t.history.retiredPooja;
   const router = useRouter();
   const { booking, setBooking, refetch, live } = useLiveBooking(initialBooking);
   const [contact, setContact] = useState<BookingContact | null>(null);
@@ -272,9 +272,11 @@ export function JobDetail({
                 <p className="flex gap-1.5 pt-1 text-sandalwood">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-saffron" aria-hidden />
                   <span>
-                    {contact.address_line}, {contact.locality}, {contact.city} – {contact.pincode}
+                    {[contact.address_line, contact.locality, contact.city].filter(Boolean).join(', ')}
+                    {contact.pincode ? ` – ${contact.pincode}` : ''}
                   </span>
                 </p>
+                {!contact.address_line && <p className="text-xs text-muted">{P.addressHidden}</p>}
                 {contact.lat != null && contact.lng != null && (
                   <a href={mapsLink(contact.lat, contact.lng)} target="_blank" rel="noopener noreferrer" className="btn-outline btn-sm mt-2 w-full">
                     <Navigation className="h-4 w-4" aria-hidden /> {P.directions}

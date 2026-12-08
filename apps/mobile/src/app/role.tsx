@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
 import { BookOpenText, ChevronRight, Flame } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { LogoMark } from '@/components/brand/Logo';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { OrnateDivider } from '@/components/brand/Divider';
+import { LogoMark } from '@/components/brand/Logo';
+import { Text } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Screen } from '@/components/ui/Screen';
 import { Banner, BannerText } from '@/components/ui/States';
@@ -14,31 +16,21 @@ import { errorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 import { cardShadow, colors } from '@/lib/theme';
 import { useAuth } from '@/providers/AuthProvider';
+import { useI18n } from '@/providers/I18nProvider';
 
 type Choice = 'USER' | 'PRIEST';
 
-const OPTIONS: { value: Choice; title: string; subtitle: string; points: string[]; icon: typeof Flame }[] = [
-  {
-    value: 'USER',
-    title: 'Devotee',
-    subtitle: 'Book a Pooja',
-    points: ['Verified Vedic Pandits near you', 'Muhurat-aware scheduling', 'Samagri checklist or full kit'],
-    icon: Flame,
-  },
-  {
-    value: 'PRIEST',
-    title: 'Pandit / Priest',
-    subtitle: 'Offer Services',
-    points: ['Receive nearby pooja requests', 'Set your radius & specialities', 'Collect Dakshina digitally'],
-    icon: BookOpenText,
-  },
-];
-
 export default function RoleSelection() {
+  const { t, fmt } = useI18n();
   const { setProfile, signOut, profile } = useAuth();
   const [choice, setChoice] = useState<Choice | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const options: { value: Choice; title: string; subtitle: string; points: string[]; icon: typeof Flame }[] = [
+    { value: 'USER', title: t.role.devoteeTitle, subtitle: t.role.devoteeSub, points: t.role.devoteePoints, icon: Flame },
+    { value: 'PRIEST', title: t.role.priestTitle, subtitle: t.role.priestSub, points: t.role.priestPoints, icon: BookOpenText },
+  ];
 
   const confirm = async () => {
     if (!choice) return;
@@ -62,19 +54,21 @@ export default function RoleSelection() {
     <Screen
       footer={
         <View className="gap-2">
-          <Button title="Continue" disabled={!choice} loading={saving} onPress={() => void confirm()} />
-          <Button title="Sign out" variant="ghost" size="sm" onPress={() => void signOut()} />
+          <Button title={choice === 'PRIEST' ? t.role.asPandit : choice === 'USER' ? t.role.asDevotee : t.role.choose} disabled={!choice} loading={saving} onPress={() => void confirm()} />
+          <Button title={t.app.signOut} variant="ghost" size="sm" onPress={() => void signOut()} />
         </View>
       }>
-      <View className="items-center pt-6">
+      <View className="flex-row justify-end pt-1">
+        <LanguageSwitcher />
+      </View>
+      <View className="items-center pt-2">
         <LogoMark size={72} />
-        <H1 className="mt-4 text-center">How will you use{'\n'}Yagnika?</H1>
-        <Body className="mt-2 text-center text-sandalwood-soft">
-          {profile?.full_name ? `Namaste, ${profile.full_name.split(' ')[0]}. ` : ''}Choose once — this cannot be changed later.
-        </Body>
+        <H1 className="mt-4 text-center">{t.role.title}</H1>
+        {profile?.full_name ? <Body className="mt-1 text-center text-sandalwood">{fmt(t.dashboard.namasteName, { name: profile.full_name.split(' ')[0] })}</Body> : null}
+        <Body className="mt-2 text-center text-sandalwood-soft">{t.role.subtitle}</Body>
       </View>
       <OrnateDivider />
-      {OPTIONS.map((o) => {
+      {options.map((o) => {
         const active = choice === o.value;
         const Icon = o.icon;
         return (

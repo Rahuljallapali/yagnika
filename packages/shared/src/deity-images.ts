@@ -198,6 +198,11 @@ export const POOJA_DEITY_IMAGE: Record<string, string> = {
   'sudarshana-homam': 'sudarshana-1',
   'navagraha-shanti': 'navagraha-1',
   'nakshatra-shanti': 'navagraha-1',
+  'ganesh-navaratri': 'ganesha-1',
+  'shanti-pooja': 'navagraha-1',
+  'dosha-nivarana': 'navagraha-1',
+  'sahasra-lingarchana': 'shiva-linga-2',
+  // linga-dharana keeps its artwork: the Ishtalinga is worn on the body, unlike a temple linga
   'anjaneya-swamy-abhishekam': 'hanuman-1',
   'aksharabhyasam': 'saraswati-1',
   'kalyanam': 'sita-rama-1',

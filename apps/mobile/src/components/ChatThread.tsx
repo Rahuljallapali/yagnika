@@ -1,9 +1,11 @@
 import { formatTimeIST, type Message } from '@yagnika/shared';
 import { SendHorizontal } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Text } from './ui/AppText';
+import { useInputFont } from './ui/Field';
 import { InlineLoader, ErrorView } from './ui/States';
 import { useAsync } from '@/hooks/useAsync';
 import { useRealtime } from '@/hooks/useRealtime';
@@ -11,6 +13,7 @@ import { fetchMessages, sendMessage } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 import { colors, fontFamily } from '@/lib/theme';
+import { useI18n } from '@/providers/I18nProvider';
 
 interface ChatThreadProps {
   bookingId: string;
@@ -24,6 +27,8 @@ interface ChatThreadProps {
 /** Realtime booking chat between the devotee and the assigned Pandit. */
 export function ChatThread({ bookingId, userId, counterpartName, canSend, lockedReason }: ChatThreadProps) {
   const insets = useSafeAreaInsets();
+  const { t, fmt } = useI18n();
+  const inputFont = useInputFont();
   const { data, error, loading, reload, setData } = useAsync(() => fetchMessages(bookingId), [bookingId]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -78,7 +83,7 @@ export function ChatThread({ bookingId, userId, counterpartName, canSend, locked
             <View style={{ transform: [{ scaleY: -1 }] }} className="items-center px-8 py-16">
               <Text className="text-center font-display-italic text-base text-saffron-dark">ॐ</Text>
               <Text className="mt-2 text-center font-body text-sm text-muted">
-                Say namaste to {counterpartName}. Share directions, gotra details or samagri questions here.
+                {fmt(t.chatApp.empty, { name: counterpartName })}
               </Text>
             </View>
           }
@@ -121,7 +126,7 @@ export function ChatThread({ bookingId, userId, counterpartName, canSend, locked
             <TextInput
               value={draft}
               onChangeText={setDraft}
-              placeholder="Type a message"
+              placeholder={t.chat.placeholder}
               placeholderTextColor={colors.muted}
               multiline
               maxLength={2000}
@@ -136,14 +141,14 @@ export function ChatThread({ bookingId, userId, counterpartName, canSend, locked
                 paddingHorizontal: 16,
                 paddingTop: 11,
                 paddingBottom: 11,
-                fontFamily: fontFamily.body,
+                fontFamily: inputFont,
                 fontSize: 15,
                 color: colors.ink,
               }}
             />
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Send message"
+              accessibilityLabel={t.chat.send}
               disabled={!draft.trim() || sending}
               onPress={() => void send()}
               style={{
@@ -159,7 +164,7 @@ export function ChatThread({ bookingId, userId, counterpartName, canSend, locked
             </Pressable>
           </>
         ) : (
-          <Text className="flex-1 py-3 text-center font-body text-[13px] text-muted">{lockedReason ?? 'Chat is closed for this booking.'}</Text>
+          <Text className="flex-1 py-3 text-center font-body text-[13px] text-muted">{lockedReason ?? t.tracker.chatClosed}</Text>
         )}
       </View>
     </KeyboardAvoidingView>

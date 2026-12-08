@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Clock, IndianRupee } from 'lucide-react';
 import { formatINR, localized, type Pooja } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
-import { formatDurationL } from '@/lib/i18n/format';
+import { formatPoojaDurationL, formatStartingPriceL } from '@/lib/i18n/format';
 import { PoojaImage } from '@/components/media/PoojaImage';
 
 export function PoojaCard({
@@ -13,7 +13,21 @@ export function PoojaCard({
   categorySlug,
   href,
 }: {
-  pooja: Pick<Pooja, 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'short_description' | 'duration_minutes' | 'base_dakshina' | 'occasions' | 'translations' | 'image_url'>;
+  pooja: Pick<
+    Pooja,
+    | 'slug'
+    | 'name'
+    | 'name_sanskrit'
+    | 'deity'
+    | 'short_description'
+    | 'duration_minutes'
+    | 'duration_max_minutes'
+    | 'base_dakshina'
+    | 'price_varies'
+    | 'occasions'
+    | 'translations'
+    | 'image_url'
+  >;
   /** Already localised */
   categoryName?: string | null;
   categorySlug?: string | null;
@@ -39,12 +53,12 @@ export function PoojaCard({
         <p className="mt-2 line-clamp-2 text-sm text-sandalwood-soft">{localized(pooja, 'short_description', locale)}</p>
         <div className="mt-auto flex items-center justify-between gap-2 pt-4 text-sm">
           <span className="inline-flex items-center gap-1 text-muted">
-            <Clock className="h-4 w-4" aria-hidden /> {formatDurationL(pooja.duration_minutes, locale)}
+            <Clock className="h-4 w-4" aria-hidden /> {formatPoojaDurationL(pooja, locale)}
           </span>
           <span className="inline-flex items-center gap-1 font-bold text-vermilion">
             <IndianRupee className="h-4 w-4" aria-hidden />
             <span className="sr-only">{t.catalog.dakshinaFrom}</span>
-            {formatINR(pooja.base_dakshina).replace('₹', '')}
+            {formatStartingPriceL(formatINR(pooja.base_dakshina).replace('₹', ''), pooja.price_varies, locale)}
           </span>
         </div>
       </div>

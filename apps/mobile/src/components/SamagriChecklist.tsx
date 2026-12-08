@@ -2,15 +2,23 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { SamagriGroup } from '@yagnika/shared';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
+import { Text } from './ui/AppText';
+import { Badge } from './ui/Card';
 import { haptic } from '@/lib/haptics';
 import { colors } from '@/lib/theme';
+import { useI18n } from '@/providers/I18nProvider';
 
 const storageKey = (slug: string) => `yagnika:samagri-ticks:${slug}`;
 
-/** Interactive, categorised samagri checklist. Ticks persist per pooja on this device. */
-export function SamagriChecklist({ slug, groups }: { slug: string; groups: SamagriGroup[] }) {
+/**
+ * Interactive, categorised Samagri checklist for devotees arranging items themselves. Ticks persist
+ * per pooja on this device. Items Yagnika doesn't sell are marked "keep ready at home"; sold items
+ * that are out of stock right now are marked as such.
+ */
+export function SamagriChecklist({ slug, groups, soldOutIds }: { slug: string; groups: SamagriGroup[]; soldOutIds?: Set<string> }) {
+  const { t, fmt, locale } = useI18n();
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const total = useMemo(() => groups.reduce((n, g) => n + g.items.length, 0), [groups]);
@@ -51,9 +59,7 @@ export function SamagriChecklist({ slug, groups }: { slug: string; groups: Samag
   return (
     <View>
       <View className="mb-3 flex-row items-center justify-between">
-        <Text className="font-body-semibold text-[13px] text-sandalwood-soft">
-          {ready} of {total} items ready
-        </Text>
+        <Text className="font-body-semibold text-[13px] text-sandalwood-soft">{fmt(t.poojaApp.ready, { ready, total })}</Text>
         <View className="h-2 w-28 overflow-hidden rounded-full bg-sand">
           <View style={{ width: `${total ? (ready / total) * 100 : 0}%`, height: '100%', backgroundColor: colors.saffron }} />
         </View>
@@ -64,7 +70,7 @@ export function SamagriChecklist({ slug, groups }: { slug: string; groups: Samag
         return (
           <View key={g.category} className="mb-3 overflow-hidden rounded-2xl border border-line bg-white">
             <Pressable onPress={() => toggleGroup(g.category)} className="flex-row items-center justify-between bg-sand px-3.5 py-2.5">
-              <Text className="font-heading text-[13px] tracking-wide text-saffron-dark">{g.category.toUpperCase()}</Text>
+              <Text className="flex-1 font-heading text-[13px] tracking-wide text-saffron-dark">{locale === 'en' ? g.label.toUpperCase() : g.label}</Text>
               <View className="flex-row items-center gap-2">
                 <Text className="font-body-semibold text-xs text-muted">
                   {groupDone}/{g.items.length}
@@ -75,6 +81,7 @@ export function SamagriChecklist({ slug, groups }: { slug: string; groups: Samag
             {!isCollapsed
               ? g.items.map((item, idx) => {
                   const on = checked.has(item.id);
+                  const alt = locale === 'en' ? item.nameHindi : item.name !== item.nameEnglish ? item.nameEnglish : null;
                   return (
                     <Pressable
                       key={item.id}
@@ -94,12 +101,15 @@ export function SamagriChecklist({ slug, groups }: { slug: string; groups: Samag
                           className="font-body-semibold text-[14px]"
                           style={{ color: on ? colors.muted : colors.ink, textDecorationLine: on ? 'line-through' : 'none' }}>
                           {item.name}
-                          {item.nameHindi ? <Text className="font-body text-[13px] text-sandalwood-soft">{`  ${item.nameHindi}`}</Text> : null}
                         </Text>
+                        {alt ? <Text className="font-body text-xs text-sandalwood-soft">{alt}</Text> : null}
                         {item.note || item.optional ? (
-                          <Text className="font-body text-xs text-muted">
-                            {[item.optional ? 'Optional' : null, item.note].filter(Boolean).join(' · ')}
-                          </Text>
+                          <Text className="font-body text-xs text-muted">{[item.optional ? t.common.optional : null, item.note].filter(Boolean).join(' · ')}</Text>
+                        ) : null}
+                        {item.price <= 0 || soldOutIds?.has(item.id) ? (
+                          <View className="mt-1 flex-row">
+                            {item.price <= 0 ? <Badge label={t.pooja.keepReady} tone="gold" /> : <Badge label={t.stock.outOfStock} tone="muted" />}
+                          </View>
                         ) : null}
                       </View>
                       <Text className="ml-2 font-body-bold text-[13px] text-sandalwood">{item.quantity}</Text>

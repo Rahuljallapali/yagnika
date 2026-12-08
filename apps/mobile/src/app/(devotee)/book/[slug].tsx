@@ -1,15 +1,21 @@
 import {
+  cartFromPooja,
+  cartToInput,
   computeQuote,
   dateStrip,
-  formatDateIST,
-  formatDuration,
   formatINR,
   formatTimeIST,
+  localized,
+  localizePanchang,
+  MUHURAT_QUALITY_LABELS,
+  MUHURAT_REASON_LABELS,
   muhuratSlots,
   normalizeIndianMobile,
+  PANCHANG_LABELS,
   todayIST,
   type Address,
   type AssignmentMode,
+  type Booking,
   type MuhuratSlot,
   type NearbyPriest,
   type PaymentOption,
@@ -17,40 +23,55 @@ import {
 } from '@yagnika/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
+  BadgePercent,
   CalendarClock,
   Check,
   CircleAlert,
   HandCoins,
   MapPin,
   PackageCheck,
+  Pencil,
+  Search,
+  ShieldCheck,
   ShoppingBasket,
   Sparkles,
   UserRoundSearch,
   Wallet,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
 
 import { AddressForm, emptyAddress, validateAddress, type AddressDraft, type AddressErrors } from '@/components/AddressForm';
+import { LegalNote } from '@/components/Legal';
+import { BlockedNotice } from '@/components/Notices';
 import { PaymentSheet } from '@/components/PaymentSheet';
 import { PriceBreakdown } from '@/components/PriceBreakdown';
 import { PriestCard } from '@/components/PriestCard';
+import { OfferCards, OfferCodeBox, offersFor } from '@/components/offers/Offers';
+import { CartEditor, CartLinesSummary } from '@/components/samagri/CartEditor';
+import { Text } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, Row, Segmented } from '@/components/ui/Card';
-import { Field } from '@/components/ui/Field';
+import { Field, useInputFont } from '@/components/ui/Field';
 import { AppHeader, Screen } from '@/components/ui/Screen';
+import { Sheet } from '@/components/ui/Sheet';
 import { Banner, BannerText, EmptyState, ErrorView, InlineLoader, LoadingView } from '@/components/ui/States';
 import { Caption, H2, Overline } from '@/components/ui/Text';
 import { useAsync } from '@/hooks/useAsync';
+import { useOffers, useSamagriCatalog } from '@/hooks/useCatalog';
+import { useOfferPreview } from '@/hooks/useOfferPreview';
 import { usePayment } from '@/hooks/usePayment';
-import { createAddress, createBooking, fetchAddresses, fetchPoojaBySlug, fetchSettings, nearbyPriests } from '@/lib/api';
+import { clearStoredCart, usePoojaCart } from '@/hooks/usePoojaCart';
+import { dayLabels, formatDateL, formatPoojaDurationL } from '@/i18n/format';
+import { createAddress, createBooking, fetchAddresses, fetchPoojaBySlug, fetchSamagri, fetchSettings, nearbyPriests, previewBookingOffer } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
+import { soldOutLines } from '@/lib/samagri';
 import { cardShadow, colors } from '@/lib/theme';
 import { useSignedInUser } from '@/providers/AuthProvider';
+import { useI18n } from '@/providers/I18nProvider';
 
-const STEPS = ['Address', 'Pandit', 'Muhurat', 'Options', 'Review'] as const;
-const DAYS_AHEAD = 21;
+const DAYS_AHEAD = 30;
 
 interface Place {
   contactName: string;
@@ -74,10 +95,10 @@ const fromSaved = (a: Address): Place => ({
   lng: a.lng,
 });
 
-function StepHeader({ step }: { step: number }) {
+function StepHeader({ step, labels }: { step: number; labels: string[] }) {
   return (
     <View className="flex-row items-center px-[18px] pb-3">
-      {STEPS.map((s, i) => {
+      {labels.map((s, i) => {
         const done = i < step;
         const active = i === step;
         return (
@@ -86,10 +107,7 @@ function StepHeader({ step }: { step: number }) {
               <View style={{ flex: 1, height: 2, backgroundColor: i === 0 ? 'transparent' : done || active ? colors.saffron : colors.line }} />
               <View
                 className="h-7 w-7 items-center justify-center rounded-full border-2"
-                style={{
-                  borderColor: done || active ? colors.saffron : colors.line,
-                  backgroundColor: done ? colors.saffron : active ? colors.sand : colors.white,
-                }}>
+                style={{ borderColor: done || active ? colors.saffron : colors.line, backgroundColor: done ? colors.saffron : active ? colors.sand : colors.white }}>
                 {done ? (
                   <Check size={14} color={colors.white} strokeWidth={3} />
                 ) : (
@@ -98,9 +116,9 @@ function StepHeader({ step }: { step: number }) {
                   </Text>
                 )}
               </View>
-              <View style={{ flex: 1, height: 2, backgroundColor: i === STEPS.length - 1 ? 'transparent' : done ? colors.saffron : colors.line }} />
+              <View style={{ flex: 1, height: 2, backgroundColor: i === labels.length - 1 ? 'transparent' : done ? colors.saffron : colors.line }} />
             </View>
-            <Text className="mt-1 font-body-semibold text-[10px]" style={{ color: active ? colors.saffronDark : colors.muted }}>
+            <Text numberOfLines={1} className="mt-1 font-body-semibold text-[10px]" style={{ color: active ? colors.saffronDark : colors.muted }}>
               {s}
             </Text>
           </View>
@@ -117,6 +135,7 @@ function ChoiceCard({
   title,
   body,
   trailing,
+  disabled,
 }: {
   selected: boolean;
   onPress: () => void;
@@ -124,17 +143,19 @@ function ChoiceCard({
   title: string;
   body: string;
   trailing?: string;
+  disabled?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
+      accessibilityState={{ checked: selected, disabled }}
+      disabled={disabled}
       onPress={() => {
         haptic.tap();
         onPress();
       }}
       className="mb-3 flex-row items-center rounded-2xl border-2 p-3.5"
-      style={[cardShadow, { borderColor: selected ? colors.saffron : colors.line, backgroundColor: selected ? colors.sand : colors.white }]}>
+      style={[cardShadow, { borderColor: selected ? colors.saffron : colors.line, backgroundColor: selected ? colors.sand : colors.white, opacity: disabled ? 0.55 : 1 }]}>
       <View className="h-11 w-11 items-center justify-center rounded-xl" style={{ backgroundColor: selected ? colors.saffron : colors.sand }}>
         <Icon size={21} color={selected ? colors.white : colors.saffron} />
       </View>
@@ -147,89 +168,89 @@ function ChoiceCard({
   );
 }
 
-function SlotButton({ slot, selected, onPress }: { slot: MuhuratSlot; selected: boolean; onPress: () => void }) {
-  const avoid = slot.quality === 'AVOID';
-  const disabled = !slot.selectable;
-  const tooSoon = !avoid && disabled;
+function ReviewRow({ icon: Icon, label, onEdit, children }: { icon: typeof Wallet; label: string; onEdit?: () => void; children: ReactNode }) {
+  const { t } = useI18n();
   return (
-    <Pressable
-      disabled={disabled}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected, disabled }}
-      onPress={() => {
-        haptic.tap();
-        onPress();
-      }}
-      className="mb-2.5 w-[48.5%] rounded-2xl border-2 p-3"
-      style={{
-        borderColor: selected ? colors.saffron : avoid ? 'rgba(185,28,28,0.25)' : colors.line,
-        backgroundColor: selected ? colors.sand : disabled ? '#F5F0E6' : colors.white,
-        opacity: disabled ? 0.75 : 1,
-      }}>
-      <Text className="font-body-bold text-[15px]" style={{ color: disabled ? colors.muted : colors.sandalwood }}>
-        {formatTimeIST(slot.start)}
-      </Text>
-      <Text className="font-body text-[11px] text-muted">till {formatTimeIST(slot.end)}</Text>
-      <View className="mt-1.5">
-        {slot.quality === 'AUSPICIOUS' ? (
-          <Badge label="AUSPICIOUS" tone="success" />
-        ) : avoid ? (
-          <Badge label="AVOID" tone="danger" />
-        ) : tooSoon ? (
-          <Badge label="TOO SOON" tone="muted" />
-        ) : (
-          <Badge label="GOOD" tone="gold" />
-        )}
+    <Card className="mb-3">
+      <View className="flex-row items-center gap-2">
+        <Icon size={16} color={colors.saffron} />
+        <Overline className="flex-1">{label}</Overline>
+        {onEdit ? (
+          <Pressable onPress={onEdit} hitSlop={8}>
+            <Text className="font-body-bold text-xs text-saffron-dark">{t.common.edit}</Text>
+          </Pressable>
+        ) : null}
       </View>
-      <Text numberOfLines={2} className="mt-1 font-body text-[11px] leading-4" style={{ color: avoid ? colors.danger : colors.sandalwoodSoft }}>
-        {tooSoon ? 'Needs 2 hrs notice' : slot.reason}
-      </Text>
-    </Pressable>
+      <View className="mt-1">{children}</View>
+    </Card>
   );
 }
 
 export default function BookPooja() {
   const params = useLocalSearchParams<{ slug: string; samagri?: string }>();
+  const { t, fmt, plural, locale } = useI18n();
+  const inputFont = useInputFont();
+  const PL = PANCHANG_LABELS[locale];
   const { userId, profile } = useSignedInUser();
   const payment = usePayment();
+  const catalog = useSamagriCatalog();
+  const offers = useOffers();
 
   const base = useAsync(async () => {
-    const [pooja, settings, addresses] = await Promise.all([fetchPoojaBySlug(params.slug), fetchSettings(), fetchAddresses()]);
-    return { pooja, settings, addresses };
+    const pooja = await fetchPoojaBySlug(params.slug);
+    const [settings, addresses, rows] = await Promise.all([fetchSettings(), fetchAddresses(), pooja ? fetchSamagri(pooja.id) : Promise.resolve([])]);
+    return { pooja, settings, addresses, rows };
   }, [params.slug]);
 
   const [step, setStep] = useState(0);
+  const [addresses, setAddresses] = useState<Address[]>([]);
   const [addressMode, setAddressMode] = useState<'saved' | 'new'>('saved');
   const [savedId, setSavedId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<AddressDraft>(() => emptyAddress(profile?.full_name ?? '', profile?.phone ?? ''));
+  const [draft, setDraft] = useState<AddressDraft>(() => emptyAddress(profile?.full_name ?? '', profile?.phone ?? '', t.addressApp.labels[0]));
   const [draftErrors, setDraftErrors] = useState<AddressErrors>({});
   const [saveNew, setSaveNew] = useState(true);
+  const [savingAddress, setSavingAddress] = useState(false);
 
   const [mode, setMode] = useState<AssignmentMode>('AUTO');
   const [priest, setPriest] = useState<NearbyPriest | null>(null);
+  const [priestQuery, setPriestQuery] = useState('');
 
+  const strip = useMemo(() => dateStrip(todayIST(), DAYS_AHEAD), []);
   const [date, setDate] = useState(todayIST());
   const [slot, setSlot] = useState<MuhuratSlot | null>(null);
 
   const [samagri, setSamagri] = useState<SamagriOption>(params.samagri === 'KIT' ? 'KIT' : 'SELF');
   const [paymentOption, setPaymentOption] = useState<PaymentOption>('ADVANCE');
+  const [editingCart, setEditingCart] = useState(false);
   const [notes, setNotes] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [stepError, setStepError] = useState<string | null>(null);
-  const [createdId, setCreatedId] = useState<string | null>(null);
+  const [created, setCreated] = useState<Booking | null>(null);
 
-  // Choose the default saved address once loaded (or switch to "new" when there is none).
+  // Saved addresses: start on the default one (or on "new" when there is none).
   useEffect(() => {
     const list = base.data?.addresses;
     if (!list) return;
+    setAddresses(list);
     if (list.length === 0) setAddressMode('new');
-    else if (!savedId) setSavedId((list.find((a) => a.is_default) ?? list[0]).id);
-  }, [base.data?.addresses, savedId]);
+    else setSavedId((id) => id ?? (list.find((a) => a.is_default) ?? list[0]).id);
+  }, [base.data?.addresses]);
+
+  const pooja = base.data?.pooja ?? null;
+  const settings = base.data?.settings ?? null;
+  const rows = useMemo(() => base.data?.rows ?? [], [base.data?.rows]);
+  const defaultCart = useMemo(() => cartFromPooja(rows, locale), [rows, locale]);
+  const soldOut = useMemo(() => soldOutLines(rows, locale), [rows, locale]);
+  const items = useMemo(() => catalog.data ?? [], [catalog.data]);
+  const cart = usePoojaCart(params.slug, defaultCart, items);
+  const cartSubtotal = useMemo(() => cart.lines.filter((l) => l.selected).reduce((n, l) => n + l.unitPrice * l.qty, 0), [cart.lines]);
+  const cartCount = useMemo(() => cart.lines.filter((l) => l.selected).reduce((n, l) => n + l.qty, 0), [cart.lines]);
+  const kitAvailable = items.length > 0 || defaultCart.length > 0;
 
   const place: Place | null = useMemo(() => {
     if (addressMode === 'saved') {
-      const a = base.data?.addresses.find((x) => x.id === savedId);
+      const a = addresses.find((x) => x.id === savedId);
       return a ? fromSaved(a) : null;
     }
     if (draft.lat == null || draft.lng == null) return null;
@@ -243,9 +264,7 @@ export default function BookPooja() {
       lat: draft.lat,
       lng: draft.lng,
     };
-  }, [addressMode, savedId, draft, base.data?.addresses]);
-
-  const pooja = base.data?.pooja ?? null;
+  }, [addressMode, savedId, draft, addresses]);
 
   const priests = useAsync(
     () => (place && pooja ? nearbyPriests(place.lat, place.lng, pooja.slug) : Promise.resolve([] as NearbyPriest[])),
@@ -253,54 +272,124 @@ export default function BookPooja() {
     step >= 1 && !!place && !!pooja,
   );
 
-  const strip = useMemo(() => dateStrip(todayIST(), DAYS_AHEAD), []);
-  const muhurat = useMemo(
-    () => (pooja ? muhuratSlots(date, pooja.duration_minutes, place?.lat, place?.lng) : null),
-    [date, pooja, place?.lat, place?.lng],
-  );
+  // Slots must fit the longest the pooja can take — the Pandit is reserved for that long.
+  const duration = pooja ? Math.max(pooja.duration_minutes, pooja.duration_max_minutes ?? 0) : 0;
+  const muhurat = useMemo(() => (pooja ? muhuratSlots(date, duration, place?.lat, place?.lng) : null), [date, pooja, duration, place?.lat, place?.lng]);
+  const pn = useMemo(() => (muhurat ? localizePanchang(muhurat.panchang, locale) : null), [muhurat, locale]);
+  const reasonText = (s: MuhuratSlot) => {
+    const label = MUHURAT_REASON_LABELS[locale][s.reasonCode];
+    if (s.reasonCode === 'RAHU' && muhurat) return `${label} (${formatTimeIST(muhurat.panchang.rahuKaal.start)} – ${formatTimeIST(muhurat.panchang.rahuKaal.end)})`;
+    return label;
+  };
 
-  const quote = useMemo(
-    () => (pooja && base.data ? computeQuote(pooja, samagri, paymentOption, base.data.settings) : null),
-    [pooja, samagri, paymentOption, base.data],
+  // Offer: a typed code, else the best automatic offer — re-checked whenever the kit changes.
+  const kitItems = useMemo(() => (samagri === 'KIT' ? cartToInput(cart.lines) : null), [samagri, cart.lines]);
+  const runOffer = useCallback(
+    (code: string | null) => (pooja ? previewBookingOffer(pooja.id, samagri, kitItems, code) : Promise.reject(new Error('POOJA_NOT_FOUND'))),
+    [pooja, samagri, kitItems],
   );
+  const offer = useOfferPreview(runOffer, `${samagri}|${JSON.stringify(kitItems)}`, !!pooja && !created && (samagri === 'SELF' || (kitItems?.length ?? 0) > 0));
+  const pricing = useMemo(() => ({ base_dakshina: pooja?.base_dakshina ?? 0, samagri_kit_price: cartSubtotal }), [pooja?.base_dakshina, cartSubtotal]);
+  const quote = useMemo(
+    () => (pooja && settings ? computeQuote(pricing, samagri, paymentOption, settings, offer.discount) : null),
+    [pooja, settings, pricing, samagri, paymentOption, offer.discount],
+  );
+  const free = !!quote && quote.total === 0;
+  const bookingOffers = useMemo(() => (pooja ? offersFor(offers.data ?? [], 'BOOKING', pooja.id) : []), [offers.data, pooja]);
+
+  const stepLabels = t.bookApp.stepsShort;
+  const STEP_COUNT = stepLabels.length;
 
   if (base.loading) return <LoadingView />;
-  if (base.error || !base.data) return <ErrorView message={base.error ?? 'Could not load booking details.'} onRetry={() => void base.reload()} />;
-  if (!pooja) {
+  if (base.error || !base.data) return <ErrorView message={base.error ?? t.booking.errCreate} onRetry={() => void base.reload()} />;
+  if (!pooja || !settings) {
     return (
-      <Screen header={<AppHeader title="Book" fallback="/poojas" />}>
-        <EmptyState icon={CircleAlert} title="Pooja unavailable" body="This pooja is no longer offered." />
+      <Screen header={<AppHeader title={t.dashboard.bookPooja} fallback="/poojas" />}>
+        <EmptyState icon={CircleAlert} title={t.bookApp.unavailableTitle} body={t.bookApp.unavailableText} />
+      </Screen>
+    );
+  }
+  const poojaName = localized(pooja, 'name', locale);
+  if (profile?.is_blocked) {
+    return (
+      <Screen header={<AppHeader title={poojaName} fallback="/poojas" />}>
+        <BlockedNotice reason={profile.blocked_reason} />
       </Screen>
     );
   }
 
-  const goNext = () => {
+  const goNext = async () => {
     setStepError(null);
     if (step === 0) {
       if (addressMode === 'new') {
-        const errs = validateAddress(draft);
+        const errs = validateAddress(draft, t, true);
         setDraftErrors(errs);
         if (Object.keys(errs).length) {
           haptic.warning();
           return;
         }
+        if (saveNew) {
+          setSavingAddress(true);
+          try {
+            const saved = await createAddress(userId, {
+              label: draft.label.trim() || t.address.homeLabel,
+              contact_name: draft.contact_name.trim(),
+              contact_phone: normalizeIndianMobile(draft.contact_phone) ?? draft.contact_phone,
+              address_line: draft.address_line.trim(),
+              locality: draft.locality.trim(),
+              city: draft.city.trim(),
+              pincode: draft.pincode.trim(),
+              lat: draft.lat!,
+              lng: draft.lng!,
+              is_default: addresses.length === 0,
+            });
+            setAddresses((list) => [saved, ...list]);
+            setSavedId(saved.id);
+            setAddressMode('saved');
+            setSaveNew(false);
+          } catch (e) {
+            setStepError(fmt(t.address.errSave, { error: errorMessage(e) }));
+            return;
+          } finally {
+            setSavingAddress(false);
+          }
+        }
       } else if (!place) {
-        setStepError('Please choose an address.');
+        setStepError(t.address.errChoose);
         return;
       }
     }
-    if (step === 1 && mode === 'MANUAL' && !priest) {
-      setStepError('Choose a Pandit, or switch to Auto-Assign.');
-      haptic.warning();
-      return;
+    if (step === 1) {
+      if (mode === 'MANUAL' && !priest) {
+        setStepError(t.booking.errPandit);
+        haptic.warning();
+        return;
+      }
+      // Entering the muhurat step: if today has no bookable slot left, start on tomorrow.
+      if (!slot && date === strip[0].iso && place) {
+        const today = muhuratSlots(strip[0].iso, duration, place.lat, place.lng);
+        if (!today.slots.some((s) => s.selectable)) setDate(strip[1].iso);
+      }
     }
-    if (step === 2 && !slot) {
-      setStepError('Choose a muhurat for your pooja.');
+    if (step === 2) {
+      if (!slot) {
+        setStepError(t.booking.errMuhurat);
+        haptic.warning();
+        return;
+      }
+      if (slot.start.getTime() < Date.now() + 2 * 3600 * 1000) {
+        setSlot(null);
+        setStepError(t.booking.errTooSoon);
+        return;
+      }
+    }
+    if (step === 3 && samagri === 'KIT' && cartCount === 0) {
+      setStepError(t.booking.errKitEmpty);
       haptic.warning();
       return;
     }
     haptic.tap();
-    setStep((s) => Math.min(STEPS.length - 1, s + 1));
+    setStep((s) => Math.min(STEP_COUNT - 1, s + 1));
   };
 
   const goBack = () => {
@@ -311,40 +400,37 @@ export default function BookPooja() {
     } else setStep((s) => s - 1);
   };
 
+  const openBooking = (id: string) => {
+    if (samagri === 'KIT') void clearStoredCart(pooja.slug);
+    router.replace({ pathname: '/booking/[id]', params: { id } });
+  };
+
   const confirm = async () => {
+    if (created) {
+      if (created.payment_option === 'ADVANCE' && created.advance_amount > 0) await payment.pay({ purpose: 'BOOKING_ADVANCE', bookingId: created.id });
+      else openBooking(created.id);
+      return;
+    }
     if (!place || !slot || !quote) return;
     if (slot.start.getTime() < Date.now() + 2 * 60 * 60 * 1000) {
-      setStepError('That muhurat is now less than 2 hours away. Please pick another slot.');
+      setStepError(t.booking.errTooSoon);
       setStep(2);
       setSlot(null);
+      return;
+    }
+    if (samagri === 'KIT' && cartCount === 0) {
+      setStep(3);
+      setStepError(t.booking.errKitEmpty);
       return;
     }
     setSubmitting(true);
     setStepError(null);
     haptic.impact();
     try {
-      if (addressMode === 'new' && saveNew) {
-        try {
-          await createAddress(userId, {
-            label: draft.label,
-            contact_name: place.contactName,
-            contact_phone: place.contactPhone,
-            address_line: place.addressLine,
-            locality: place.locality,
-            city: place.city,
-            pincode: place.pincode,
-            lat: place.lat,
-            lng: place.lng,
-            is_default: (base.data?.addresses.length ?? 0) === 0,
-          });
-        } catch {
-          // Saving for later is a convenience; never block the booking on it.
-        }
-      }
       const booking = await createBooking({
         poojaId: pooja.id,
         scheduledStart: slot.start,
-        muhuratLabel: `${slot.reason} · ${slot.label}`.slice(0, 120),
+        muhuratLabel: `${slot.label} · ${slot.quality === 'AUSPICIOUS' ? slot.reason : 'Shubha samay'}`.slice(0, 120),
         samagriOption: samagri,
         paymentOption,
         assignmentMode: mode,
@@ -358,17 +444,28 @@ export default function BookPooja() {
         lat: place.lat,
         lng: place.lng,
         notes: notes.trim() || null,
+        samagriItems: samagri === 'KIT' ? cartToInput(cart.lines) : null,
+        couponCode: offer.code,
       });
       haptic.success();
-      setCreatedId(booking.id);
-      if (paymentOption === 'ADVANCE') {
+      setCreated(booking);
+      if (booking.payment_option === 'ADVANCE' && booking.advance_amount > 0) {
         await payment.pay({ purpose: 'BOOKING_ADVANCE', bookingId: booking.id });
       } else {
-        router.replace({ pathname: '/booking/[id]', params: { id: booking.id } });
+        openBooking(booking.id);
       }
     } catch (e) {
       haptic.error();
-      setStepError(errorMessage(e));
+      const raw = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : '';
+      if (/OUT_OF_STOCK|ITEM_UNAVAILABLE/.test(raw)) {
+        // Stock moved since the catalog loaded: reload it (the cart re-caps itself) and reopen the kit.
+        await catalog.refresh();
+        setStep(3);
+        setEditingCart(true);
+        setStepError(t.stock.cartAdjusted);
+      } else {
+        setStepError(errorMessage(e));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -376,18 +473,35 @@ export default function BookPooja() {
 
   const closePayment = () => {
     payment.close();
-    if (createdId) router.replace({ pathname: '/booking/[id]', params: { id: createdId } });
+    if (created) openBooking(created.id);
   };
 
-  const addresses = base.data.addresses;
   const availableCount = priests.data?.length ?? 0;
+  const filteredPriests = (priests.data ?? []).filter((p) => {
+    const q = priestQuery.trim().toLowerCase();
+    if (!q) return true;
+    return [p.full_name, p.vedic_qualification ?? '', p.vedic_school ?? '', ...p.languages].join(' ').toLowerCase().includes(q);
+  });
+  const confirmTitle = created
+    ? created.payment_option === 'ADVANCE' && created.advance_amount > 0
+      ? fmt(t.booking.payAdvanceBtn, { amount: formatINR(created.advance_amount) })
+      : t.booking.viewBooking
+    : free
+      ? t.offers.confirmFree
+      : paymentOption === 'ADVANCE' && quote
+        ? fmt(t.booking.confirmPay, { amount: formatINR(quote.payableNow) })
+        : t.booking.confirm;
 
   return (
     <Screen
       header={
         <>
-          <AppHeader title={pooja.name} subtitle={`${formatDuration(pooja.duration_minutes)} · Step ${step + 1} of ${STEPS.length}`} fallback="/poojas" />
-          <StepHeader step={step} />
+          <AppHeader
+            title={poojaName}
+            subtitle={`${formatPoojaDurationL(pooja, locale)} · ${fmt(t.bookApp.stepOf, { n: step + 1, total: STEP_COUNT })}`}
+            fallback="/poojas"
+          />
+          <StepHeader step={step} labels={stepLabels} />
         </>
       }
       footer={
@@ -399,18 +513,13 @@ export default function BookPooja() {
           ) : null}
           <View className="flex-row items-center gap-3">
             <View style={{ width: 110 }}>
-              <Button title={step === 0 ? 'Cancel' : 'Back'} variant="outline" onPress={goBack} disabled={submitting} />
+              <Button title={step === 0 ? t.common.cancel : t.common.back} variant="outline" onPress={goBack} disabled={submitting || !!created} />
             </View>
             <View className="flex-1">
-              {step < STEPS.length - 1 ? (
-                <Button title="Continue" onPress={goNext} />
+              {step < STEP_COUNT - 1 ? (
+                <Button title={savingAddress ? t.booking.saving : t.common.continue} loading={savingAddress} onPress={() => void goNext()} />
               ) : (
-                <Button
-                  title={paymentOption === 'ADVANCE' && quote ? `Confirm & pay ${formatINR(quote.payableNow)}` : 'Confirm booking'}
-                  loading={submitting}
-                  disabled={!!createdId}
-                  onPress={() => void confirm()}
-                />
+                <Button title={confirmTitle} loading={submitting || payment.busy} onPress={() => void confirm()} />
               )}
             </View>
           </View>
@@ -418,55 +527,60 @@ export default function BookPooja() {
       }>
       {step === 0 ? (
         <View>
-          <H2 className="mb-1">Where is the pooja?</H2>
-          <Caption className="mb-4">Your exact address and phone are shared only with the Pandit who accepts.</Caption>
+          <H2 className="mb-3">{t.booking.whereTitle}</H2>
           {addresses.length ? (
             <View className="mb-4">
               <Segmented
                 value={addressMode}
                 onChange={setAddressMode}
                 options={[
-                  { value: 'saved', label: 'Saved addresses' },
-                  { value: 'new', label: 'New address' },
+                  { value: 'saved', label: t.address.saved },
+                  { value: 'new', label: t.address.new },
                 ]}
               />
             </View>
           ) : null}
           {addressMode === 'saved' ? (
-            addresses.map((a) => {
-              const selected = a.id === savedId;
-              return (
-                <Pressable
-                  key={a.id}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  onPress={() => {
-                    haptic.tap();
-                    setSavedId(a.id);
-                  }}
-                  className="mb-3 flex-row rounded-2xl border-2 p-3.5"
-                  style={[cardShadow, { borderColor: selected ? colors.saffron : colors.line, backgroundColor: selected ? colors.sand : colors.white }]}>
-                  <MapPin size={18} color={selected ? colors.saffron : colors.muted} />
-                  <View className="ml-3 flex-1">
-                    <View className="flex-row items-center gap-2">
-                      <Text className="font-body-bold text-sm text-sandalwood">{a.label}</Text>
-                      {a.is_default ? <Badge label="Default" tone="gold" /> : null}
+            <>
+              {addresses.map((a) => {
+                const selected = a.id === savedId;
+                return (
+                  <Pressable
+                    key={a.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    onPress={() => {
+                      haptic.tap();
+                      setSavedId(a.id);
+                    }}
+                    className="mb-3 flex-row rounded-2xl border-2 p-3.5"
+                    style={[cardShadow, { borderColor: selected ? colors.saffron : colors.line, backgroundColor: selected ? colors.sand : colors.white }]}>
+                    <MapPin size={18} color={selected ? colors.saffron : colors.muted} />
+                    <View className="ml-3 flex-1">
+                      <View className="flex-row items-center gap-2">
+                        <Text className="font-body-bold text-sm text-sandalwood">{a.label}</Text>
+                        {a.is_default ? <Badge label={t.address.default} tone="gold" /> : null}
+                      </View>
+                      <Text className="mt-0.5 font-body text-[13px] text-ink">
+                        {a.address_line}, {a.locality}, {a.city} {a.pincode}
+                      </Text>
+                      <Text className="mt-0.5 font-body text-xs text-muted">
+                        {a.contact_name} · +91 {a.contact_phone}
+                      </Text>
                     </View>
-                    <Text className="mt-0.5 font-body text-[13px] text-ink">
-                      {a.address_line}, {a.locality}, {a.city} {a.pincode}
-                    </Text>
-                    <Text className="mt-0.5 font-body text-xs text-muted">
-                      {a.contact_name} · +91 {a.contact_phone}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })
+                  </Pressable>
+                );
+              })}
+              <View className="flex-row items-start gap-1.5">
+                <ShieldCheck size={13} color={colors.success} style={{ marginTop: 2 }} />
+                <Caption className="flex-1">{t.privacy.contactHintBooking}</Caption>
+              </View>
+            </>
           ) : (
             <>
-              <AddressForm value={draft} onChange={setDraft} errors={draftErrors} />
+              <AddressForm value={draft} onChange={setDraft} errors={draftErrors} phoneHint={t.privacy.contactHintBooking} />
               <View className="mt-1 flex-row items-center justify-between rounded-xl bg-sand px-3.5 py-2.5">
-                <Text className="font-body-semibold text-[13px] text-sandalwood">Save this address for next time</Text>
+                <Text className="flex-1 pr-2 font-body-semibold text-[13px] text-sandalwood">{t.address.saveForFuture}</Text>
                 <Switch value={saveNew} onValueChange={setSaveNew} trackColor={{ true: colors.saffron, false: colors.line }} thumbColor={colors.white} />
               </View>
             </>
@@ -476,41 +590,39 @@ export default function BookPooja() {
 
       {step === 1 ? (
         <View>
-          <H2 className="mb-1">Choose your Pandit</H2>
-          <Caption className="mb-4">All Pandits are verified for identity and Vedic training.</Caption>
-          <ChoiceCard
-            selected={mode === 'AUTO'}
-            onPress={() => setMode('AUTO')}
-            icon={Sparkles}
-            title="Auto-Assign best nearby Pandit"
-            body="We request the highest-rated available Pandit near you who performs this pooja."
-          />
-          <ChoiceCard
-            selected={mode === 'MANUAL'}
-            onPress={() => setMode('MANUAL')}
-            icon={UserRoundSearch}
-            title="Browse & pick a Pandit"
-            body="See qualifications, languages, ratings and distance."
-          />
+          <H2 className="mb-1">{t.booking.whoTitle}</H2>
+          <Caption className="mb-4">{t.bookApp.verified}</Caption>
+          <ChoiceCard selected={mode === 'AUTO'} onPress={() => setMode('AUTO')} icon={Sparkles} title={t.booking.autoTitle} body={t.booking.autoSub} />
+          <ChoiceCard selected={mode === 'MANUAL'} onPress={() => setMode('MANUAL')} icon={UserRoundSearch} title={t.booking.manualTitle} body={t.booking.manualSub} />
           {priests.loading ? (
-            <InlineLoader />
+            <View className="items-center py-6">
+              <InlineLoader />
+              <Caption>{t.booking.finding}</Caption>
+            </View>
           ) : priests.error ? (
             <ErrorView message={priests.error} onRetry={() => void priests.reload()} />
           ) : availableCount === 0 ? (
             <Banner tone="warn">
-              <BannerText tone="warn">
-                No verified Pandit currently serves this exact location for {pooja.name}. You can still Auto-Assign — your request stays open and
-                new Pandits in range will see it.
-              </BannerText>
+              <Text className="font-body-bold text-[13px] text-sandalwood">{t.booking.noPanditsTitle}</Text>
+              <BannerText tone="warn">{t.booking.noPanditsText}</BannerText>
             </Banner>
           ) : mode === 'AUTO' ? (
-            <Caption className="text-center text-[13px]">
-              {availableCount} verified {availableCount === 1 ? 'Pandit is' : 'Pandits are'} available near you.
-            </Caption>
+            <Caption className="text-center text-[13px]">{plural(availableCount, t.booking.panditsServe)}</Caption>
           ) : (
             <View className="mt-1">
-              <Overline className="mb-2">{availableCount} Pandits near you</Overline>
-              {(priests.data ?? []).map((p) => (
+              <View className="mb-3 h-11 flex-row items-center rounded-full border border-line bg-white px-3.5">
+                <Search size={16} color={colors.muted} />
+                <TextInput
+                  value={priestQuery}
+                  onChangeText={setPriestQuery}
+                  placeholder={t.booking.filterPlaceholder}
+                  placeholderTextColor={colors.muted}
+                  accessibilityLabel={t.booking.filterPandits}
+                  style={{ flex: 1, marginLeft: 8, fontFamily: inputFont, fontSize: 14, color: colors.ink }}
+                />
+              </View>
+              <Overline className="mb-2">{plural(availableCount, t.booking.panditsServe)}</Overline>
+              {filteredPriests.map((p) => (
                 <PriestCard key={p.id} priest={p} selected={priest?.id === p.id} onSelect={() => setPriest(p)} />
               ))}
             </View>
@@ -518,13 +630,13 @@ export default function BookPooja() {
         </View>
       ) : null}
 
-      {step === 2 && muhurat ? (
+      {step === 2 && muhurat && pn ? (
         <View>
-          <H2 className="mb-1">Pick a muhurat</H2>
-          <Caption className="mb-3">Slots are computed from the Panchang at your address. Rahu Kaal, Yamaganda and Gulika are avoided.</Caption>
+          <H2 className="mb-3">{t.booking.muhuratTitle}</H2>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-[18px] mb-3" contentContainerStyle={{ paddingHorizontal: 18 }}>
             {strip.map((d) => {
               const selected = d.iso === date;
+              const lab = dayLabels(d.iso, locale);
               return (
                 <Pressable
                   key={d.iso}
@@ -533,16 +645,16 @@ export default function BookPooja() {
                     setDate(d.iso);
                     setSlot(null);
                   }}
-                  className="mr-2 w-[58px] items-center rounded-2xl border py-2.5"
+                  className="mr-2 w-[60px] items-center rounded-2xl border py-2.5"
                   style={{ borderColor: selected ? colors.saffron : colors.line, backgroundColor: selected ? colors.saffron : colors.white }}>
                   <Text className="font-body-semibold text-[11px]" style={{ color: selected ? colors.sand : colors.muted }}>
-                    {d.day}
+                    {lab.day}
                   </Text>
                   <Text className="font-heading text-lg" style={{ color: selected ? colors.white : colors.sandalwood }}>
-                    {d.date}
+                    {lab.date}
                   </Text>
                   <Text className="font-body text-[10px]" style={{ color: selected ? colors.sand : colors.muted }}>
-                    {d.month}
+                    {lab.month}
                   </Text>
                 </Pressable>
               );
@@ -550,22 +662,63 @@ export default function BookPooja() {
           </ScrollView>
           <Card tone="sand" className="mb-3">
             <Text className="font-body-bold text-[13px] text-sandalwood">
-              {muhurat.panchang.tithi.label} · {muhurat.panchang.nakshatra.name} nakshatra
+              {PL.tithi}: {pn.tithiLabel} · {PL.nakshatra}: {pn.nakshatra}
             </Text>
             <Caption>
-              Sunrise {formatTimeIST(muhurat.panchang.sunrise)} · Abhijit {formatTimeIST(muhurat.panchang.abhijitMuhurat.start)}–
-              {formatTimeIST(muhurat.panchang.abhijitMuhurat.end)} · Rahu Kaal {formatTimeIST(muhurat.panchang.rahuKaal.start)}–
-              {formatTimeIST(muhurat.panchang.rahuKaal.end)}
+              {fmt(t.booking.sunriseSunset, { sunrise: formatTimeIST(muhurat.panchang.sunrise), sunset: formatTimeIST(muhurat.panchang.sunset) })} · {PL.abhijit}{' '}
+              {formatTimeIST(muhurat.panchang.abhijitMuhurat.start)}–{formatTimeIST(muhurat.panchang.abhijitMuhurat.end)}
+            </Caption>
+            <Caption className="text-danger">
+              {PL.rahuKaal} {formatTimeIST(muhurat.panchang.rahuKaal.start)}–{formatTimeIST(muhurat.panchang.rahuKaal.end)}
             </Caption>
           </Card>
           <View className="flex-row flex-wrap justify-between">
-            {muhurat.slots.map((s) => (
-              <SlotButton key={s.time} slot={s} selected={slot?.time === s.time} onPress={() => setSlot(s)} />
-            ))}
+            {muhurat.slots.map((s) => {
+              const avoid = s.quality === 'AVOID';
+              const disabled = !s.selectable;
+              const tooSoon = !avoid && disabled;
+              const selected = slot?.time === s.time;
+              return (
+                <Pressable
+                  key={s.time}
+                  disabled={disabled}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected, disabled }}
+                  onPress={() => {
+                    haptic.tap();
+                    setSlot(s);
+                  }}
+                  className="mb-2.5 w-[48.5%] rounded-2xl border-2 p-3"
+                  style={{
+                    borderColor: selected ? colors.saffron : avoid ? 'rgba(185,28,28,0.25)' : colors.line,
+                    backgroundColor: selected ? colors.sand : disabled ? '#F5F0E6' : colors.white,
+                    opacity: disabled ? 0.75 : 1,
+                  }}>
+                  <Text className="font-body-bold text-[15px]" style={{ color: disabled ? colors.muted : colors.sandalwood }}>
+                    {formatTimeIST(s.start)}
+                  </Text>
+                  <Text className="font-body text-[11px] text-muted">{fmt(t.panchang.till, { time: formatTimeIST(s.end) })}</Text>
+                  <View className="mt-1.5">
+                    {s.quality === 'AUSPICIOUS' ? (
+                      <Badge label={MUHURAT_QUALITY_LABELS[locale].AUSPICIOUS} tone="success" />
+                    ) : avoid ? (
+                      <Badge label={MUHURAT_QUALITY_LABELS[locale].AVOID} tone="danger" />
+                    ) : tooSoon ? (
+                      <Badge label={t.bookApp.tooSoonBadge} tone="muted" />
+                    ) : (
+                      <Badge label={MUHURAT_QUALITY_LABELS[locale].GOOD} tone="gold" />
+                    )}
+                  </View>
+                  <Text numberOfLines={2} className="mt-1 font-body text-[11px] leading-4" style={{ color: avoid ? colors.danger : colors.sandalwoodSoft }}>
+                    {tooSoon ? t.bookApp.needsNotice : reasonText(s)}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
           {muhurat.slots.every((s) => !s.selectable) ? (
             <Banner tone="warn">
-              <BannerText tone="warn">No bookable muhurat remains on this date. Please choose another day.</BannerText>
+              <BannerText tone="warn">{t.bookApp.noSlots}</BannerText>
             </Banner>
           ) : null}
         </View>
@@ -573,105 +726,162 @@ export default function BookPooja() {
 
       {step === 3 && quote ? (
         <View>
-          <H2 className="mb-3">Samagri & payment</H2>
-          <Overline className="mb-2">Samagri</Overline>
-          <ChoiceCard
-            selected={samagri === 'SELF'}
-            onPress={() => setSamagri('SELF')}
-            icon={ShoppingBasket}
-            title="I will arrange Samagri myself"
-            body="Checklist available on the pooja page."
-            trailing="₹0"
-          />
+          <H2 className="mb-3">{t.booking.samagriPaymentTitle}</H2>
+          <Overline className="mb-2">{t.samagri.arrangement}</Overline>
+          <ChoiceCard selected={samagri === 'SELF'} onPress={() => setSamagri('SELF')} icon={ShoppingBasket} title={t.samagri.selfOption} body={t.samagri.selfOptionSub} trailing="₹0" />
           <ChoiceCard
             selected={samagri === 'KIT'}
             onPress={() => setSamagri('KIT')}
             icon={PackageCheck}
-            title="Pandit brings full Samagri Kit"
-            body="Complete, fresh kit brought to your home."
-            trailing={`+${formatINR(pooja.samagri_kit_price)}`}
+            title={t.samagri.kitOption}
+            body={kitAvailable ? t.samagri.kitOptionSub : t.samagri.kitUnavailable}
+            trailing={kitAvailable ? `+${formatINR(cartSubtotal)}` : undefined}
+            disabled={!kitAvailable}
           />
-          <Overline className="mb-2 mt-2">Payment</Overline>
-          <ChoiceCard
-            selected={paymentOption === 'ADVANCE'}
-            onPress={() => setPaymentOption('ADVANCE')}
-            icon={Wallet}
-            title="Pay a token advance now"
-            body="Your request reaches Pandits right after the advance is paid."
-            trailing={formatINR(computeQuote(pooja, samagri, 'ADVANCE', base.data.settings).advance)}
-          />
-          <ChoiceCard
-            selected={paymentOption === 'PAY_AFTER'}
-            onPress={() => setPaymentOption('PAY_AFTER')}
-            icon={HandCoins}
-            title="Pay after the pooja"
-            body="Pay online or in cash to the Pandit once the ritual is complete."
-            trailing="₹0 now"
-          />
-          <Field
-            label="Notes for the Pandit (optional)"
-            value={notes}
-            onChangeText={setNotes}
-            multiline
-            maxLength={1000}
-            placeholder="Family gotra, special sankalpa, parking directions…"
-          />
+          {samagri === 'KIT' ? (
+            <Card className="mb-3">
+              <View className="flex-row items-center justify-between gap-2">
+                <Text className="flex-1 font-body-bold text-[14px] text-sandalwood">
+                  {fmt(t.booking.yourKit, { items: plural(cartCount, t.common.items), amount: formatINR(cartSubtotal) })}
+                </Text>
+                <Button title={t.booking.editItems} icon={Pencil} variant="outline" size="sm" block={false} onPress={() => setEditingCart(true)} />
+              </View>
+              <View className="mt-2">
+                {cartCount === 0 ? (
+                  <Banner tone="warn">
+                    <BannerText tone="warn">{t.booking.kitEmpty}</BannerText>
+                  </Banner>
+                ) : (
+                  <CartLinesSummary lines={cart.lines} />
+                )}
+              </View>
+            </Card>
+          ) : null}
+          {pooja.price_varies ? (
+            <Banner tone="info">
+              <BannerText>{fmt(t.booking.priceVaries, { amount: formatINR(pooja.base_dakshina) })}</BannerText>
+            </Banner>
+          ) : null}
+
+          <OfferCodeBox code={offer.code} preview={offer.preview} error={offer.error} busy={offer.busy} onApply={offer.apply} onRemove={offer.remove} />
+          {!offer.code && bookingOffers.length ? (
+            <View className="mb-3">
+              <OfferCards offers={bookingOffers} onApply={(c) => void offer.apply(c)} appliedCode={offer.preview?.code ?? null} />
+            </View>
+          ) : null}
+
+          <Overline className="mb-2 mt-1">{t.booking.payment}</Overline>
+          {free ? (
+            <Banner tone="success">
+              <BannerText tone="success">{t.offers.free}</BannerText>
+            </Banner>
+          ) : (
+            <>
+              <ChoiceCard
+                selected={paymentOption === 'ADVANCE'}
+                onPress={() => setPaymentOption('ADVANCE')}
+                icon={Wallet}
+                title={fmt(t.booking.payAdvance, { amount: formatINR(computeQuote(pricing, samagri, 'ADVANCE', settings, offer.discount).advance) })}
+                body={t.booking.payAdvanceSub}
+              />
+              <ChoiceCard selected={paymentOption === 'PAY_AFTER'} onPress={() => setPaymentOption('PAY_AFTER')} icon={HandCoins} title={t.booking.payAfter} body={t.booking.payAfterSub} />
+            </>
+          )}
           <Card>
-            <PriceBreakdown quote={quote} paymentOption={paymentOption} />
+            <PriceBreakdown quote={quote} paymentOption={paymentOption} offerLabel={offer.preview?.code ?? null} />
           </Card>
         </View>
       ) : null}
 
       {step === 4 && quote && place && slot ? (
         <View>
-          <H2 className="mb-3">Review & confirm</H2>
-          <Card className="mb-3">
-            <Overline className="mb-1">Pooja</Overline>
-            <Text className="font-body-bold text-base text-sandalwood">{pooja.name}</Text>
-            <Caption>
-              {formatDuration(pooja.duration_minutes)} · {samagri === 'KIT' ? 'Pandit brings Samagri Kit' : 'You arrange Samagri'}
-            </Caption>
-          </Card>
-          <Card className="mb-3">
-            <View className="flex-row items-center gap-2">
-              <CalendarClock size={16} color={colors.saffron} />
-              <Overline>Muhurat</Overline>
-            </View>
-            <Text className="mt-1 font-body-bold text-base text-sandalwood">{formatDateIST(slot.start)}</Text>
+          <H2 className="mb-3">{t.booking.reviewTitle}</H2>
+          <ReviewRow icon={CalendarClock} label={t.booking.muhurat} onEdit={created ? undefined : () => setStep(2)}>
+            <Text className="font-body-bold text-base text-sandalwood">{formatDateL(slot.start, locale)}</Text>
             <Text className="font-body-semibold text-sm text-saffron-dark">{slot.label}</Text>
-            <Caption>{slot.reason}</Caption>
-          </Card>
-          <Card className="mb-3">
-            <View className="flex-row items-center gap-2">
-              <MapPin size={16} color={colors.saffron} />
-              <Overline>Address</Overline>
-            </View>
-            <Text className="mt-1 font-body text-sm text-ink">
+            {slot.quality === 'AUSPICIOUS' ? <Caption>{reasonText(slot)}</Caption> : null}
+          </ReviewRow>
+          <ReviewRow icon={MapPin} label={t.booking.address} onEdit={created ? undefined : () => setStep(0)}>
+            <Text className="font-body text-sm text-ink">
               {place.addressLine}, {place.locality}, {place.city} {place.pincode}
             </Text>
             <Caption>
               {place.contactName} · +91 {place.contactPhone}
             </Caption>
-          </Card>
-          <Card className="mb-3">
-            <Overline className="mb-1">Pandit</Overline>
+          </ReviewRow>
+          <ReviewRow icon={UserRoundSearch} label={t.booking.pandit} onEdit={created ? undefined : () => setStep(1)}>
             {mode === 'MANUAL' && priest ? (
-              <Row label={priest.full_name} value={`${priest.distance_km.toFixed(1)} km`} />
+              <Row label={priest.full_name} value={fmt(t.common.km, { n: priest.distance_km.toFixed(1) })} />
             ) : (
-              <Text className="font-body text-sm text-ink">Auto-Assign: best-rated available Pandit nearby</Text>
+              <Text className="font-body text-sm text-ink">{t.booking.autoAssign}</Text>
             )}
-          </Card>
+          </ReviewRow>
+          <ReviewRow icon={Sparkles} label={t.booking.samagri} onEdit={created ? undefined : () => setStep(3)}>
+            {samagri === 'KIT' ? (
+              <>
+                <Text className="mb-1 font-body-semibold text-sm text-sandalwood">{fmt(t.booking.kitWith, { amount: formatINR(cartSubtotal) })}</Text>
+                <CartLinesSummary lines={cart.lines} />
+              </>
+            ) : (
+              <Text className="font-body text-sm text-ink">{t.booking.selfArrange}</Text>
+            )}
+          </ReviewRow>
+          {offer.preview ? (
+            <ReviewRow icon={BadgePercent} label={t.offers.discountLine} onEdit={created ? undefined : () => setStep(3)}>
+              <Text className="font-body text-sm text-ink">
+                {localized({ title: offer.preview.title ?? '', translations: offer.preview.translations ?? {} }, 'title', locale)} ·{' '}
+                <Text className="font-body-bold text-sm text-success">−{formatINR(offer.preview.discount)}</Text>
+                {offer.preview.code ? ` · ${offer.preview.code}` : ''}
+              </Text>
+            </ReviewRow>
+          ) : null}
+          {!created && offer.error ? (
+            <Banner tone="error">
+              <BannerText tone="error">{offer.error}</BannerText>
+            </Banner>
+          ) : null}
+          <Field
+            label={`${t.booking.notes} ${t.common.optionalParen}`}
+            value={notes}
+            onChangeText={setNotes}
+            multiline
+            maxLength={1000}
+            editable={!created}
+            placeholder={t.booking.notesPlaceholder}
+          />
           <Card>
-            <PriceBreakdown quote={quote} paymentOption={paymentOption} />
+            <PriceBreakdown quote={quote} paymentOption={free ? undefined : paymentOption} offerLabel={offer.preview?.code ?? null} />
+            {free ? <Caption className="mt-1 text-success">{t.offers.free}</Caption> : null}
+            {pooja.price_varies ? <Caption className="mt-2">{fmt(t.booking.priceVaries, { amount: formatINR(pooja.base_dakshina) })}</Caption> : null}
           </Card>
-          <Caption className="mt-3 text-center">
-            You can cancel until the Pandit is on the way; any amount already paid is refunded by the Yagnika team. A 4-digit OTP confirms the
-            Pandit’s arrival.
-          </Caption>
+          {created ? (
+            <View className="mt-3">
+              <Banner tone="success">
+                <Text className="font-body-bold text-[13px] text-success">{fmt(t.booking.created, { code: created.booking_code })}</Text>
+                <BannerText tone="success">{created.payment_option === 'ADVANCE' && created.advance_amount > 0 ? t.booking.createdAdvance : t.booking.redirecting}</BannerText>
+              </Banner>
+            </View>
+          ) : null}
+          <Caption className="mt-3 text-center">{t.bookApp.cancelNote}</Caption>
+          <LegalNote className="mt-2" />
         </View>
       ) : null}
 
-      <PaymentSheet state={payment.state} onClose={closePayment} successLabel="Track my booking" />
+      <Sheet visible={editingCart} onClose={() => setEditingCart(false)} title={t.booking.editKit}>
+        <CartEditor
+          lines={cart.lines}
+          soldOut={soldOut}
+          catalog={items}
+          customised={cart.customised}
+          onUpdate={cart.update}
+          onAdd={cart.add}
+          onRemove={cart.remove}
+          onReset={cart.reset}
+        />
+        <Button title={fmt(t.booking.doneAmount, { amount: formatINR(cartSubtotal) })} className="mt-4" onPress={() => setEditingCart(false)} />
+      </Sheet>
+
+      <PaymentSheet state={payment.state} onClose={closePayment} successLabel={t.bookApp.trackBooking} />
     </Screen>
   );
 }

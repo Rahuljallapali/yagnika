@@ -98,11 +98,16 @@ export default async function PriestJobsPage() {
 
       {others.length > 0 && (
         <section aria-labelledby="past-h" className="mt-10">
-          <h2 id="past-h" className="text-xl font-bold">
-            {P.history}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="past-h" className="text-xl font-bold">
+              {P.history}
+            </h2>
+            <Link href="/priest/history" className="btn-ghost btn-sm">
+              {t.priestHistory.link} →
+            </Link>
+          </div>
           <ul className="mt-4 space-y-3">
-            {others.map((b) => (
+            {others.slice(0, 5).map((b) => (
               <BookingListItem key={b.id} booking={b} href={`/priest/jobs/${b.id}`} audience="priest" />
             ))}
           </ul>

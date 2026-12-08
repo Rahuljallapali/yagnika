@@ -1,31 +1,45 @@
 import type { NearbyPriest, PriestPublic } from '@yagnika/shared';
 import { router } from 'expo-router';
 import { BadgeCheck, ChevronRight, GraduationCap, Languages, MapPin } from 'lucide-react-native';
-import { Pressable, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Image, Pressable, View } from 'react-native';
 
+import { Text } from './ui/AppText';
 import { RatingSummary } from './ui/Stars';
 import { haptic } from '@/lib/haptics';
 import { cardShadow, colors } from '@/lib/theme';
+import { languageName } from '@/i18n';
+import { useI18n } from '@/providers/I18nProvider';
 
-export function PriestAvatar({ name, size = 52 }: { name: string; size?: number }) {
+/** Round photo (profiles.avatar_url), or initials on sand when there is none / it fails to load. */
+export function PriestAvatar({ name, url, size = 52 }: { name: string; url?: string | null; size?: number }) {
+  const [failed, setFailed] = useState(false);
   const initials = name
     .replace(/^(Pt\.|Pandit|Acharya|Shri|Sri)\s+/i, '')
     .split(/\s+/)
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase() ?? '')
     .join('');
+  const frame = {
+    width: size,
+    height: size,
+    borderRadius: size / 2,
+    backgroundColor: colors.sand,
+    borderWidth: 2,
+    borderColor: colors.gold,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    overflow: 'hidden' as const,
+  };
+  if (url && !failed) {
+    return (
+      <View style={frame}>
+        <Image source={{ uri: url }} style={{ width: size, height: size }} resizeMode="cover" onError={() => setFailed(true)} accessibilityLabel={name} />
+      </View>
+    );
+  }
   return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: colors.sand,
-        borderWidth: 2,
-        borderColor: colors.gold,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
+    <View style={frame}>
       <Text style={{ fontFamily: 'Cinzel_700Bold', fontSize: size * 0.36, color: colors.vermilion }}>{initials}</Text>
     </View>
   );
@@ -40,11 +54,13 @@ interface PriestCardProps {
 }
 
 export function PriestCard({ priest, selected, onSelect, showProfileLink = true }: PriestCardProps) {
+  const { t, fmt } = useI18n();
   const distance = 'distance_km' in priest && typeof priest.distance_km === 'number' ? priest.distance_km : null;
+  const languageNames = priest.languages.map((l) => languageName(t, l));
   const body = (
     <>
       <View className="flex-row">
-        <PriestAvatar name={priest.full_name} />
+        <PriestAvatar name={priest.full_name} url={priest.avatar_url} />
         <View className="ml-3 flex-1">
           <View className="flex-row items-center gap-1">
             <Text numberOfLines={1} className="flex-shrink font-body-bold text-[15px] text-sandalwood">
@@ -52,13 +68,13 @@ export function PriestCard({ priest, selected, onSelect, showProfileLink = true 
             </Text>
             <BadgeCheck size={15} color={colors.success} />
           </View>
-          <View className="mt-0.5 flex-row items-center gap-3">
+          <View className="mt-0.5 flex-row flex-wrap items-center gap-x-3">
             <RatingSummary avg={priest.rating_avg} count={priest.rating_count} />
-            <Text className="font-body text-xs text-muted">{priest.years_experience} yrs exp</Text>
+            <Text className="font-body text-xs text-muted">{fmt(t.priestCard.experience, { years: priest.years_experience })}</Text>
             {distance !== null ? (
               <View className="flex-row items-center gap-0.5">
                 <MapPin size={11} color={colors.saffronDark} />
-                <Text className="font-body-bold text-xs text-saffron-dark">{distance.toFixed(1)} km</Text>
+                <Text className="font-body-bold text-xs text-saffron-dark">{fmt(t.common.km, { n: distance.toFixed(1) })}</Text>
               </View>
             ) : null}
           </View>
@@ -73,15 +89,15 @@ export function PriestCard({ priest, selected, onSelect, showProfileLink = true 
           </Text>
         </View>
       ) : null}
-      {priest.languages.length ? (
+      {languageNames.length ? (
         <View className="mt-1.5 flex-row items-start gap-2">
           <Languages size={14} color={colors.goldDeep} style={{ marginTop: 2 }} />
-          <Text className="flex-1 font-body text-[13px] text-ink">{priest.languages.join(' · ')}</Text>
+          <Text className="flex-1 font-body text-[13px] text-ink">{languageNames.join(' · ')}</Text>
         </View>
       ) : null}
       {priest.gotra || priest.completed_count ? (
         <Text className="mt-1.5 font-body text-xs text-muted">
-          {[priest.gotra ? `${priest.gotra} gotra` : null, priest.completed_count ? `${priest.completed_count} poojas on Yagnika` : null]
+          {[priest.gotra ? fmt(t.priestCard.gotra, { gotra: priest.gotra }) : null, priest.completed_count ? fmt(t.priestCard.poojasDone, { n: priest.completed_count }) : null]
             .filter(Boolean)
             .join(' · ')}
         </Text>
@@ -94,7 +110,7 @@ export function PriestCard({ priest, selected, onSelect, showProfileLink = true 
             router.push({ pathname: '/priest/[id]', params: { id: priest.id, km: distance !== null ? String(distance) : '' } });
           }}
           className="mt-3 flex-row items-center self-start">
-          <Text className="font-body-bold text-[13px] text-saffron-dark">View profile & reviews</Text>
+          <Text className="font-body-bold text-[13px] text-saffron-dark">{t.tracker.viewProfile}</Text>
           <ChevronRight size={14} color={colors.saffronDark} />
         </Pressable>
       ) : null}

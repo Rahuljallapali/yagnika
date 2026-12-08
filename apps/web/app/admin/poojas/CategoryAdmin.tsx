@@ -64,7 +64,10 @@ export function CategoryAdmin({ categories, poojas }: { categories: PoojaCategor
     setListError(null);
     const { error: err } = await supabase.from('pooja_categories').delete().eq('id', c.id);
     setBusy(null);
-    if (err) return setListError(err.code === '23503' ? 'This category still has poojas. Move them to another category first.' : friendlyError(err));
+    if (err)
+      return setListError(
+        err.code === '23503' ? `“${c.name}” still has poojas (including inactive ones). Move them to another category first, then delete it.` : friendlyError(err),
+      );
     router.refresh();
   }
 

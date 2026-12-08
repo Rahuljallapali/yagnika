@@ -47,7 +47,7 @@ export async function signInWithGoogle(): Promise<'signed-in' | 'cancelled'> {
     options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } },
   });
   if (error) throw error;
-  if (!data?.url) throw new Error('Google sign-in is not available right now.');
+  if (!data?.url) throw new Error('GOOGLE_UNAVAILABLE');
 
   const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
   if (result.type !== 'success') return 'cancelled';
@@ -56,7 +56,7 @@ export async function signInWithGoogle(): Promise<'signed-in' | 'cancelled'> {
   if (params.error || params.error_description) {
     throw new Error(params.error_description ?? params.error);
   }
-  if (!params.code) throw new Error('Google did not return an authorization code. Please try again.');
+  if (!params.code) throw new Error('GOOGLE_NO_CODE');
   await exchangeCodeOnce(params.code);
   return 'signed-in';
 }
