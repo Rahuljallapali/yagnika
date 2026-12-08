@@ -27,8 +27,9 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
   if (sp.id && /^[0-9a-f-]{36}$/i.test(sp.id)) query = query.eq('id', sp.id);
   if (sp.role === 'NONE') query = query.is('role', null);
   else if (sp.role === 'USER' || sp.role === 'PRIEST' || sp.role === 'ADMIN') query = query.eq('role', sp.role);
-  if (sp.blocked === 'yes') query = query.eq('is_blocked', true);
+  if (sp.blocked === 'yes') query = query.eq('is_blocked', true).is('deleted_at', null);
   if (sp.blocked === 'no') query = query.eq('is_blocked', false);
+  if (sp.blocked === 'deleted') query = query.not('deleted_at', 'is', null);
   if (q) query = query.or(`full_name.ilike.%${q}%,email.ilike.%${q}%,phone.ilike.%${q}%`);
   query = query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 
@@ -86,6 +87,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
             <option value="">Any</option>
             <option value="yes">Blocked</option>
             <option value="no">Active</option>
+            <option value="deleted">Deleted by user</option>
           </select>
         </div>
         <div className="flex gap-2">

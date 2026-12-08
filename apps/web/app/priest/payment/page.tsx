@@ -6,6 +6,7 @@ import { priestStage } from '@/lib/roles';
 import { getI18n } from '@/lib/i18n/server';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { PriestGate } from './PriestGate';
+import { DeleteAccount } from '@/components/account/DeleteAccount';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -26,6 +27,10 @@ export default async function PriestPaymentPage() {
       {/* A suspended Pandit sees only the suspension notice (it carries its own heading). */}
       {stage !== 'SUSPENDED' && <SectionHeading as="h1" eyebrow={t.gate.eyebrow} title={t.gate.title} />}
       <PriestGate userId={user.id} initialPriest={priest} fee={settings.priest_onboarding_fee} />
+      {/* Pandits who aren't active (applied, rejected, suspended) can still delete their account here. */}
+      <div className="mt-12">
+        <DeleteAccount role="PRIEST" />
+      </div>
     </div>
   );
 }

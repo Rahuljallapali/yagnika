@@ -22,6 +22,8 @@ export interface Profile {
   phone: string | null;
   avatar_url: string | null;
   preferred_language: 'en' | 'te' | 'hi';
+  /** Set when the user deleted their account (details anonymised, sign-in removed) */
+  deleted_at: string | null;
   /** Set by Admin; a blocked account can't book, order, chat or review */
   is_blocked: boolean;
   blocked_reason: string | null;
@@ -763,3 +765,5 @@ export interface AdminSecurity {
   verified_factors: number;
   has_password: boolean;
 }
+/** Reasons `my_account_deletion_blockers()` / the delete-account function return */
+export type AccountDeletionBlocker = 'ADMIN_ACCOUNT' | 'ACTIVE_BOOKINGS' | 'ACTIVE_ORDERS' | 'REFUND_DUE' | 'PAYOUT_DUE';

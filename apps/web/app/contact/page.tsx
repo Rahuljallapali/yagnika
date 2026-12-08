@@ -5,11 +5,11 @@ import { getHelpline, getPlatformSettings } from '@/lib/data';
 import { getI18n } from '@/lib/i18n/server';
 import { displayPhone } from '@/lib/phone';
 import { CONTACT } from '@/lib/legal/content';
-import { PolicyHeader, PolicyNav, supportEmail } from '@/components/legal/PolicyPage';
+import { PolicyHeader, PolicyNav, supportEmail, supportEmailText } from '@/components/legal/PolicyPage';
 
 export async function generateMetadata(): Promise<Metadata> {
   const [{ locale }, settings] = await Promise.all([getI18n(), getPlatformSettings()]);
-  const c = CONTACT[locale]({ email: supportEmail(settings) });
+  const c = CONTACT[locale]({ email: supportEmailText(settings, locale) });
   return { title: c.title, description: c.intro };
 }
 
@@ -17,7 +17,7 @@ export default async function ContactPage() {
   const [{ locale, t, fmt }, settings] = await Promise.all([getI18n(), getPlatformSettings()]);
   const helpline = await getHelpline(locale);
   const email = supportEmail(settings);
-  const c = CONTACT[locale]({ email });
+  const c = CONTACT[locale]({ email: supportEmailText(settings, locale) });
   const legalName = settings.legal_name?.trim() || BRAND_NAME.en;
   const address = settings.business_address?.trim();
   const gstin = settings.gstin?.trim();
@@ -60,15 +60,17 @@ export default async function ContactPage() {
           </section>
         )}
 
-        <section className={card}>
-          {head(Mail, c.email)}
-          <p className="mt-2 text-sm text-sandalwood-soft">{c.emailText}</p>
-          <p className="mt-3 font-semibold break-all">
-            <a href={`mailto:${email}`} className="text-saffron hover:underline">
-              {email}
-            </a>
-          </p>
-        </section>
+        {email && (
+          <section className={card}>
+            {head(Mail, c.email)}
+            <p className="mt-2 text-sm text-sandalwood-soft">{c.emailText}</p>
+            <p className="mt-3 font-semibold break-all">
+              <a href={`mailto:${email}`} className="text-saffron hover:underline">
+                {email}
+              </a>
+            </p>
+          </section>
+        )}
 
         <section className={card}>
           {head(Building2, c.office)}

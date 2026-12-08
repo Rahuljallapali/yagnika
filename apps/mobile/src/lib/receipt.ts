@@ -13,6 +13,7 @@ import {
   PAYMENT_PURPOSE_LABEL_I18N,
   SAMAGRI_ORDER_STATUS_META_I18N,
   type Locale,
+  type PlatformSettings,
   type Refund,
 } from '@yagnika/shared';
 import * as Print from 'expo-print';
@@ -29,7 +30,13 @@ const esc = (s: string | number | null | undefined) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
-function shell(locale: Locale, title: string, body: string): string {
+/** Business details from Admin → Settings (each line is omitted when not set). */
+export type ReceiptBusiness = Pick<PlatformSettings, 'legal_name' | 'support_email' | 'business_address' | 'gstin'> | null;
+
+function shell(locale: Locale, title: string, body: string, business: ReceiptBusiness): string {
+  const sub = [business?.legal_name?.trim() || brand.name, brand.tagline, business?.support_email?.trim()].filter(Boolean).join(' · ');
+  const address = business?.business_address?.trim();
+  const gstin = business?.gstin?.trim();
   const t = dictionaries[locale];
   return `<!doctype html><html lang="${LOCALE_TAGS[locale]}"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>
@@ -51,7 +58,7 @@ function shell(locale: Locale, title: string, body: string): string {
   .meta td:first-child { color: ${colors.sandalwoodSoft}; width: 34%; }
   footer { margin-top: 26px; font-size: 11px; text-align: center; color: ${colors.muted}; }
 </style></head><body>
-<header>${logoMarkSvg}<div><h1>${esc(title)}</h1><div class="sub">${esc(brand.name)} · ${esc(brand.tagline)} · ${esc(brand.supportEmail)}</div></div></header>
+<header>${logoMarkSvg}<div><h1>${esc(title)}</h1><div class="sub">${esc(sub)}</div>${address ? `<div class="sub">${esc(address)}</div>` : ''}${gstin ? `<div class="sub">GSTIN ${esc(gstin)}</div>` : ''}</div></header>
 ${body}
 <footer>${esc(t.receipt.footer)}<br>${esc(fmt(t.receipt.generated, { date: formatDateTimeL(new Date(), locale) }))}</footer>
 </body></html>`;
@@ -112,7 +119,7 @@ function refundsTable(refunds: Refund[], locale: Locale): string {
   return `<h2>${esc(t.refund.refunds)}</h2><table><tr><th>${esc(t.receipt.date)}</th><th>${esc(t.receipt.status)}</th><th>${esc(t.receipt.reference)}</th><th class="num">${esc(t.receipt.amount)}</th></tr>${rows}</table>`;
 }
 
-export function bookingReceiptHtml(d: BookingReceiptData, locale: Locale): string {
+export function bookingReceiptHtml(d: BookingReceiptData, locale: Locale, business: ReceiptBusiness = null): string {
   const t = dictionaries[locale];
   const R = t.receipt;
   const b = d.booking;
@@ -148,10 +155,10 @@ ${d.kit && d.kit.samagri_order_items.length ? `<h2>${esc(R.items)} · ${esc(d.ki
 <h2>${esc(R.payments)}</h2>
 ${paymentsTable(d.payments.filter((p) => p.purpose !== 'PRIEST_ONBOARDING'), locale)}
 ${refundsTable(d.refunds, locale)}`;
-  return shell(locale, `${R.bookingTitle} · ${b.booking_code}`, body);
+  return shell(locale, `${R.bookingTitle} · ${b.booking_code}`, body, business);
 }
 
-export function orderReceiptHtml(d: OrderReceiptData, locale: Locale): string {
+export function orderReceiptHtml(d: OrderReceiptData, locale: Locale, business: ReceiptBusiness = null): string {
   const t = dictionaries[locale];
   const R = t.receipt;
   const o = d.order;
@@ -175,7 +182,7 @@ ${money(rows, { label: R.total, value: formatINR(o.total_amount) })}
 <h2>${esc(R.payments)}</h2>
 ${paymentsTable(d.payments, locale)}
 ${refundsTable(d.refunds, locale)}`;
-  return shell(locale, `${R.orderTitle} · ${o.order_code}`, body);
+  return shell(locale, `${R.orderTitle} · ${o.order_code}`, body, business);
 }
 
 /** Renders the receipt to a PDF and opens the system share / save sheet. */

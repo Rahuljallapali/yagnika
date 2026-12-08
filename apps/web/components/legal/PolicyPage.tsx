@@ -1,30 +1,43 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { BRAND_NAME, brand, formatINR, type Locale, type PlatformSettings } from '@yagnika/shared';
+import { BRAND_NAME, formatINR, type Locale, type PlatformSettings } from '@yagnika/shared';
 import { getPlatformSettings } from '@/lib/data';
 import { getI18n } from '@/lib/i18n/server';
 import { formatDateL } from '@/lib/i18n/format';
 import type { Dictionary } from '@/lib/i18n/dictionaries';
 import { LEGAL_UPDATED, legalDoc, type LegalCtx, type LegalPage } from '@/lib/legal/content';
 
-export const POLICY_LINKS: { key: keyof Pick<Dictionary['legal'], 'terms' | 'privacy' | 'refund' | 'shipping' | 'contact'>; href: string }[] = [
+export const POLICY_LINKS: { key: keyof Pick<Dictionary['legal'], 'terms' | 'privacy' | 'refund' | 'shipping' | 'deletion' | 'contact'>; href: string }[] = [
   { key: 'terms', href: '/terms' },
   { key: 'privacy', href: '/privacy' },
   { key: 'refund', href: '/refund-policy' },
   { key: 'shipping', href: '/shipping-policy' },
+  { key: 'deletion', href: '/account-deletion' },
   { key: 'contact', href: '/contact' },
 ];
 
-/** Support email: Admin → Settings, else the brand default. */
-export function supportEmail(s: Pick<PlatformSettings, 'support_email'> | null): string {
-  return s?.support_email?.trim() || brand.supportEmail;
+/** Support email from Admin → Settings; null until one is set (never a made-up address). */
+export function supportEmail(s: Pick<PlatformSettings, 'support_email'> | null): string | null {
+  return s?.support_email?.trim() || null;
+}
+
+/** Wording used inside policy / receipt text when no support email is set yet. */
+const NO_EMAIL: Record<Locale, string> = {
+  en: 'our support team (see the Contact page)',
+  te: 'మా సహాయ బృందాన్ని (సంప్రదింపు పేజీ చూడండి)',
+  hi: 'हमारी सहायता टीम (संपर्क पेज देखें)',
+};
+
+/** The support email, or a localized "contact us via the Contact page" phrase for running text. */
+export function supportEmailText(s: Pick<PlatformSettings, 'support_email'> | null, locale: Locale): string {
+  return supportEmail(s) ?? NO_EMAIL[locale];
 }
 
 export function legalContext(s: PlatformSettings, locale: Locale): LegalCtx {
   return {
     brand: BRAND_NAME[locale],
     legalName: s.legal_name?.trim() || BRAND_NAME.en,
-    email: supportEmail(s),
+    email: supportEmailText(s, locale),
     freeH: s.free_cancel_hours,
     lastH: s.last_minute_hours,
     latePct: s.late_cancel_fee_percent,
@@ -32,6 +45,7 @@ export function legalContext(s: PlatformSettings, locale: Locale): LegalCtx {
     deliveryFee: formatINR(s.delivery_fee),
     freeMin: formatINR(s.free_delivery_min),
     joiningFee: formatINR(s.priest_onboarding_fee),
+    requestEmail: s.support_email?.trim() || null,
   };
 }
 
@@ -108,8 +122,16 @@ export async function PolicyPage({ page, href }: { page: LegalPage; href: string
                       <li key={j}>{li}</li>
                     ))}
                   </ul>
-                ) : (
+                ) : typeof b === 'string' ? (
                   <p key={i}>{b}</p>
+                ) : (
+                  <p key={i}>
+                    {b.before}
+                    <Link href={b.href} className="font-semibold text-saffron hover:underline">
+                      {b.label}
+                    </Link>
+                    {b.after}
+                  </p>
                 ),
               )}
             </div>

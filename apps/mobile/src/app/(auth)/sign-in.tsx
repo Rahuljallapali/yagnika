@@ -18,6 +18,7 @@ import { Field } from '@/components/ui/Field';
 import { Screen } from '@/components/ui/Screen';
 import { Banner, BannerText } from '@/components/ui/States';
 import { Body, Caption, Mantra } from '@/components/ui/Text';
+import { useSettings } from '@/hooks/useCatalog';
 import { sendEmailOtp, sendPhoneOtp, signInWithGoogle } from '@/lib/auth';
 import { authErrorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
@@ -30,6 +31,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export default function SignIn() {
   const { t, fmt } = useI18n();
+  const supportEmail = useSettings().data?.support_email?.trim() || null;
   const [channel, setChannel] = useState<Channel>('email');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -181,7 +183,10 @@ export default function SignIn() {
       </TempleArchCard>
 
       <LegalNote className="mt-5" />
-      <Caption className="mt-3 text-center">{fmt(t.signin.footer, { email: brand.supportEmail })}</Caption>
+      <Caption className="mt-3 text-center">
+        {t.signin.footer}
+        {supportEmail ? ` ${fmt(t.signin.help, { email: supportEmail })}` : ''}
+      </Caption>
     </Screen>
   );
 }

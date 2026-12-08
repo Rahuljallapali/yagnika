@@ -35,6 +35,15 @@ const catalogCache = cached(async (): Promise<Catalog> => {
   return { poojas, categories, settings };
 });
 const samagriCache = cached(fetchSamagriCatalog);
+const settingsCache = cached(fetchSettings);
+
+/** Platform settings only (support email, helpline, fees) — readable before sign-in. */
+export function useSettings() {
+  return useAsync<PlatformSettings>(() => settingsCache.get(), []);
+}
+
+/** Fetches settings through the shared cache (for non-hook code such as receipts). */
+export const getCachedSettings = () => settingsCache.get();
 const offersCache = cached(fetchPublicOffers);
 
 /** Poojas + categories + platform settings, shared across screens with a short cache. */

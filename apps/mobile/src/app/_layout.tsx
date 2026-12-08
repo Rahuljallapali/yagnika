@@ -107,6 +107,8 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
         </Stack.Protected>
         <Stack.Screen name="auth/callback" options={{ animation: 'none' }} />
         <Stack.Screen name="payment-complete" options={{ animation: 'none' }} />
+        <Stack.Screen name="delete-account" />
+        <Stack.Screen name="goodbye" options={{ animation: 'fade', gestureEnabled: false }} />
       </Stack>
       {!splashDone ? <AnimatedSplash ready={fontsReady && initialized && languageReady} onFinished={onSplashFinished} /> : null}
     </>

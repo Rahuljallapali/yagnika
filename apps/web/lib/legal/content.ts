@@ -7,8 +7,9 @@ import type { Locale } from '@yagnika/shared';
  */
 export const LEGAL_UPDATED = '2026-12-08';
 
-export type LegalPage = 'terms' | 'privacy' | 'refund' | 'shipping';
-export type Block = string | string[];
+export type LegalPage = 'terms' | 'privacy' | 'refund' | 'shipping' | 'deletion';
+/** A paragraph, a bullet list, or a paragraph with one link. */
+export type Block = string | string[] | { before: string; href: string; label: string; after?: string };
 export interface LegalSection {
   id: string;
   h: string;
@@ -33,11 +34,13 @@ export interface LegalCtx {
   deliveryFee: string;
   freeMin: string;
   joiningFee: string;
+  /** Support email from Admin → Settings for deletion requests; null hides that option */
+  requestEmail: string | null;
 }
 
 type Builder = (c: LegalCtx) => LegalDoc;
 
-const en: Record<LegalPage, Builder> = {
+const en: Record<Exclude<LegalPage, 'deletion'>, Builder> = {
   terms: (c) => ({
     title: 'Terms of use',
     intro: `These terms govern your use of the ${c.brand} website and apps, operated by ${c.legalName}. By creating an account or making a booking you agree to them.`,
@@ -71,6 +74,7 @@ const en: Record<LegalPage, Builder> = {
       { id: 'cookies', h: '8. Cookies', body: ['We use only essential cookies: to keep you signed in and to remember your language. We do not use advertising cookies.'] },
       { id: 'grievance', h: '9. Grievance officer', body: [`For any privacy concern or complaint, contact our grievance officer at ${c.email} (details on the Contact page). We acknowledge complaints within 48 hours and aim to resolve them within 30 days.`] },
       { id: 'updates', h: '10. Updates', body: ['We may update this policy; the date above shows the latest version. Significant changes will be announced on the site.'] },
+      { id: 'deletion', h: '11. Deleting your account', body: [{ before: 'You can delete your account yourself from your profile at any time. What is deleted, what is kept and how to ask us if you can’t sign in is explained on the ', href: '/account-deletion', label: 'Account deletion page', after: '.' }] },
     ],
   }),
   refund: (c) => ({
@@ -99,7 +103,7 @@ const en: Record<LegalPage, Builder> = {
   }),
 };
 
-const te: Record<LegalPage, Builder> = {
+const te: Record<Exclude<LegalPage, 'deletion'>, Builder> = {
   terms: (c) => ({
     title: 'వినియోగ నిబంధనలు',
     intro: `${c.legalName} నిర్వహించే ${c.brand} వెబ్‌సైట్, యాప్‌ల వినియోగానికి ఈ నిబంధనలు వర్తిస్తాయి. ఖాతా సృష్టించడం లేదా బుకింగ్ చేయడం ద్వారా మీరు వీటికి అంగీకరిస్తున్నారు.`,
@@ -133,6 +137,7 @@ const te: Record<LegalPage, Builder> = {
       { id: 'cookies', h: '8. కుకీలు', body: ['అవసరమైన కుకీలు మాత్రమే ఉపయోగిస్తాం: మిమ్మల్ని సైన్-ఇన్‌లో ఉంచడానికి, మీ భాషను గుర్తుంచుకోవడానికి. ప్రకటనల కుకీలు ఉపయోగించం.'] },
       { id: 'grievance', h: '9. ఫిర్యాదుల అధికారి', body: [`గోప్యతకు సంబంధించిన ఏ సమస్య లేదా ఫిర్యాదుకైనా మా ఫిర్యాదుల అధికారిని ${c.email} లో సంప్రదించండి (వివరాలు సంప్రదింపు పేజీలో). 48 గంటల్లో స్పందిస్తాం, 30 రోజుల్లో పరిష్కరించడానికి ప్రయత్నిస్తాం.`] },
       { id: 'updates', h: '10. నవీకరణలు', body: ['ఈ విధానాన్ని మేము నవీకరించవచ్చు; పైన ఉన్న తేదీ తాజా వెర్షన్‌ను సూచిస్తుంది. ముఖ్యమైన మార్పులను సైట్‌లో ప్రకటిస్తాం.'] },
+      { id: 'deletion', h: '11. మీ ఖాతాను తొలగించడం', body: [{ before: 'మీ ప్రొఫైల్ నుండి మీరే ఎప్పుడైనా మీ ఖాతాను తొలగించవచ్చు. ఏవి తొలగించబడతాయి, ఏవి ఉంచబడతాయి, సైన్ ఇన్ చేయలేకపోతే మమ్మల్ని ఎలా అడగాలి — ', href: '/account-deletion', label: 'ఖాతా తొలగింపు పేజీలో', after: ' వివరించాం.' }] },
     ],
   }),
   refund: (c) => ({
@@ -161,7 +166,7 @@ const te: Record<LegalPage, Builder> = {
   }),
 };
 
-const hi: Record<LegalPage, Builder> = {
+const hi: Record<Exclude<LegalPage, 'deletion'>, Builder> = {
   terms: (c) => ({
     title: 'उपयोग की शर्तें',
     intro: `${c.legalName} द्वारा संचालित ${c.brand} वेबसाइट और ऐप के उपयोग पर ये शर्तें लागू होती हैं। खाता बनाकर या बुकिंग करके आप इनसे सहमत होते हैं।`,
@@ -195,6 +200,7 @@ const hi: Record<LegalPage, Builder> = {
       { id: 'cookies', h: '8. कुकीज़', body: ['हम केवल आवश्यक कुकीज़ का उपयोग करते हैं: आपको साइन-इन रखने और आपकी भाषा याद रखने के लिए। विज्ञापन कुकीज़ का उपयोग नहीं करते।'] },
       { id: 'grievance', h: '9. शिकायत अधिकारी', body: [`गोपनीयता से जुड़ी किसी भी चिंता या शिकायत के लिए हमारे शिकायत अधिकारी से ${c.email} पर संपर्क करें (विवरण संपर्क पेज पर)। हम 48 घंटे में उत्तर देते हैं और 30 दिनों में समाधान का प्रयास करते हैं।`] },
       { id: 'updates', h: '10. अपडेट', body: ['हम इस नीति को अपडेट कर सकते हैं; ऊपर दी गई तारीख नवीनतम संस्करण दर्शाती है। महत्वपूर्ण बदलाव साइट पर घोषित किए जाएँगे।'] },
+      { id: 'deletion', h: '11. अपना खाता हटाना', body: [{ before: 'आप अपनी प्रोफ़ाइल से कभी भी स्वयं अपना खाता हटा सकते हैं। क्या हटाया जाता है, क्या रखा जाता है और साइन इन न कर पाने पर हमसे कैसे कहें — यह ', href: '/account-deletion', label: 'खाता हटाने वाले पेज', after: ' पर बताया गया है।' }] },
     ],
   }),
   refund: (c) => ({
@@ -223,7 +229,171 @@ const hi: Record<LegalPage, Builder> = {
   }),
 };
 
-const ALL: Record<Locale, Record<LegalPage, Builder>> = { en, te, hi };
+// ---- Account deletion (Google Play / App Store requirement) ----
+function deletionEn(c: LegalCtx): LegalDoc {
+  return {
+    title: 'Account deletion',
+    intro: `How to delete your ${c.brand} account, what is deleted, and what is kept.`,
+    sections: [
+      {
+        id: 'how',
+        h: '1. Delete your account yourself',
+        body: [
+          [
+            `Sign in to the ${c.brand} app or website with your account.`,
+            'Open your Profile. (Pandits whose profile isn’t active yet: open the verification page.)',
+            'At the bottom, under “Delete my account”, choose Delete my account.',
+            'Read what will be deleted, type the word DELETE and confirm. Your account is deleted straight away and you are signed out.',
+          ],
+          'If something is still open — a pooja that hasn’t happened yet, a Samagri order on its way, a refund still due to you, or (for Pandits) a payout we still owe you — we show what to finish first, so that nobody loses money.',
+        ],
+      },
+      {
+        id: 'deleted',
+        h: '2. What is deleted',
+        body: [
+          [
+            'Your name, email address, phone number and profile photo',
+            'Your saved addresses and the exact addresses and contact details on your bookings and orders',
+            'Your chat messages',
+            'For Pandits: your Pandit profile, bio and ID proof',
+            'Your sign-in — the account can no longer be used',
+          ],
+        ],
+      },
+      {
+        id: 'kept',
+        h: '3. What is kept, and for how long',
+        body: [
+          [
+            'Records of bookings, payments, refunds and payouts (amounts, dates, pooja) — kept without your name or contact details for as long as required by law (Indian tax and accounting rules require such records to be kept for several years, up to 8).',
+            'Reviews you wrote stay with the name “Devotee” and without their text, so Pandits’ ratings remain correct.',
+          ],
+          'These records can no longer be linked to you by name, email or phone number.',
+        ],
+      },
+      {
+        id: 'request',
+        h: '4. Can’t sign in?',
+        body: c.requestEmail
+          ? [`Email ${c.requestEmail} from the email address of your account and ask us to delete it. We confirm the request and delete the account within 30 days. If you signed in with a phone number, mention that number.`]
+          : [{ before: 'Contact us from the email address or phone number of your account and ask us to delete it — see the ', href: '/contact', label: 'Contact page', after: '. We confirm the request and delete the account within 30 days.' }],
+      },
+    ],
+  };
+}
+
+function deletionTe(c: LegalCtx): LegalDoc {
+  return {
+    title: 'ఖాతా తొలగింపు',
+    intro: `మీ ${c.brand} ఖాతాను ఎలా తొలగించాలి, ఏవి తొలగించబడతాయి, ఏవి ఉంచబడతాయి.`,
+    sections: [
+      {
+        id: 'how',
+        h: '1. మీ ఖాతాను మీరే తొలగించండి',
+        body: [
+          [
+            `మీ ఖాతాతో ${c.brand} యాప్ లేదా వెబ్‌సైట్‌లో సైన్ ఇన్ చేయండి.`,
+            'మీ ప్రొఫైల్ తెరవండి. (ప్రొఫైల్ ఇంకా యాక్టివ్ కాని పండితులు: ధృవీకరణ పేజీ తెరవండి.)',
+            'కింద “నా ఖాతాను తొలగించు” విభాగంలో నా ఖాతాను తొలగించు ఎంచుకోండి.',
+            'ఏవి తొలగించబడతాయో చదివి, DELETE అనే పదం టైప్ చేసి నిర్ధారించండి. మీ ఖాతా వెంటనే తొలగించబడుతుంది, మీరు సైన్ అవుట్ అవుతారు.',
+          ],
+          'ఏదైనా ఇంకా పూర్తి కాకపోతే — ఇంకా జరగని పూజ, దారిలో ఉన్న సామగ్రి ఆర్డర్, మీకు రావాల్సిన రీఫండ్, లేదా (పండితులకు) మేము చెల్లించాల్సిన మొత్తం — ఎవరూ డబ్బు నష్టపోకుండా ముందుగా ఏమి పూర్తి చేయాలో చూపిస్తాం.',
+        ],
+      },
+      {
+        id: 'deleted',
+        h: '2. ఏవి తొలగించబడతాయి',
+        body: [
+          [
+            'మీ పేరు, ఈమెయిల్, ఫోన్ నంబర్, ప్రొఫైల్ ఫోటో',
+            'మీరు సేవ్ చేసిన చిరునామాలు, మీ బుకింగ్‌లు, ఆర్డర్లలోని పూర్తి చిరునామాలు, సంప్రదింపు వివరాలు',
+            'మీ చాట్ సందేశాలు',
+            'పండితులకు: మీ పండిత ప్రొఫైల్, పరిచయం, గుర్తింపు పత్రం',
+            'మీ సైన్-ఇన్ — ఆ ఖాతాను ఇక ఉపయోగించలేరు',
+          ],
+        ],
+      },
+      {
+        id: 'kept',
+        h: '3. ఏవి ఉంచబడతాయి, ఎంతకాలం',
+        body: [
+          [
+            'బుకింగ్‌లు, చెల్లింపులు, రీఫండ్‌లు, పేఔట్‌ల రికార్డులు (మొత్తాలు, తేదీలు, పూజ) — మీ పేరు, సంప్రదింపు వివరాలు లేకుండా, చట్టం కోరినంత కాలం ఉంచబడతాయి (భారత పన్ను, లెక్కల నిబంధనల ప్రకారం ఇవి కొన్నేళ్లు, 8 సంవత్సరాల వరకు ఉంచాలి).',
+            'మీరు రాసిన సమీక్షలు “భక్తులు” అనే పేరుతో, వ్యాఖ్యలు లేకుండా ఉంటాయి — పండితుల రేటింగ్ సరిగా ఉండేందుకు.',
+          ],
+          'ఈ రికార్డులను ఇక మీ పేరు, ఈమెయిల్ లేదా ఫోన్ నంబర్‌తో అనుసంధానించలేరు.',
+        ],
+      },
+      {
+        id: 'request',
+        h: '4. సైన్ ఇన్ చేయలేకపోతున్నారా?',
+        body: c.requestEmail
+          ? [`మీ ఖాతా ఈమెయిల్ చిరునామా నుండి ${c.requestEmail} కు రాసి, ఖాతాను తొలగించమని అడగండి. అభ్యర్థనను నిర్ధారించి 30 రోజుల్లో ఖాతాను తొలగిస్తాం. మీరు ఫోన్ నంబర్‌తో సైన్ ఇన్ చేసేవారైతే, ఆ నంబర్‌ను తెలియజేయండి.`]
+          : [{ before: 'మీ ఖాతా ఈమెయిల్ లేదా ఫోన్ నంబర్ నుండి మమ్మల్ని సంప్రదించి ఖాతాను తొలగించమని అడగండి — ', href: '/contact', label: 'సంప్రదింపు పేజీ', after: ' చూడండి. అభ్యర్థనను నిర్ధారించి 30 రోజుల్లో ఖాతాను తొలగిస్తాం.' }],
+      },
+    ],
+  };
+}
+
+function deletionHi(c: LegalCtx): LegalDoc {
+  return {
+    title: 'खाता हटाना',
+    intro: `अपना ${c.brand} खाता कैसे हटाएँ, क्या हटाया जाता है और क्या रखा जाता है।`,
+    sections: [
+      {
+        id: 'how',
+        h: '1. अपना खाता स्वयं हटाएँ',
+        body: [
+          [
+            `अपने खाते से ${c.brand} ऐप या वेबसाइट पर साइन इन करें।`,
+            'अपनी प्रोफ़ाइल खोलें। (जिन पंडित जी की प्रोफ़ाइल अभी सक्रिय नहीं है: सत्यापन पेज खोलें।)',
+            'नीचे “मेरा खाता हटाएँ” भाग में मेरा खाता हटाएँ चुनें।',
+            'क्या हटाया जाएगा पढ़ें, DELETE शब्द लिखें और पुष्टि करें। आपका खाता तुरंत हट जाता है और आप साइन आउट हो जाते हैं।',
+          ],
+          'यदि कुछ अभी खुला है — कोई पूजा जो अभी होनी है, रास्ते में सामग्री ऑर्डर, आपको मिलने वाला रिफ़ंड, या (पंडित जी के लिए) हमारी ओर से बकाया भुगतान — तो हम दिखाते हैं कि पहले क्या पूरा करना है, ताकि किसी का पैसा न अटके।',
+        ],
+      },
+      {
+        id: 'deleted',
+        h: '2. क्या हटाया जाता है',
+        body: [
+          [
+            'आपका नाम, ईमेल, फ़ोन नंबर और प्रोफ़ाइल फ़ोटो',
+            'आपके सहेजे पते और आपकी बुकिंग व ऑर्डर के पूरे पते और संपर्क विवरण',
+            'आपके चैट संदेश',
+            'पंडित जी के लिए: आपकी पंडित प्रोफ़ाइल, परिचय और पहचान पत्र',
+            'आपका साइन-इन — यह खाता फिर इस्तेमाल नहीं हो सकता',
+          ],
+        ],
+      },
+      {
+        id: 'kept',
+        h: '3. क्या रखा जाता है, और कितने समय तक',
+        body: [
+          [
+            'बुकिंग, भुगतान, रिफ़ंड और भुगतान-वितरण के रिकॉर्ड (राशि, तारीख, पूजा) — आपके नाम या संपर्क विवरण के बिना, कानून के अनुसार आवश्यक अवधि तक रखे जाते हैं (भारतीय कर व लेखा नियमों के अनुसार ऐसे रिकॉर्ड कुछ वर्षों तक, 8 वर्ष तक, रखने होते हैं)।',
+            'आपकी लिखी समीक्षाएँ “भक्त” नाम से, बिना टिप्पणी के रहती हैं — ताकि पंडित जी की रेटिंग सही रहे।',
+          ],
+          'इन रिकॉर्ड को अब आपके नाम, ईमेल या फ़ोन नंबर से नहीं जोड़ा जा सकता।',
+        ],
+      },
+      {
+        id: 'request',
+        h: '4. साइन इन नहीं कर पा रहे?',
+        body: c.requestEmail
+          ? [`अपने खाते के ईमेल पते से ${c.requestEmail} पर लिखें और खाता हटाने को कहें। हम अनुरोध की पुष्टि करके 30 दिनों में खाता हटा देंगे। यदि आप फ़ोन नंबर से साइन इन करते थे, तो वह नंबर बताएँ।`]
+          : [{ before: 'अपने खाते के ईमेल या फ़ोन नंबर से हमसे संपर्क करें और खाता हटाने को कहें — ', href: '/contact', label: 'संपर्क पेज', after: ' देखें। हम अनुरोध की पुष्टि करके 30 दिनों में खाता हटा देंगे।' }],
+      },
+    ],
+  };
+}
+
+const ALL: Record<Locale, Record<LegalPage, Builder>> = {
+  en: { ...en, deletion: deletionEn },
+  te: { ...te, deletion: deletionTe },
+  hi: { ...hi, deletion: deletionHi },
+};
 
 /** Contact page labels. */
 export interface ContactText {

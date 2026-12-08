@@ -165,6 +165,7 @@ npx supabase functions deploy create-payment
 npx supabase functions deploy razorpay-webhook --no-verify-jwt
 npx supabase functions deploy payment-return --no-verify-jwt
 npx supabase functions deploy admin-refund
+npx supabase functions deploy delete-account
 ```
 Then, in the hosted dashboard:
 - Enable Google and email OTP under **Auth → Providers**.

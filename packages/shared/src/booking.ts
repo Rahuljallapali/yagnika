@@ -118,6 +118,8 @@ export const RPC_ERROR_MESSAGES: Record<string, string> = {
   REVIEW_NOT_FOUND: 'Review not found.',
   INVALID_QUANTITY: 'Please enter a valid quantity.',
   INVALID_PAYOUT: 'Please enter a valid payout amount.',
+  ACCOUNT_DELETE_BLOCKED: 'Your account can’t be deleted yet — please finish or cancel what is still open first.',
+  DELETE_FAILED: 'We couldn’t delete your account right now. Please try again or contact support.',
   MFA_REQUIRED: 'Please complete the authenticator-app step to use admin features.',
   INVALID_REFUND: 'That refund amount is not valid — it cannot be more than what is due.',
   REFUND_NOT_ONLINE: 'This amount was not paid online, so it cannot be refunded through Razorpay. Refund it by cash or bank transfer and mark it as refunded.',

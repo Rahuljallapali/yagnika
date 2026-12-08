@@ -50,11 +50,13 @@ export async function SiteFooter() {
             ['/login?next=/priest/onboarding', t.footer.become],
             ['/priest', t.footer.radar],
           ])}
-          <p className="mt-2 text-sm">
-            <a className="hover:text-saffron" href={`mailto:${email}`}>
-              {email}
-            </a>
-          </p>
+          {email && (
+            <p className="mt-2 text-sm">
+              <a className="hover:text-saffron" href={`mailto:${email}`}>
+                {email}
+              </a>
+            </p>
+          )}
           <Helpline info={helpline} variant="footer" className="mt-2" />
         </div>
         <div>

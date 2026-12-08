@@ -6,7 +6,7 @@ import { Pressable, View } from 'react-native';
 
 import { AvatarUpload } from '@/components/AvatarUpload';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
-import { LegalLinks } from '@/components/Legal';
+import { DeleteAccountCard, LegalLinks } from '@/components/Legal';
 import { BlockedNotice } from '@/components/Notices';
 import { OrnateDivider } from '@/components/brand/Divider';
 import { Text } from '@/components/ui/AppText';
@@ -16,6 +16,7 @@ import { Field } from '@/components/ui/Field';
 import { AppHeader, Screen } from '@/components/ui/Screen';
 import { Banner, BannerText } from '@/components/ui/States';
 import { Caption, H2, Mantra, Overline } from '@/components/ui/Text';
+import { useSettings } from '@/hooks/useCatalog';
 import { updateMyProfile } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
@@ -46,6 +47,7 @@ function LinkRow({ icon: Icon, title, hint, href }: { icon: LucideIcon; title: s
 export default function DevoteeProfile() {
   const { t } = useI18n();
   const { profile, userId, setProfile, signOut, session } = useAuth();
+  const supportEmail = useSettings().data?.support_email?.trim() || null;
   const [name, setName] = useState(profile?.full_name ?? '');
   const [phone, setPhone] = useState(profile?.phone ?? '');
   const [saving, setSaving] = useState(false);
@@ -149,10 +151,13 @@ export default function DevoteeProfile() {
 
       <Button title={t.app.signOut} icon={LogOut} variant="outline" className="mt-6" loading={signingOut} onPress={() => void doSignOut()} />
 
+      <DeleteAccountCard />
+
       <OrnateDivider style={{ marginTop: 28 }} />
       <Mantra className="text-center">{brand.mantra}</Mantra>
       <Caption className="mt-1 text-center">
-        {brand.name} · {t.brand.tagline} · {brand.supportEmail}
+        {brand.name} · {t.brand.tagline}
+        {supportEmail ? ` · ${supportEmail}` : ''}
       </Caption>
     </Screen>
   );

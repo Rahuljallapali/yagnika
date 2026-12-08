@@ -6,7 +6,7 @@ import { Pressable, Switch, View } from 'react-native';
 
 import { AvatarUpload } from '@/components/AvatarUpload';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
-import { LegalLinks } from '@/components/Legal';
+import { DeleteAccountCard, LegalLinks } from '@/components/Legal';
 import { BlockedNotice } from '@/components/Notices';
 import { OrnateDivider } from '@/components/brand/Divider';
 import { Text } from '@/components/ui/AppText';
@@ -132,6 +132,7 @@ export default function PriestAccount() {
       <LegalLinks />
 
       <Button title={t.app.signOut} icon={LogOut} variant="outline" className="mt-6" loading={signingOut} onPress={() => void doSignOut()} />
+      <DeleteAccountCard />
       <OrnateDivider style={{ marginTop: 28 }} />
       <Mantra className="text-center">{brand.mantra}</Mantra>
       <Caption className="mt-1 text-center">{t.brand.mantraMeaning}</Caption>

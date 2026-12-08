@@ -4,8 +4,12 @@ import { Alert } from 'react-native';
 import { fetchBookingReceiptData, fetchOrderReceiptData } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
-import { bookingReceiptHtml, orderReceiptHtml, shareReceiptPdf } from '@/lib/receipt';
+import { bookingReceiptHtml, orderReceiptHtml, shareReceiptPdf, type ReceiptBusiness } from '@/lib/receipt';
+import { getCachedSettings } from './useCatalog';
 import { useI18n } from '@/providers/I18nProvider';
+
+/** Legal name, support email, address and GSTIN for the receipt header (omitted when unavailable). */
+const businessDetails = (): Promise<ReceiptBusiness> => getCachedSettings().catch(() => null);
 
 /** Builds a booking / order receipt (current language) and opens the share / save-PDF sheet. */
 export function useReceipt() {
@@ -31,13 +35,13 @@ export function useReceipt() {
     busyId,
     booking: (id: string) =>
       run(id, async () => {
-        const d = await fetchBookingReceiptData(id);
-        return { html: bookingReceiptHtml(d, locale), title: `${t.receipt.bookingTitle} · ${d.booking.booking_code}` };
+        const [d, business] = await Promise.all([fetchBookingReceiptData(id), businessDetails()]);
+        return { html: bookingReceiptHtml(d, locale, business), title: `${t.receipt.bookingTitle} · ${d.booking.booking_code}` };
       }),
     order: (id: string) =>
       run(id, async () => {
-        const d = await fetchOrderReceiptData(id);
-        return { html: orderReceiptHtml(d, locale), title: `${t.receipt.orderTitle} · ${d.order.order_code}` };
+        const [d, business] = await Promise.all([fetchOrderReceiptData(id), businessDetails()]);
+        return { html: orderReceiptHtml(d, locale, business), title: `${t.receipt.orderTitle} · ${d.order.order_code}` };
       }),
   };
 }

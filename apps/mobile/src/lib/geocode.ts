@@ -10,9 +10,15 @@ import { env } from './env';
 
 const BASE = 'https://nominatim.openstreetmap.org';
 
-/** Identifies the app to OpenStreetMap services (tiles use the same Referer, see MapPicker). */
-export const OSM_REFERER = `${env.siteUrl || 'https://yagnika.app'}/`;
-const USER_AGENT = `YagnikaMobile/1.0 (+${env.siteUrl || 'https://yagnika.app'})`;
+/**
+ * Identifies the app to OpenStreetMap services: the configured website (EXPO_PUBLIC_SITE_URL) when
+ * set, otherwise a neutral app identifier — never a domain we don't own. The map page is loaded with
+ * this as its base URL so tiles carry a Referer (OSM's tile policy asks for one); without a site URL
+ * that is the project's own Supabase origin.
+ */
+export const OSM_REFERER = `${env.siteUrl || env.supabaseUrl || 'http://localhost'}/`;
+const USER_AGENT = env.siteUrl ? `YagnikaMobile/1.0 (+${env.siteUrl})` : 'YagnikaMobile/1.0';
+const REFERER_HEADER: Record<string, string> = env.siteUrl ? { Referer: OSM_REFERER } : {};
 
 /** Rough bounding box of India (incl. islands) — pins outside it are rejected. */
 export const INDIA_BOUNDS = { south: 6.4, north: 37.6, west: 68.0, east: 97.6 } as const;
@@ -93,7 +99,7 @@ async function getJson<T>(url: string): Promise<T> {
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
     const res = await fetch(url, {
-      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT, Referer: OSM_REFERER },
+      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT, ...REFERER_HEADER },
       signal: controller.signal,
     });
     if (!res.ok) throw new Error(`GEOCODE_HTTP_${res.status}`);

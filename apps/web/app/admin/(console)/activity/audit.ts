@@ -27,6 +27,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'user.block': 'Blocked a user',
   'user.unblock': 'Unblocked a user',
   'user.role': 'Changed a user’s role',
+  'user.self_delete': 'User deleted their own account',
   'stock.adjust': 'Adjusted stock',
   'stock.set': 'Stock count',
   'payout.record': 'Recorded a payout',
@@ -76,6 +77,8 @@ export function auditSummary(a: Pick<AdminAuditEntry, 'action' | 'details'>, nam
       return `Blocked${tail}`;
     case 'user.unblock':
       return 'Unblocked';
+    case 'user.self_delete':
+      return 'Personal details removed; bookings and payments kept anonymised';
     case 'user.role':
       return `Role set to ${d.role === 'ADMIN' ? 'Admin' : 'Devotee'}`;
     case 'stock.adjust':

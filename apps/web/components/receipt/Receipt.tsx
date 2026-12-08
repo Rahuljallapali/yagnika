@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { brand } from '@yagnika/shared';
 import { Logo } from '@/components/brand/Logo';
+import { supportEmailText } from '@/components/legal/PolicyPage';
 import { getPlatformSettings } from '@/lib/data';
+import { getI18n } from '@/lib/i18n/server';
 import { cn } from '@/lib/utils';
 
 /**
@@ -9,8 +10,8 @@ import { cn } from '@/lib/utils';
  * (legal name, registered address, GSTIN) and support email come from Admin → Platform settings.
  */
 export async function ReceiptSheet({ title, code, issued, children, footer }: { title: string; code: string; issued: string; children: ReactNode; footer: string }) {
-  const s = await getPlatformSettings().catch(() => null);
-  const email = s?.support_email?.trim() || brand.supportEmail;
+  const [s, { locale }] = await Promise.all([getPlatformSettings().catch(() => null), getI18n()]);
+  const email = supportEmailText(s, locale);
   const legalName = s?.legal_name?.trim();
   const address = s?.business_address?.trim();
   const gstin = s?.gstin?.trim();

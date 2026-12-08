@@ -95,7 +95,7 @@ export function UsersTable({ users, meId }: { users: AdminUserRow[]; meId: strin
               const self = p.id === meId;
               const isAdmin = p.role === 'ADMIN';
               return (
-                <tr key={p.id} className={p.is_blocked ? 'bg-red-50/50' : 'hover:bg-sand/30'}>
+                <tr key={p.id} className={p.deleted_at ? 'bg-sand/40 text-muted' : p.is_blocked ? 'bg-red-50/50' : 'hover:bg-sand/30'}>
                   <td className="px-4 py-2.5">
                     <div className="flex items-center gap-3">
                       <PriestAvatar name={p.full_name ?? p.email ?? '?'} url={p.avatar_url} size={36} />
@@ -138,7 +138,12 @@ export function UsersTable({ users, meId }: { users: AdminUserRow[]; meId: strin
                   <td className="px-4 py-2.5 text-right">{p.orders}</td>
                   <td className="px-4 py-2.5 whitespace-nowrap text-xs">{formatDateTimeIST(p.created_at)}</td>
                   <td className="px-4 py-2.5">
-                    {p.is_blocked ? (
+                    {p.deleted_at ? (
+                      <span title={`Deleted ${formatDateTimeIST(p.deleted_at)}`}>
+                        <StatusBadge tone="neutral">Deleted</StatusBadge>
+                        <span className="mt-0.5 block text-[11px] text-muted">by the user · {formatDateTimeIST(p.deleted_at)}</span>
+                      </span>
+                    ) : p.is_blocked ? (
                       <span title={p.blocked_reason ?? undefined}>
                         <StatusBadge tone="cancelled">Blocked</StatusBadge>
                         {p.blocked_reason && <span className="mt-0.5 block max-w-48 truncate text-[11px] text-muted">{p.blocked_reason}</span>}
@@ -150,6 +155,8 @@ export function UsersTable({ users, meId }: { users: AdminUserRow[]; meId: strin
                   <td className="px-4 py-2.5">
                     {self ? (
                       <span className="text-xs text-muted">Your account</span>
+                    ) : p.deleted_at ? (
+                      <span className="block text-right text-xs text-muted" title="Deleted accounts can’t be unblocked or made admin">No actions</span>
                     ) : (
                       <div className="flex justify-end gap-1">
                         {!isAdmin &&
@@ -183,7 +190,8 @@ export function UsersTable({ users, meId }: { users: AdminUserRow[]; meId: strin
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-muted">Admin accounts can’t be blocked, and you can’t change your own account here. Pandit accounts can’t be made admins.</p>
+      <p className="mt-2 text-xs text-muted">Admin accounts can’t be blocked, and you can’t change your own account here. Pandit accounts can’t be made admins. Deleted accounts (removed by the user under Profile → Delete my account) keep their bookings and payments without personal details and can’t be restored.</p>
+      <p className="mt-1 text-xs text-muted">Deletion requests by email: ask the user to sign in and use <strong>Delete my account</strong> on their profile. If they can’t sign in, contact the developer.</p>
 
       <Modal
         open={!!action}

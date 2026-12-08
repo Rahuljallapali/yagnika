@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { IdProofPicker, type PickedFile } from '@/components/IdProofPicker';
-import { LegalLinks } from '@/components/Legal';
+import { DeleteAccountCard, LegalLinks } from '@/components/Legal';
 import { BlockedNotice } from '@/components/Notices';
 import { PaymentSheet } from '@/components/PaymentSheet';
 import { Diya } from '@/components/brand/Diya';
@@ -276,6 +276,7 @@ export default function PriestActivation() {
       )}
 
       <LegalLinks />
+      <DeleteAccountCard />
       <PaymentSheet state={payment.state} onClose={payment.close} />
     </Screen>
   );

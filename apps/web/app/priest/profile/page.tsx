@@ -6,6 +6,7 @@ import { requireActivePriest } from '@/lib/auth';
 import { getActivePoojas } from '@/lib/data';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { PriestProfileForm } from '@/components/priest/PriestProfileForm';
+import { DeleteAccount } from '@/components/account/DeleteAccount';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -38,6 +39,9 @@ export default async function PriestProfilePage() {
           avatarUrl={profile.avatar_url}
           poojas={poojas.map((p) => ({ slug: p.slug, name: localized(p, 'name', locale) }))}
         />
+      </div>
+      <div className="mt-12">
+        <DeleteAccount role="PRIEST" />
       </div>
     </div>
   );

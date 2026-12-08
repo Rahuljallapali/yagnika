@@ -23,7 +23,7 @@ npm start                   # = expo start; scan the QR code with Expo Go
 | --- | --- |
 | `EXPO_PUBLIC_SUPABASE_URL` | Local: `http://<your-PC-LAN-IP>:54321` (a phone cannot reach `127.0.0.1`; the Android emulator can use `http://10.0.2.2:54321`). Hosted: `https://<ref>.supabase.co` |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | The anon key printed by `supabase start` (or the hosted project's anon key) |
-| `EXPO_PUBLIC_SITE_URL` | Optional. The website's origin (e.g. `https://yagnika.app`, or `http://<LAN-IP>:3000` for the local Next.js server). Serves the bundled deity pictures (`/deities/*.webp`), opens the legal pages (`/terms`, `/privacy`, `/refund-policy`, `/shipping-policy`, `/contact`) in the in-app browser, and identifies the app to OpenStreetMap. Unset → generated pooja artwork, legal links hidden. |
+| `EXPO_PUBLIC_SITE_URL` | Optional. The website's origin (your real site URL, e.g. `https://yagnika-nu.vercel.app`, or `http://<LAN-IP>:3000` for the local Next.js server). Serves the bundled deity pictures (`/deities/*.webp`), opens the legal pages (`/terms`, `/privacy`, `/refund-policy`, `/shipping-policy`, `/contact`, `/account-deletion`) in the in-app browser, and identifies the app to OpenStreetMap. Unset → generated pooja artwork, legal links hidden. |
 
 Env vars are inlined at bundle time — restart with `npx expo start -c` after changing them.
 `@yagnika/shared` is consumed as TypeScript source via `file:../../packages/shared`; `metro.config.js`
