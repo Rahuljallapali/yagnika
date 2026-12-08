@@ -6,6 +6,8 @@ import { cartFromPooja, localized, type Address } from '@yagnika/shared';
 import { getI18n } from '@/lib/i18n/server';
 import { requireRole } from '@/lib/auth';
 import { getPlatformSettings, getPoojaBySlug, getPoojaSamagri, getSamagriCatalog } from '@/lib/data';
+import { soldOutLines } from '@/lib/samagri';
+import { BlockedNotice } from '@/components/account/BlockedNotice';
 import { BookingWizard } from './BookingWizard';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -20,6 +22,13 @@ export default async function BookPage({ params, searchParams }: { params: Promi
   const { locale } = await getI18n();
   const pooja = await getPoojaBySlug(slug);
   if (!pooja) notFound();
+  if (profile.is_blocked) {
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
+        <BlockedNotice reason={profile.blocked_reason} />
+      </div>
+    );
+  }
   const [settings, rows, catalog, { data: addresses, error }] = await Promise.all([
     getPlatformSettings(),
     getPoojaSamagri(pooja.id),
@@ -43,8 +52,10 @@ export default async function BookPage({ params, searchParams }: { params: Promi
           deity: pooja.deity,
           duration_minutes: pooja.duration_minutes,
           base_dakshina: pooja.base_dakshina,
+          image_url: pooja.image_url,
         }}
         defaultCart={cartFromPooja(rows, locale)}
+        soldOut={soldOutLines(rows, locale)}
         catalog={catalog}
         settings={{ platform_fee: settings.platform_fee, advance_percent: settings.advance_percent, min_advance: settings.min_advance }}
         addresses={(addresses ?? []) as Address[]}

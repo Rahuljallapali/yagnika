@@ -21,10 +21,12 @@ export function rolesForPath(pathname: string): UserRole[] | null {
   return null;
 }
 
-export type PriestStage = 'NO_PROFILE' | 'UNPAID' | 'PENDING' | 'REJECTED' | 'ACTIVE';
+export type PriestStage = 'NO_PROFILE' | 'UNPAID' | 'PENDING' | 'REJECTED' | 'SUSPENDED' | 'ACTIVE';
 
 export function priestStage(priest: Pick<Priest, 'is_verified_paid' | 'verification_status'> | null): PriestStage {
   if (!priest) return 'NO_PROFILE';
+  // Suspension (by Admin, or because the account was blocked) applies whether or not the fee was paid.
+  if (priest.verification_status === 'SUSPENDED') return 'SUSPENDED';
   if (!priest.is_verified_paid) return 'UNPAID';
   if (priest.verification_status === 'APPROVED') return 'ACTIVE';
   return priest.verification_status === 'REJECTED' ? 'REJECTED' : 'PENDING';
@@ -37,10 +39,21 @@ export function priestStagePath(stage: PriestStage): string {
     case 'UNPAID':
     case 'PENDING':
     case 'REJECTED':
+    case 'SUSPENDED':
       return '/priest/payment';
     case 'ACTIVE':
       return '/priest';
   }
+}
+
+/**
+ * Priest pages a Pandit may open before / outside full activation. A suspended Pandit keeps read-only
+ * access to their earnings and payouts.
+ */
+export function priestGateAllows(pathname: string, stage: PriestStage): boolean {
+  if (stage === 'ACTIVE') return true;
+  if (pathname.startsWith('/priest/onboarding') || pathname.startsWith('/priest/payment')) return true;
+  return stage === 'SUSPENDED' && pathname.startsWith('/priest/earnings');
 }
 
 /** Only allow same-origin relative redirects. */

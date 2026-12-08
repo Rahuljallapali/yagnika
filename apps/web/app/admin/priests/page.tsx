@@ -4,17 +4,20 @@ import { requireRole } from '@/lib/auth';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { PriestQueue, type AdminPriest } from './PriestQueue';
 
-export const metadata: Metadata = { title: 'Pandit verification' };
+export const metadata: Metadata = { title: 'Pandits' };
 
-type SP = { status?: string; paid?: string; q?: string; doc?: string };
+type SP = { status?: string; paid?: string; q?: string; doc?: string; id?: string };
 
 export default async function AdminPriestsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const { supabase } = await requireRole(['ADMIN'], '/admin/priests');
-  const status = sp.status === undefined ? 'PENDING' : sp.status;
+  const byId = sp.id && /^[0-9a-f-]{36}$/i.test(sp.id) ? sp.id : null;
+  // A direct link to one Pandit shows them whatever their status.
+  const status = sp.status === undefined ? (byId ? '' : 'PENDING') : sp.status;
 
-  let query = supabase.from('priests').select('*, profiles!priests_id_fkey(email)').order('updated_at', { ascending: false }).limit(300);
-  if (status && ['PENDING', 'APPROVED', 'REJECTED'].includes(status)) query = query.eq('verification_status', status);
+  let query = supabase.from('priests').select('*, profiles!priests_id_fkey(email, avatar_url, is_blocked)').order('updated_at', { ascending: false }).limit(300);
+  if (byId) query = query.eq('id', byId);
+  if (status && ['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED'].includes(status)) query = query.eq('verification_status', status);
   if (sp.paid === 'yes') query = query.eq('is_verified_paid', true);
   if (sp.paid === 'no') query = query.eq('is_verified_paid', false);
   if (sp.doc === 'yes') query = query.not('id_proof_path', 'is', null);
@@ -27,7 +30,12 @@ export default async function AdminPriestsPage({ searchParams }: { searchParams:
 
   return (
     <div>
-      <SectionHeading as="h1" eyebrow="Admin" title="Pandit verification" subtitle="Review ID proofs and credentials, then approve or reject with notes." />
+      <SectionHeading
+        as="h1"
+        eyebrow="Admin"
+        title="Pandits"
+        subtitle="Review ID proofs and credentials, approve or reject with notes, and suspend or reinstate active Pandits."
+      />
 
       <form method="get" className="card mt-6 grid gap-3 p-4 sm:grid-cols-[1fr_auto_auto_auto_auto] sm:items-end">
         <div>
@@ -45,6 +53,7 @@ export default async function AdminPriestsPage({ searchParams }: { searchParams:
             <option value="PENDING">Pending</option>
             <option value="APPROVED">Approved</option>
             <option value="REJECTED">Rejected</option>
+            <option value="SUSPENDED">Suspended</option>
           </select>
         </div>
         <div>

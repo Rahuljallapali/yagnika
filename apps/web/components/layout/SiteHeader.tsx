@@ -14,6 +14,7 @@ function linksFor(role: string | null | undefined, n: Dictionary['nav']): NavLin
       return [
         { href: '/priest', label: n.leads },
         { href: '/priest/jobs', label: n.myJobs },
+        { href: '/priest/earnings', label: n.earnings },
         { href: '/priest/profile', label: n.profile },
       ];
     case 'ADMIN':

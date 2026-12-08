@@ -28,6 +28,7 @@ export function CheckoutClient({
   userId,
   pooja,
   defaultCart,
+  soldOut,
   catalog,
   settings,
   addresses,
@@ -36,6 +37,8 @@ export function CheckoutClient({
   userId: string;
   pooja: { id: string; slug: string; name: string };
   defaultCart: CartLine[];
+  /** Checklist items that are sold but out of stock right now */
+  soldOut: CartLine[];
   catalog: SamagriItem[];
   settings: Settings;
   addresses: Address[];
@@ -46,7 +49,7 @@ export function CheckoutClient({
   const c = t.checkout;
   const cart = usePoojaCart(pooja.slug, defaultCart, catalog);
   const totals = useMemo(() => cartTotals(cart.lines, settings, true), [cart.lines, settings]);
-  const picker = useAddressPicker({ userId, initial: addresses, defaults });
+  const picker = useAddressPicker({ userId, initial: addresses, defaults, phoneHint: t.privacy.contactHintDelivery });
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +91,14 @@ export function CheckoutClient({
       p_notes: notes.trim() || null,
     });
     setBusy(false);
+    if (rpcError && /OUT_OF_STOCK|ITEM_UNAVAILABLE/.test(rpcError.message ?? '')) {
+      // Stock moved since the page loaded: reload the catalog (the cart re-caps itself to what is
+      // available) and let the devotee review the items before trying again.
+      router.refresh();
+      setError(t.stock.cartAdjusted);
+      document.getElementById('co-items')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
     if (rpcError || !data) return setError(rpcError ? errText(rpcError) : c.failed);
     const order = data as SamagriOrder;
     setCreated(order);
@@ -118,6 +129,7 @@ export function CheckoutClient({
                 <CartEditor
                   idPrefix="checkout-cart"
                   lines={cart.lines}
+                  soldOut={soldOut}
                   catalog={catalog}
                   customised={cart.customised}
                   onUpdate={cart.update}

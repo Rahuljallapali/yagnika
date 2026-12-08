@@ -15,13 +15,15 @@ import { useI18n } from '@/lib/i18n/client';
 import { formatDateL, formatDateTimeL, formatDurationL, timeAgoL } from '@/lib/i18n/format';
 import { Alert, EmptyState, Spinner } from '@/components/ui/Feedback';
 import { LiveDot } from '@/components/brand/Diya';
-import { PoojaArt } from '@/components/brand/PoojaArt';
 import { SectionHeading } from '@/components/brand/Ornament';
+import { PoojaImage } from '@/components/media/PoojaImage';
+import { PriestAvatar } from '@/components/priest/PriestCard';
 import type { BookingWithPooja } from '@/components/booking/BookingListItem';
 
 interface PriestSummary {
   id: string;
   full_name: string;
+  avatar_url: string | null;
   is_available: boolean;
   service_radius_km: number;
   base_city: string;
@@ -91,12 +93,15 @@ export function LeadsRadar({
   initialLeads,
   upcoming,
   poojaNames,
+  poojaImages,
 }: {
   priest: PriestSummary;
   initialLeads: Lead[];
   upcoming: BookingWithPooja[];
   /** pooja id → name in the active language (nearby_leads returns English names) */
   poojaNames: Record<string, string>;
+  /** pooja id → uploaded photo (null → generated artwork) */
+  poojaImages: Record<string, string | null>;
 }) {
   const supabase = createClient();
   const { locale, t, fmt, err: errText } = useI18n();
@@ -201,12 +206,15 @@ export function LeadsRadar({
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <SectionHeading
-          as="h1"
-          eyebrow={fmt(P.leadsEyebrow, { city: priest.base_city })}
-          title={P.leadsTitle}
-          subtitle={fmt(P.leadsSubtitle, { radius: priest.service_radius_km })}
-        />
+        <div className="flex items-center gap-4">
+          <PriestAvatar name={priest.full_name} url={priest.avatar_url} size={64} />
+          <SectionHeading
+            as="h1"
+            eyebrow={fmt(P.leadsEyebrow, { city: priest.base_city })}
+            title={P.leadsTitle}
+            subtitle={fmt(P.leadsSubtitle, { radius: priest.service_radius_km })}
+          />
+        </div>
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5 text-xs text-muted">
             <LiveDot tone={live ? 'green' : 'grey'} className="!h-2 !w-2" /> {live ? t.common.live : t.common.connecting}
@@ -235,6 +243,14 @@ export function LeadsRadar({
         <Alert tone={notice.tone === 'info' ? 'info' : notice.tone} className="mt-4">
           {notice.text}
         </Alert>
+      )}
+      {!priest.avatar_url && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold/40 bg-sand/60 px-4 py-3 text-sm text-sandalwood">
+          <span>{P.addPhoto}</span>
+          <Link href="/priest/profile#photo" className="btn-outline btn-sm">
+            {P.addPhotoCta}
+          </Link>
+        </div>
       )}
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[320px_1fr]">
@@ -295,7 +311,7 @@ export function LeadsRadar({
                   </h2>
                   <ul className="mt-3 space-y-4">
                     {direct.map((l) => (
-                      <LeadCard key={l.booking_id} lead={l} fresh={freshIds.has(l.booking_id)} busy={busy} onAccept={accept} onDecline={decline} />
+                      <LeadCard key={l.booking_id} lead={l} imageUrl={poojaImages[l.pooja_id] ?? null} fresh={freshIds.has(l.booking_id)} busy={busy} onAccept={accept} onDecline={decline} />
                     ))}
                   </ul>
                 </section>
@@ -307,7 +323,7 @@ export function LeadsRadar({
                   </h2>
                   <ul className="mt-3 space-y-4">
                     {open.map((l) => (
-                      <LeadCard key={l.booking_id} lead={l} fresh={freshIds.has(l.booking_id)} busy={busy} onAccept={accept} onDecline={decline} />
+                      <LeadCard key={l.booking_id} lead={l} imageUrl={poojaImages[l.pooja_id] ?? null} fresh={freshIds.has(l.booking_id)} busy={busy} onAccept={accept} onDecline={decline} />
                     ))}
                   </ul>
                 </section>
@@ -322,12 +338,14 @@ export function LeadsRadar({
 
 function LeadCard({
   lead: l,
+  imageUrl,
   fresh,
   busy,
   onAccept,
   onDecline,
 }: {
   lead: Lead;
+  imageUrl: string | null;
   fresh: boolean;
   busy: { id: string; action: 'accept' | 'decline' } | null;
   onAccept: (l: Lead) => void;
@@ -339,7 +357,7 @@ function LeadCard({
   return (
     <li id={`lead-${l.booking_id}`} className={cn('card-arch scroll-mt-24 overflow-hidden p-2', fresh && 'animate-rise ring-4 ring-gold/40', l.is_direct_request && 'border-vermilion/40')}>
       <div className="flex flex-col gap-4 sm:flex-row">
-        <PoojaArt deity={l.deity} slug={l.pooja_slug} className="h-28 shrink-0 sm:h-auto sm:w-36" />
+        <PoojaImage pooja={{ slug: l.pooja_slug, deity: l.deity, image_url: imageUrl }} alt="" ratio="fill" className="h-32 w-full shrink-0 sm:h-auto sm:w-40" />
         <div className="min-w-0 flex-1 px-2 pb-2 sm:px-0 sm:pt-3 sm:pr-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>

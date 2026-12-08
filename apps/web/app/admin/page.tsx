@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Ban, Boxes, CalendarClock, EyeOff, PackageX, ShieldAlert, UserCheck, Wallet } from 'lucide-react';
 import { BOOKING_STATUS_META, formatDateTimeIST, formatINR, PAYMENT_STATUS_LABEL, type AdminStats, type Booking } from '@yagnika/shared';
 import { requireRole } from '@/lib/auth';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { StatusBadge } from '@/components/ui/Feedback';
+import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Admin dashboard' };
 
@@ -30,22 +31,87 @@ export default async function AdminDashboard() {
     { label: 'Refunds due', value: formatINR(s.refunds_due), hint: 'Bookings + Samagri orders', alert: s.refunds_due > 0, href: '/admin/transactions#refunds' },
   ];
   const counts = [
-    { label: 'Devotees', value: s.total_users },
-    { label: 'Pandits', value: s.total_priests },
-    { label: 'Active Pandits', value: s.active_priests },
+    { label: 'Devotees', value: s.total_users, href: '/admin/users?role=USER' },
+    { label: 'Pandits', value: s.total_priests, href: '/admin/priests?status=' },
+    { label: 'Active Pandits', value: s.active_priests, href: '/admin/priests?status=APPROVED&paid=yes' },
     { label: 'Pending verifications', value: s.pending_verifications, alert: s.pending_verifications > 0, href: '/admin/priests?status=PENDING' },
-    { label: 'Total bookings', value: s.total_bookings },
-    { label: 'Open bookings', value: s.open_bookings },
-    { label: 'Completed', value: s.completed_bookings },
-    { label: 'Cancelled', value: s.cancelled_bookings },
+    { label: 'Total bookings', value: s.total_bookings, href: '/admin/bookings?status=ALL' },
+    { label: 'Open bookings', value: s.open_bookings, href: '/admin/bookings' },
+    { label: 'Completed', value: s.completed_bookings, href: '/admin/bookings?status=COMPLETED' },
+    { label: 'Cancelled', value: s.cancelled_bookings, href: '/admin/bookings?status=CANCELLED' },
     { label: 'Open Samagri orders', value: s.samagri_orders_open ?? 0, alert: (s.samagri_orders_open ?? 0) > 0, href: '/admin/orders' },
   ];
+
+  // Things someone should act on, most urgent first. Zero-count cards stay visible but calm.
+  const attention = [
+    {
+      label: 'Urgent: no Pandit, starts within 24 h',
+      value: String(s.urgent_unassigned),
+      href: '/admin/bookings?status=NEEDS_PANDIT',
+      level: s.urgent_unassigned > 0 ? 'urgent' : 'ok',
+      Icon: AlertTriangle,
+    },
+    {
+      label: 'Bookings waiting for a Pandit',
+      value: String(s.unassigned_bookings),
+      href: '/admin/bookings?status=NEEDS_PANDIT',
+      level: s.unassigned_bookings > 0 ? 'warn' : 'ok',
+      Icon: CalendarClock,
+    },
+    { label: 'Out of stock', value: String(s.out_of_stock_items), href: '/admin/stock?filter=out', level: s.out_of_stock_items > 0 ? 'urgent' : 'ok', Icon: PackageX },
+    { label: 'Low stock', value: String(s.low_stock_items), href: '/admin/stock?filter=low', level: s.low_stock_items > 0 ? 'warn' : 'ok', Icon: Boxes },
+    { label: 'Payouts due to Pandits', value: formatINR(s.payouts_due), href: '/admin/payouts', level: s.payouts_due > 0 ? 'warn' : 'ok', Icon: Wallet },
+    {
+      label: 'Pending verifications',
+      value: String(s.pending_verifications),
+      href: '/admin/priests?status=PENDING',
+      level: s.pending_verifications > 0 ? 'warn' : 'ok',
+      Icon: UserCheck,
+    },
+    { label: 'Suspended Pandits', value: String(s.suspended_priests), href: '/admin/priests?status=SUSPENDED', level: 'info', Icon: ShieldAlert },
+    { label: 'Blocked users', value: String(s.blocked_users), href: '/admin/users?blocked=yes', level: 'info', Icon: Ban },
+    { label: 'Hidden reviews', value: String(s.hidden_reviews), href: '/admin/reviews?hidden=yes', level: 'info', Icon: EyeOff },
+  ] as const;
 
   return (
     <div>
       <SectionHeading as="h1" eyebrow="Admin" title="Dashboard" />
 
-      <section aria-labelledby="rev-h" className="mt-6">
+      <section aria-labelledby="att-h" className="mt-6">
+        <h2 id="att-h" className="text-sm font-bold tracking-widest text-gold-deep uppercase">
+          Needs attention
+        </h2>
+        <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {attention.map((a) => (
+            <li key={a.label}>
+              <Link
+                href={a.href}
+                className={cn(
+                  'card flex h-full items-center gap-3 px-4 py-3 transition hover:border-saffron',
+                  a.level === 'urgent' && 'border-danger/50 bg-red-50/80',
+                  a.level === 'warn' && 'border-marigold/50 bg-amber-50/70',
+                )}
+              >
+                <span
+                  className={cn(
+                    'flex h-10 w-10 shrink-0 items-center justify-center rounded-full',
+                    a.level === 'urgent' ? 'bg-danger text-white' : a.level === 'warn' ? 'bg-marigold text-white' : 'bg-sand text-gold-deep',
+                  )}
+                >
+                  <a.Icon className="h-5 w-5" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-semibold text-muted">{a.label}</span>
+                  <span className={cn('block font-heading text-xl font-bold', a.level === 'urgent' ? 'text-danger' : 'text-sandalwood')}>{a.value}</span>
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="rev-h" className="mt-8">
         <h2 id="rev-h" className="text-sm font-bold tracking-widest text-gold-deep uppercase">
           Revenue
         </h2>
@@ -101,8 +167,8 @@ export default async function AdminDashboard() {
           <h2 id="recent-h" className="text-xl font-bold">
             Recent bookings
           </h2>
-          <Link href="/admin/transactions" className="btn-ghost btn-sm">
-            Transactions <ArrowRight className="h-4 w-4" aria-hidden />
+          <Link href="/admin/bookings?status=ALL" className="btn-ghost btn-sm">
+            All bookings <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </div>
         <div className="card mt-4 overflow-x-auto">
@@ -128,7 +194,9 @@ export default async function AdminDashboard() {
               {bookings.map((b) => (
                 <tr key={b.id} className="hover:bg-sand/30">
                   <td className="px-4 py-3">
-                    <span className="font-semibold text-sandalwood">{b.poojas?.name}</span>
+                    <Link href={`/admin/bookings/${b.id}`} className="font-semibold text-sandalwood hover:text-saffron hover:underline">
+                      {b.poojas?.name}
+                    </Link>
                     <span className="block text-xs text-muted">
                       {b.booking_code} · {b.locality}, {b.city}
                     </span>

@@ -10,3 +10,5 @@ export * from './samagri';
 export * from './cart';
 export * from './i18n';
 export * from './domain-i18n';
+export * from './artwork';
+export * from './deity-images';

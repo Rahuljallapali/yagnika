@@ -58,8 +58,8 @@ export const SAMAGRI_OPTION_LABEL_I18N: Record<Locale, Record<SamagriOption, str
 
 export const VERIFICATION_LABEL_I18N: Record<Locale, Record<VerificationStatus, string>> = {
   en: VERIFICATION_LABEL,
-  te: { PENDING: 'పరిశీలనలో ఉంది', APPROVED: 'ధృవీకరించబడింది', REJECTED: 'తిరస్కరించబడింది' },
-  hi: { PENDING: 'समीक्षा में', APPROVED: 'सत्यापित', REJECTED: 'अस्वीकृत' },
+  te: { PENDING: 'పరిశీలనలో ఉంది', APPROVED: 'ధృవీకరించబడింది', REJECTED: 'తిరస్కరించబడింది', SUSPENDED: 'నిలిపివేయబడింది' },
+  hi: { PENDING: 'समीक्षा में', APPROVED: 'सत्यापित', REJECTED: 'अस्वीकृत', SUSPENDED: 'निलंबित' },
 };
 
 export const SAMAGRI_ORDER_STATUS_META_I18N: Record<Locale, Record<SamagriOrderStatus, { label: string; hint: string }>> = {
@@ -132,6 +132,15 @@ const RPC_ERROR_MESSAGES_TE: Record<string, string> = {
   INVALID_CART: 'మీ కార్ట్ చదవలేకపోయాం. వస్తువులను పరిశీలించి మళ్లీ ప్రయత్నించండి.',
   ITEM_UNAVAILABLE: 'మీ కార్ట్‌లోని కొన్ని వస్తువులు ఇప్పుడు అందుబాటులో లేవు. దయచేసి కార్ట్ పరిశీలించండి.',
   ORDER_NOT_FOUND: 'ఆర్డర్ కనబడలేదు.',
+  OUT_OF_STOCK: 'మీరు ఎంచుకున్న పరిమాణంలో కొన్ని వస్తువులు స్టాక్‌లో లేవు. పరిమాణం తగ్గించండి లేదా వాటిని తీసివేయండి.',
+  ACCOUNT_BLOCKED: 'ఈ ఖాతా నిలిపివేయబడింది. దయచేసి యజ్ఞిక సహాయ బృందాన్ని సంప్రదించండి.',
+  CANNOT_MODIFY_SELF: 'మీ స్వంత ఖాతాను ఇక్కడ మార్చలేరు.',
+  CANNOT_MODIFY_ADMIN: 'అడ్మిన్ ఖాతాలను నిలిపివేయలేరు.',
+  USER_NOT_FOUND: 'వినియోగదారు కనబడలేదు.',
+  ITEM_NOT_FOUND: 'వస్తువు కనబడలేదు.',
+  REVIEW_NOT_FOUND: 'సమీక్ష కనబడలేదు.',
+  INVALID_QUANTITY: 'సరైన పరిమాణం ఇవ్వండి.',
+  INVALID_PAYOUT: 'సరైన చెల్లింపు మొత్తం ఇవ్వండి.',
   ALREADY_PAID: 'దీనికి ఇప్పటికే చెల్లించారు.',
   INVALID_AMOUNT: '₹11 నుండి ₹50,000 మధ్య దక్షిణ మొత్తం ఇవ్వండి.',
   INVALID_REQUEST: 'అభ్యర్థనలో ఏదో లోపం ఉంది. మళ్లీ ప్రయత్నించండి.',
@@ -169,6 +178,15 @@ const RPC_ERROR_MESSAGES_HI: Record<string, string> = {
   INVALID_CART: 'आपकी कार्ट पढ़ी नहीं जा सकी। सामान जाँचकर फिर प्रयास करें।',
   ITEM_UNAVAILABLE: 'आपकी कार्ट की कुछ वस्तुएँ अब उपलब्ध नहीं हैं। कृपया कार्ट जाँचें।',
   ORDER_NOT_FOUND: 'ऑर्डर नहीं मिला।',
+  OUT_OF_STOCK: 'आपकी चुनी हुई मात्रा में कुछ वस्तुएँ स्टॉक में नहीं हैं। मात्रा कम करें या उन्हें हटाएँ।',
+  ACCOUNT_BLOCKED: 'यह खाता ब्लॉक कर दिया गया है। कृपया यज्ञिका सहायता से संपर्क करें।',
+  CANNOT_MODIFY_SELF: 'आप यहाँ अपना खाता नहीं बदल सकते।',
+  CANNOT_MODIFY_ADMIN: 'एडमिन खाते ब्लॉक नहीं किए जा सकते।',
+  USER_NOT_FOUND: 'उपयोगकर्ता नहीं मिला।',
+  ITEM_NOT_FOUND: 'वस्तु नहीं मिली।',
+  REVIEW_NOT_FOUND: 'समीक्षा नहीं मिली।',
+  INVALID_QUANTITY: 'कृपया सही मात्रा दें।',
+  INVALID_PAYOUT: 'कृपया सही भुगतान राशि दें।',
   ALREADY_PAID: 'इसका भुगतान पहले ही हो चुका है।',
   INVALID_AMOUNT: 'कृपया ₹11 से ₹50,000 के बीच दक्षिणा राशि दें।',
   INVALID_REQUEST: 'अनुरोध में कुछ कमी थी। कृपया फिर प्रयास करें।',

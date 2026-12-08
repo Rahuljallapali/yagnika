@@ -6,7 +6,8 @@ import { cartFromPooja, groupSamagri, localized } from '@yagnika/shared';
 import { getPlatformSettings, getPoojaBySlug, getPoojaSamagri, getSamagriCatalog } from '@/lib/data';
 import { getI18n } from '@/lib/i18n/server';
 import { formatDurationL } from '@/lib/i18n/format';
-import { PoojaArt } from '@/components/brand/PoojaArt';
+import { checklistInfo, soldOutLines } from '@/lib/samagri';
+import { DeityCredit, PoojaImage } from '@/components/media/PoojaImage';
 import { PoojaDetailClient } from './PoojaDetailClient';
 
 type Params = { slug: string };
@@ -54,7 +55,9 @@ export default async function PoojaDetailPage({ params }: { params: Promise<Para
           base_dakshina: pooja.base_dakshina,
         }}
         groups={groups}
+        itemInfo={checklistInfo(rows)}
         defaultCart={cartFromPooja(rows, locale)}
+        soldOut={soldOutLines(rows, locale)}
         catalog={catalog}
         settings={{
           platform_fee: settings.platform_fee,
@@ -65,7 +68,14 @@ export default async function PoojaDetailPage({ params }: { params: Promise<Para
         }}
       >
         <div className="card-arch overflow-hidden p-2">
-          <PoojaArt deity={pooja.deity} slug={pooja.slug} className="h-56 sm:h-72" />
+          <PoojaImage
+            pooja={{ ...pooja, categorySlug: pooja.pooja_categories?.slug }}
+            alt={name}
+            ratio="fill"
+            eager
+            className="aspect-[4/3] w-full object-[50%_30%] sm:aspect-[16/10]"
+          />
+          <DeityCredit pooja={pooja} template={t.media.imageCredit} className="px-3 pt-1.5 text-right" />
           <div className="px-4 pt-5 pb-4 sm:px-6">
             {pooja.pooja_categories && (
               <Link href={`/poojas?category=${pooja.pooja_categories.slug}`} className="eyebrow hover:text-saffron">

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { formatINR, isActiveBooking, todayIST, type Payment } from '@yagnika/shared';
 import { requireActivePriest } from '@/lib/auth';
 import { getI18n } from '@/lib/i18n/server';
+import { POOJA_REF_EMBED } from '@/lib/samagri';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { BookingListItem, type BookingWithPooja } from '@/components/booking/BookingListItem';
 import { EmptyState } from '@/components/ui/Feedback';
@@ -19,7 +20,7 @@ export default async function PriestJobsPage() {
   const P = t.priest;
   const S = P.stats;
   const [{ data, error }, { data: payments }] = await Promise.all([
-    supabase.from('bookings').select('*, poojas(name, slug, deity, translations)').eq('priest_id', priest.id).order('scheduled_start', { ascending: false }).limit(200),
+    supabase.from('bookings').select(`*, ${POOJA_REF_EMBED}`).eq('priest_id', priest.id).order('scheduled_start', { ascending: false }).limit(200),
     supabase.from('payments').select('*').eq('status', 'CAPTURED').neq('purpose', 'PRIEST_ONBOARDING'),
   ]);
   if (error) throw new Error(`Could not load your jobs: ${error.message}`);

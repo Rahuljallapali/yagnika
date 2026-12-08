@@ -1,8 +1,8 @@
 /** Row types mirroring supabase/migrations/*.sql */
-import type { Translations } from './i18n';
+import type { Locale, Translations } from './i18n';
 
 export type UserRole = 'USER' | 'PRIEST' | 'ADMIN';
-export type VerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type VerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
 export type BookingStatus = 'PENDING' | 'ACCEPTED' | 'PRIEST_EN_ROUTE' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 export type SamagriOption = 'SELF' | 'KIT';
 export type PaymentOption = 'ADVANCE' | 'PAY_AFTER';
@@ -22,6 +22,10 @@ export interface Profile {
   phone: string | null;
   avatar_url: string | null;
   preferred_language: 'en' | 'te' | 'hi';
+  /** Set by Admin; a blocked account can't book, order, chat or review */
+  is_blocked: boolean;
+  blocked_reason: string | null;
+  blocked_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -124,6 +128,14 @@ export interface SamagriItem {
   pack_label: string;
   is_available: boolean;
   sort_order: number;
+  /** Uploaded photo (public URL); null = show the generated artwork */
+  image_url: string | null;
+  /** false = always available; true = limited to stock_qty */
+  track_stock: boolean;
+  /** Packs on hand (may be negative if oversold) */
+  stock_qty: number;
+  /** Low-stock alert level */
+  low_stock_at: number;
   /** { te: { name, pack_label }, hi: {...} } */
   translations: Translations;
 }
@@ -148,6 +160,9 @@ export interface PlatformSettings {
   min_advance: number;
   delivery_fee: number;
   free_delivery_min: number;
+  /** Home-page banner text per language */
+  announcement: Partial<Record<Locale, string>>;
+  announcement_active: boolean;
   updated_at: string;
 }
 
@@ -282,7 +297,8 @@ export type StartRitualResult =
 export interface BookingContact {
   counterparty: 'PRIEST' | 'DEVOTEE';
   name: string;
-  phone: string;
+  /** Always null: phone numbers are never shared between devotee and Pandit (use in-app chat) */
+  phone: string | null;
   address_line: string | null;
   locality: string | null;
   city: string | null;
@@ -315,6 +331,9 @@ export interface Review {
   reviewer_name: string;
   rating: number;
   comment: string | null;
+  /** Hidden by Admin: not shown publicly, not counted in the rating */
+  is_hidden: boolean;
+  hidden_reason: string | null;
   created_at: string;
 }
 
@@ -359,6 +378,92 @@ export interface AdminStats {
   refunds_due: number;
   samagri_orders_open: number;
   samagri_sales: number;
+  suspended_priests: number;
+  blocked_users: number;
+  /** Open bookings with no Pandit yet */
+  unassigned_bookings: number;
+  /** …of which start within 24 hours */
+  urgent_unassigned: number;
+  low_stock_items: number;
+  out_of_stock_items: number;
+  /** Total owed to Pandits (positive balances) */
+  payouts_due: number;
+  hidden_reviews: number;
+}
+
+/** RPC `admin_booking_candidates` */
+export interface AdminBookingCandidate {
+  priest_id: string;
+  full_name: string;
+  avatar_url: string | null;
+  base_city: string;
+  distance_km: number | null;
+  within_radius: boolean;
+  specialization_match: boolean;
+  is_available: boolean;
+  /** Already booked within an hour of this slot */
+  has_conflict: boolean;
+  /** Declined / released this booking before */
+  declined: boolean;
+  rating_avg: number;
+  rating_count: number;
+  completed_count: number;
+  years_experience: number;
+  languages: string[];
+}
+
+export interface SamagriStockMovement {
+  id: number;
+  samagri_item_id: string;
+  delta: number;
+  stock_after: number;
+  reason: string;
+  order_id: string | null;
+  actor_id: string | null;
+  created_at: string;
+}
+
+export type PayoutDirection = 'TO_PRIEST' | 'FROM_PRIEST';
+export type PayoutMethod = 'UPI' | 'BANK' | 'CASH' | 'OTHER';
+
+export interface PriestPayout {
+  id: string;
+  priest_id: string;
+  /** TO_PRIEST = Yagnika paid the Pandit; FROM_PRIEST = Pandit paid Yagnika (e.g. its share of cash collected) */
+  direction: PayoutDirection;
+  amount: number;
+  method: PayoutMethod;
+  reference: string | null;
+  note: string | null;
+  paid_at: string;
+  created_by: string | null;
+  created_at: string;
+}
+
+/** RPC `admin_priest_balances` / `my_priest_balance` (₹) */
+export interface PriestBalance {
+  priest_id: string;
+  full_name: string;
+  completed_bookings: number;
+  /** Dakshina + tips on completed bookings */
+  earned: number;
+  /** Cash the Pandit collected from devotees (includes Yagnika's share) */
+  cash_collected: number;
+  paid_to_priest: number;
+  received_from_priest: number;
+  /** Positive = Yagnika owes the Pandit; negative = Pandit owes Yagnika */
+  balance: number;
+  last_payout_at: string | null;
+}
+
+export interface AdminAuditEntry {
+  id: number;
+  admin_id: string | null;
+  action: string;
+  entity: string;
+  entity_id: string | null;
+  details: Record<string, unknown>;
+  created_at: string;
 }
 
 /** Edge function `create-payment` responses */

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { BadgeCheck, Home, LocateFixed } from 'lucide-react';
+import { BadgeCheck, Home, LocateFixed, ShieldCheck } from 'lucide-react';
 import { isValidPincode, normalizeIndianMobile, type Address } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
 import type { Dictionary } from '@/lib/i18n/dictionaries';
@@ -42,11 +42,14 @@ export function useAddressPicker({
   initial,
   defaults,
   requireLocation = false,
+  phoneHint,
 }: {
   userId: string;
   initial: Address[];
   defaults: { name: string; phone: string };
   requireLocation?: boolean;
+  /** Who gets to see the contact mobile (privacy note under the field) */
+  phoneHint?: string;
 }) {
   const { t, fmt, err: errText } = useI18n();
   const A = t.address;
@@ -113,7 +116,20 @@ export function useAddressPicker({
     if (pt) setForm((f) => ({ ...f, lat: pt.lat, lng: pt.lng }));
   }
 
-  const field = (key: keyof AddressValue, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}, transform?: (v: string) => string) => (
+  const hintLine = (id?: string) =>
+    phoneHint && (
+      <p id={id} className="hint flex items-start gap-1">
+        <ShieldCheck className="mt-0.5 h-3 w-3 shrink-0 text-success" aria-hidden /> {phoneHint}
+      </p>
+    );
+
+  const field = (
+    key: keyof AddressValue,
+    label: string,
+    extra: React.InputHTMLAttributes<HTMLInputElement> = {},
+    transform?: (v: string) => string,
+    hint?: React.ReactNode,
+  ) => (
     <div>
       <label htmlFor={`ap-${key}`} className="label">
         {label}
@@ -123,8 +139,10 @@ export function useAddressPicker({
         className="input"
         value={String(form[key] ?? '')}
         onChange={(e) => setForm({ ...form, [key]: transform ? transform(e.target.value) : e.target.value })}
+        aria-describedby={hint ? `ap-${key}-hint` : undefined}
         {...extra}
       />
+      {hint}
     </div>
   );
 
@@ -172,6 +190,7 @@ export function useAddressPicker({
               </span>
             </label>
           ))}
+          {phoneHint && <div className="sm:col-span-2">{hintLine()}</div>}
         </div>
       ) : (
         <div className="space-y-4">
@@ -196,7 +215,13 @@ export function useAddressPicker({
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             {field('contact_name', A.contactName, { autoComplete: 'name' })}
-            {field('contact_phone', A.contactPhone, { type: 'tel', inputMode: 'tel', autoComplete: 'tel-national', placeholder: A.phonePlaceholder }, (v) => v.replace(/[^\d+ ]/g, ''))}
+            {field(
+              'contact_phone',
+              A.contactPhone,
+              { type: 'tel', inputMode: 'tel', autoComplete: 'tel-national', placeholder: A.phonePlaceholder },
+              (v) => v.replace(/[^\d+ ]/g, ''),
+              phoneHint ? hintLine('ap-contact_phone-hint') : undefined,
+            )}
             <div className="sm:col-span-2">{field('address_line', A.line, { autoComplete: 'street-address' })}</div>
             {field('locality', A.locality, { autoComplete: 'address-level3' })}
             {field('city', A.city, { autoComplete: 'address-level2' })}

@@ -5,16 +5,18 @@ import { Clock, IndianRupee } from 'lucide-react';
 import { formatINR, localized, type Pooja } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
 import { formatDurationL } from '@/lib/i18n/format';
-import { PoojaArt } from '@/components/brand/PoojaArt';
+import { PoojaImage } from '@/components/media/PoojaImage';
 
 export function PoojaCard({
   pooja,
   categoryName,
+  categorySlug,
   href,
 }: {
-  pooja: Pick<Pooja, 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'short_description' | 'duration_minutes' | 'base_dakshina' | 'occasions' | 'translations'>;
+  pooja: Pick<Pooja, 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'short_description' | 'duration_minutes' | 'base_dakshina' | 'occasions' | 'translations' | 'image_url'>;
   /** Already localised */
   categoryName?: string | null;
+  categorySlug?: string | null;
   href?: string;
 }) {
   const { locale, t } = useI18n();
@@ -24,7 +26,7 @@ export function PoojaCard({
       href={href ?? `/poojas/${pooja.slug}`}
       className="card-arch group flex h-full flex-col overflow-hidden p-2 transition hover:-translate-y-1 hover:shadow-xl focus-visible:-translate-y-1"
     >
-      <PoojaArt deity={pooja.deity} slug={pooja.slug} className="h-40" />
+      <PoojaImage pooja={{ ...pooja, categorySlug }} alt={name} className="transition duration-300 group-hover:brightness-105" />
       <div className="flex flex-1 flex-col px-3 pt-4 pb-3">
         {categoryName && <p className="eyebrow">{categoryName}</p>}
         <h3 className="mt-1 text-lg leading-snug font-bold group-hover:text-vermilion">{name}</h3>

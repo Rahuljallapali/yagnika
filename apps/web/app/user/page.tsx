@@ -6,6 +6,7 @@ import { getI18n } from '@/lib/i18n/server';
 import { formatDateTimeL } from '@/lib/i18n/format';
 import { requireRole } from '@/lib/auth';
 import { getActivePoojas } from '@/lib/data';
+import { POOJA_REF_EMBED } from '@/lib/samagri';
 import { defaultLocation } from '@/lib/location';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { PanchangWidget } from '@/components/panchang/PanchangWidget';
@@ -23,7 +24,7 @@ export default async function UserDashboard() {
   const { supabase, user, profile } = await requireRole(['USER', 'ADMIN'], '/user');
   const { locale, t, fmt } = await getI18n();
   const [{ data, error }, poojas, loc, { data: orderRows }] = await Promise.all([
-    supabase.from('bookings').select('*, poojas(name, slug, deity, translations)').eq('user_id', user.id).order('scheduled_start', { ascending: false }).limit(100),
+    supabase.from('bookings').select(`*, ${POOJA_REF_EMBED}`).eq('user_id', user.id).order('scheduled_start', { ascending: false }).limit(100),
     getActivePoojas(),
     defaultLocation(t.panchang.newDelhi),
     supabase

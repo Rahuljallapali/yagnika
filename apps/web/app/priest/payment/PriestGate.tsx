@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { BadgeCheck, CheckCircle2, FileWarning, Hourglass, IndianRupee, Pencil, ShieldCheck } from 'lucide-react';
+import { BadgeCheck, CheckCircle2, FileWarning, Hourglass, IndianRupee, Pencil, ShieldAlert, ShieldCheck, Wallet } from 'lucide-react';
 import { formatINR, type Priest } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
 import { formatDateTimeL } from '@/lib/i18n/format';
@@ -68,9 +68,26 @@ export function PriestGate({ userId, initialPriest, fee }: { userId: string; ini
   return (
     <div>
       {razorpay.dialog}
-      <OnboardingSteps current={currentStep} />
+      {stage !== 'SUSPENDED' && <OnboardingSteps current={currentStep} />}
 
       <div className="mt-8">
+        {stage === 'SUSPENDED' && (
+          <section className="card-arch px-6 pt-8 pb-6 text-center" aria-live="polite">
+            <ShieldAlert className="mx-auto h-12 w-12 text-danger" aria-hidden />
+            <h1 className="mt-3 text-2xl font-bold">{G.suspendedTitle}</h1>
+            <p className="mx-auto mt-2 max-w-md text-sandalwood-soft">{G.suspendedText}</p>
+            {priest.verification_notes && (
+              <div className="mx-auto mt-4 max-w-md rounded-xl border border-danger/30 bg-red-50 px-4 py-3 text-left text-sm text-red-900">
+                <p className="font-semibold">{G.suspendedNotes}</p>
+                <p className="mt-1 whitespace-pre-line">{priest.verification_notes}</p>
+              </div>
+            )}
+            <Link href="/priest/earnings" className="btn-outline mt-6">
+              <Wallet className="h-4 w-4" aria-hidden /> {G.viewEarnings}
+            </Link>
+          </section>
+        )}
+
         {stage === 'UNPAID' && !awaitingActivation && (
           <section className="card-arch px-6 pt-8 pb-6 text-center">
             <ShieldCheck className="mx-auto h-12 w-12 text-saffron" aria-hidden />

@@ -1,0 +1,103 @@
+import { formatINR, type AdminAuditEntry } from '@yagnika/shared';
+
+const STATUS: Record<string, string> = {
+  PENDING: 'Requested',
+  ACCEPTED: 'Accepted',
+  PRIEST_EN_ROUTE: 'On the way',
+  IN_PROGRESS: 'In progress',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+};
+
+/** Human-readable label for an audit action code. */
+export const ACTION_LABEL: Record<string, string> = {
+  'booking.assign': 'Assigned a Pandit',
+  'booking.reassign': 'Reassigned the Pandit',
+  'booking.unassign': 'Released the Pandit',
+  'booking.auto_match': 'Re-ran auto-match',
+  'booking.status': 'Moved the booking forward',
+  'booking.cancel': 'Cancelled the booking',
+  'priest.review': 'Reviewed a Pandit',
+  'priest.suspend': 'Suspended a Pandit',
+  'priest.reinstate': 'Reinstated a Pandit',
+  'user.block': 'Blocked a user',
+  'user.unblock': 'Unblocked a user',
+  'user.role': 'Changed a user’s role',
+  'stock.adjust': 'Adjusted stock',
+  'stock.set': 'Stock count',
+  'payout.record': 'Recorded a payout',
+  'review.hide': 'Hid a review',
+  'review.unhide': 'Restored a review',
+};
+
+const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
+
+/** One-line summary of an audit entry; `names` maps profile ids to names. */
+export function auditSummary(a: Pick<AdminAuditEntry, 'action' | 'details'>, names: Record<string, string> = {}): string {
+  const d = a.details ?? {};
+  const who = (k: string) => {
+    const id = str(d[k]);
+    return id ? (names[id] ?? 'a Pandit') : null;
+  };
+  const note = str(d.note) ?? str(d.reason);
+  const tail = note ? ` — “${note}”` : '';
+  switch (a.action) {
+    case 'booking.assign':
+      return `Assigned ${who('priest_id') ?? 'a Pandit'}${d.forced ? ' (despite a schedule clash)' : ''}${tail}`;
+    case 'booking.reassign':
+      return `Reassigned from ${who('previous_priest_id') ?? 'a Pandit'} to ${who('priest_id') ?? 'a Pandit'}${d.forced ? ' (despite a schedule clash)' : ''}${tail}`;
+    case 'booking.unassign':
+      return `Released ${who('previous_priest_id') ?? 'the Pandit'}${d.auto_match ? ' and re-ran auto-match' : ''}${tail}`;
+    case 'booking.auto_match':
+      return who('requested_priest_id') ? `Auto-match sent a request to ${who('requested_priest_id')}` : 'Auto-match found no Pandit — open to nearby Pandits';
+    case 'booking.status':
+      return `Moved ${STATUS[String(d.from)] ?? d.from} → ${STATUS[String(d.to)] ?? d.to}${tail}`;
+    case 'booking.cancel':
+      return `Cancelled${tail}`;
+    case 'priest.review':
+      return `Marked ${STATUS[String(d.status)] ?? d.status}${str(d.notes) ? ` — “${d.notes}”` : ''}`;
+    case 'priest.suspend':
+      return `Suspended${tail}${typeof d.bookings_released === 'number' && d.bookings_released > 0 ? ` · ${d.bookings_released} booking(s) handed to others` : ''}`;
+    case 'priest.reinstate':
+      return 'Reinstated';
+    case 'user.block':
+      return `Blocked${tail}`;
+    case 'user.unblock':
+      return 'Unblocked';
+    case 'user.role':
+      return `Role set to ${d.role === 'ADMIN' ? 'Admin' : 'Devotee'}`;
+    case 'stock.adjust':
+      return `${Number(d.delta) > 0 ? 'Received' : 'Wrote off'} ${Math.abs(Number(d.delta))} · now ${d.stock_after}${tail}`;
+    case 'stock.set':
+      return d.track_stock ? `Counted ${d.stock_qty} on hand (alert at ${d.low_stock_at})` : 'Stock tracking turned off';
+    case 'payout.record':
+      return `${d.direction === 'FROM_PRIEST' ? 'Received from Pandit' : 'Paid to Pandit'} ${formatINR(Number(d.amount) || 0)} via ${d.method}`;
+    case 'review.hide':
+      return `Hidden${tail}`;
+    case 'review.unhide':
+      return 'Made visible again';
+    default:
+      return ACTION_LABEL[a.action] ?? a.action;
+  }
+}
+
+/** Admin console link for an audited entity (null when there is no page for it). */
+export function entityHref(entity: string, id: string | null): string | null {
+  if (!id) return null;
+  switch (entity) {
+    case 'booking':
+      return `/admin/bookings/${id}`;
+    case 'priest':
+      return `/admin/priests?id=${id}`;
+    case 'user':
+      return `/admin/users?id=${id}`;
+    case 'samagri_item':
+      return `/admin/stock?item=${id}`;
+    case 'review':
+      return `/admin/reviews?id=${id}`;
+    default:
+      return null;
+  }
+}

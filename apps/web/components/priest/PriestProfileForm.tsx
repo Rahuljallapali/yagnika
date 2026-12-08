@@ -2,13 +2,14 @@
 
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type FormEvent } from 'react';
-import { BadgeCheck, FileCheck2, LocateFixed, Upload } from 'lucide-react';
+import { BadgeCheck, FileCheck2, LocateFixed, ShieldCheck, Upload } from 'lucide-react';
 import { INDIAN_LANGUAGES, normalizeIndianMobile, VEDIC_SHAKHAS, type Priest } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
 import { createClient } from '@/lib/supabase/client';
 import { useGeolocation } from '@/lib/geo';
 import { cn } from '@/lib/utils';
 import { Alert, Spinner } from '@/components/ui/Feedback';
+import { AvatarUpload } from '@/components/media/AvatarUpload';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const ACCEPTED: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
@@ -26,12 +27,15 @@ export function PriestProfileForm({
   userId,
   priest,
   defaults,
+  avatarUrl,
   poojas,
 }: {
   mode: 'onboarding' | 'profile';
   userId: string;
   priest: Priest | null;
   defaults: { full_name: string; phone: string };
+  /** profiles.avatar_url — the photo devotees see (saved on its own, straight away) */
+  avatarUrl: string | null;
   poojas: { slug: string; name: string }[];
 }) {
   const router = useRouter();
@@ -152,12 +156,28 @@ export function PriestProfileForm({
         </Alert>
       )}
 
+      <section id="photo" className="card-arch scroll-mt-24 space-y-3 px-5 pt-7 pb-6 sm:px-7" aria-labelledby="pp-photo-h">
+        <h2 id="pp-photo-h" className="text-lg font-bold">
+          {F.photo}
+        </h2>
+        <p className="text-sm text-sandalwood-soft">{F.photoHint}</p>
+        <AvatarUpload userId={userId} name={fullName || defaults.full_name} initialUrl={avatarUrl} />
+      </section>
+
       <fieldset className="card-arch space-y-4 px-5 pt-7 pb-6 sm:px-7">
         <legend className="sr-only">{F.personal}</legend>
         <h2 className="text-lg font-bold">{F.personal}</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField id="pp-name" label={F.fullName} value={fullName} onChange={setFullName} autoComplete="name" />
-          <TextField id="pp-phone" label={F.mobile} value={phone} onChange={(v) => setPhone(v.replace(/[^\d+ ]/g, ''))} type="tel" inputMode="tel" />
+          <TextField
+            id="pp-phone"
+            label={F.mobile}
+            value={phone}
+            onChange={(v) => setPhone(v.replace(/[^\d+ ]/g, ''))}
+            type="tel"
+            inputMode="tel"
+            hint={F.mobileHint}
+          />
           <TextField id="pp-gotra" label={F.gotra} value={gotra} onChange={setGotra} placeholder={F.gotraPlaceholder} />
           <TextField id="pp-years" label={F.years} value={years} onChange={(v) => setYears(v.replace(/\D/g, '').slice(0, 2))} inputMode="numeric" />
         </div>
@@ -308,14 +328,20 @@ function TextField({
   label,
   value,
   onChange,
+  hint,
   ...rest
-}: { id: string; label: string; value: string; onChange: (v: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'id' | 'value' | 'onChange'>) {
+}: { id: string; label: string; value: string; onChange: (v: string) => void; hint?: string } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'id' | 'value' | 'onChange'>) {
   return (
     <div>
       <label htmlFor={id} className="label">
         {label}
       </label>
-      <input id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
+      <input id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={hint ? `${id}-hint` : undefined} {...rest} />
+      {hint && (
+        <p id={`${id}-hint`} className="hint flex items-start gap-1">
+          <ShieldCheck className="mt-0.5 h-3 w-3 shrink-0 text-success" aria-hidden /> {hint}
+        </p>
+      )}
     </div>
   );
 }

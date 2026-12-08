@@ -121,13 +121,13 @@ export function Chat({
       </div>
       {error && <p className="px-4 pb-2 text-xs text-danger">{error}</p>}
       {canSend ? (
-        <form onSubmit={send} className="flex gap-2 border-t border-line p-3">
+        <form onSubmit={send} className="flex flex-wrap gap-2 border-t border-line p-3">
           <label htmlFor={`msg-${bookingId}`} className="sr-only">
             {t.chat.message}
           </label>
           <input
             id={`msg-${bookingId}`}
-            className="input"
+            className="input min-w-0 flex-1"
             placeholder={t.chat.placeholder}
             value={body}
             maxLength={2000}
@@ -137,6 +137,7 @@ export function Chat({
           <button type="submit" className="btn-primary !px-4" disabled={sending || !body.trim()} aria-label={t.chat.send}>
             {sending ? <Spinner /> : <Send className="h-4 w-4" aria-hidden />}
           </button>
+          <p className="w-full text-[11px] text-muted">{t.privacy.chatMasked}</p>
         </form>
       ) : (
         <p className="border-t border-line px-4 py-3 text-sm text-muted">{lockedReason ?? t.chat.opensLater}</p>

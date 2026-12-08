@@ -1,0 +1,32 @@
+# Deity picture credits
+
+All pictures in this folder come from Wikimedia Commons and are public domain or freely licensed (CC0 / CC BY / CC BY-SA). They were cropped/letterboxed to 960x720 and re-encoded as WebP (light sharpening or denoising only). Derivatives of CC BY-SA files are shared under the same licence.
+
+| File | Commons title | Author | License | Commons page | Used for |
+|---|---|---|---|---|---|
+| `ganesha-1.webp` | Ganesha Idol during Festival in Maharashtra.jpg | DNW.. Photos | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Ganesha_Idol_during_Festival_in_Maharashtra.jpg | ganapathi-pooja |
+| `ganesha-2.webp` | An idol of Lord Ganesha worshipped at home.jpg | Satarker samiksha | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | https://commons.wikimedia.org/wiki/File:An_idol_of_Lord_Ganesha_worshipped_at_home.jpg | ganapati-homam |
+| `ganesha-lakshmi-1.webp` | Diwali Ganesh Laxmi Puja 001.jpg | Suyash Dwivedi | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Diwali_Ganesh_Laxmi_Puja_001.jpg | griha-pravesh, business-inauguration-pooja |
+| `lakshmi-1.webp` | Raja Ravi Varma, Goddess Lakshmi, 1896.jpg | Raja Ravi Varma | Public domain | https://commons.wikimedia.org/wiki/File:Raja_Ravi_Varma,_Goddess_Lakshmi,_1896.jpg | lakshmi-devi-pooja |
+| `lakshmi-2.webp` | Lakshmi Puja Odisha India MB02.jpg | Marajozkee | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | https://commons.wikimedia.org/wiki/File:Lakshmi_Puja_Odisha_India_MB02.jpg | varalakshmi-vratham |
+| `durga-1.webp` | Durga idol 2011 Burdwan.jpg | Joydeep | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | https://commons.wikimedia.org/wiki/File:Durga_idol_2011_Burdwan.jpg | durga-pooja |
+| `durga-2.webp` | Durga slaying the Buffalo Demon on a stand within a torana s Wellcome V0045020.jpg | Wellcome Collection | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | https://commons.wikimedia.org/wiki/File:Durga_slaying_the_Buffalo_Demon_on_a_stand_within_a_torana_s_Wellcome_V0045020.jpg | chandi-homam |
+| `durga-3.webp` | Idol of Goddess Durga (Ceremonial Worship) 22.jpg | M_Sarkar | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Idol_of_Goddess_Durga_(Ceremonial_Worship)_22.jpg | durga-navaratri |
+| `shiva-linga-1.webp` | Shivalinga at Shanaleshwara Swayambhu Temple.jpg | Tamanpreet Kaur | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Shivalinga_at_Shanaleshwara_Swayambhu_Temple.jpg | linga-aaradhana, maha-nyasa-rudrabhishekam |
+| `shiva-linga-2.webp` | Shivalinga Nutan Dal Arnab Dutta 2010.JPG | Jonoikobangali | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | https://commons.wikimedia.org/wiki/File:Shivalinga_Nutan_Dal_Arnab_Dutta_2010.JPG | kedareswara-vratham |
+| `shiva-abhishekam-1.webp` | Shiva Abhishekam.jpg | SaiKrishna281197 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | https://commons.wikimedia.org/wiki/File:Shiva_Abhishekam.jpg | rudrabhishekam, abhishekam |
+| `shiva-1.webp` | Lord shiva idol.jpg | Gaurav raka | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Lord_shiva_idol.jpg | rudra-homam |
+| `shiva-parvati-1.webp` | (1) Idols of Shiva and Parvati.jpg | Jason Khoo | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | https://commons.wikimedia.org/wiki/File:(1)_Idols_of_Shiva_and_Parvati.jpg | uma-maheshwara-vratham |
+| `shiva-parvati-2.webp` | Shiva, Parvati and Ganesha enthroned on Mount Kailas with Na Wellcome V0045136.jpg | Ravi Varma Press; Wellcome Collection | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | https://commons.wikimedia.org/wiki/File:Shiva,_Parvati_and_Ganesha_enthroned_on_Mount_Kailas_with_Na_Wellcome_V0045136.jpg | parvathi-parameswara-kalyanam |
+| `vishnu-1.webp` | Vishnu flanked by two wives resting on Shesa, the serpent on Wellcome V0045133.jpg | Ravi Varma Press; Wellcome Collection | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | https://commons.wikimedia.org/wiki/File:Vishnu_flanked_by_two_wives_resting_on_Shesa,_the_serpent_on_Wellcome_V0045133.jpg | satyanarayana-puja |
+| `venkateswara-1.webp` | Malekallu Tirupathi-balaji, Arsikere.jpg | Karsolene | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | https://commons.wikimedia.org/wiki/File:Malekallu_Tirupathi-balaji,_Arsikere.jpg | srinivasa-kalyanam |
+| `sudarshana-1.webp` | Sudarshana Chakra at Asian Civilisations Museum.jpg | ScribblingGeek | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Sudarshana_Chakra_at_Asian_Civilisations_Museum.jpg | sudarshana-homam |
+| `navagraha-1.webp` | Navagraha Devalayam.jpg | Ramireddy.y | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | https://commons.wikimedia.org/wiki/File:Navagraha_Devalayam.jpg | navagraha-shanti, nakshatra-shanti |
+| `hanuman-1.webp` | Hanuman fetches the herb-bearing mountain, in a print from the Ravi Varma Press, 1910's.jpg | Ravi Varma Press | Public domain | https://commons.wikimedia.org/wiki/File:Hanuman_fetches_the_herb-bearing_mountain,_in_a_print_from_the_Ravi_Varma_Press,_1910%27s.jpg | anjaneya-swamy-abhishekam |
+| `saraswati-1.webp` | Sarasvati with her sitar and peacock. Chromolithograph by R. Wellcome V0045121.jpg | Raja Ravi Varma; Wellcome Collection | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | https://commons.wikimedia.org/wiki/File:Sarasvati_with_her_sitar_and_peacock._Chromolithograph_by_R._Wellcome_V0045121.jpg | aksharabhyasam |
+| `sita-rama-1.webp` | Ramapanchayan, Raja Ravi Varma (Lithograph).jpg | Raja Ravi Varma | Public domain | https://commons.wikimedia.org/wiki/File:Ramapanchayan,_Raja_Ravi_Varma_(Lithograph).jpg | kalyanam, vivaham |
+| `dattatreya-1.webp` | Raja Ravi Varma - Dattatreya.jpg | Raja Ravi Varma | Public domain | https://commons.wikimedia.org/wiki/File:Raja_Ravi_Varma_-_Dattatreya.jpg | guru-pooja |
+
+Notes:
+- "Wellcome Collection" files are photographs of 19th/early-20th-century chromolithographs (the artworks themselves are public domain); the Wellcome photographs are licensed CC BY 4.0.
+- Raja Ravi Varma died in 1906; Ravi Varma Press prints listed as public domain are pre-1930 works.

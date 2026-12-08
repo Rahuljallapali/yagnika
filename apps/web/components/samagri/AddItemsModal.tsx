@@ -2,9 +2,11 @@
 
 import { useMemo, useState } from 'react';
 import { Check, Plus, Search } from 'lucide-react';
-import { formatINR, localized, SAMAGRI_CATEGORY_ORDER, samagriCategoryLabel, type SamagriItem } from '@yagnika/shared';
+import { formatINR, localized, SAMAGRI_CATEGORY_ORDER, samagriCategoryLabel, samagriPurchasable, samagriStockHint, type SamagriItem } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
+import { cn } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
+import { SamagriImage } from '@/components/media/SamagriImage';
 
 function categoryRank(c: string) {
   const i = (SAMAGRI_CATEGORY_ORDER as readonly string[]).indexOf(c);
@@ -36,6 +38,8 @@ export function AddItemsModal({
     );
     const map = new Map<string, SamagriItem[]>();
     for (const i of list) map.set(i.category, [...(map.get(i.category) ?? []), i]);
+    // In-stock items first within each category.
+    for (const [k, v] of map) map.set(k, [...v].sort((a, b) => Number(samagriPurchasable(b)) - Number(samagriPurchasable(a))));
     return [...map.entries()].sort((a, b) => categoryRank(a[0]) - categoryRank(b[0]));
   }, [catalog, inCart, added, q]);
 
@@ -82,14 +86,18 @@ export function AddItemsModal({
               <ul className="mt-2 divide-y divide-dashed divide-line rounded-2xl border border-line bg-white/80">
                 {items.map((i) => {
                   const done = added.has(i.id);
+                  const buyable = samagriPurchasable(i);
+                  const left = samagriStockHint(i);
+                  const name = localized(i, 'name', locale);
                   return (
-                    <li key={i.id} className="flex items-center gap-3 px-3.5 py-2.5">
+                    <li key={i.id} className={cn('flex items-center gap-3 px-3.5 py-2.5', !buyable && 'bg-stone-50/80')}>
+                      <SamagriImage item={i} alt="" size={44} className={cn(!buyable && 'opacity-60 grayscale')} />
                       <div className="min-w-0 flex-1">
-                        <p className="font-medium text-ink">
-                          {localized(i, 'name', locale)}
+                        <p className={cn('font-medium', buyable ? 'text-ink' : 'text-muted')}>
+                          {name}
                           {locale === 'en'
                             ? i.name_hindi && <span className="ml-1.5 font-deva text-sm text-sandalwood-soft">{i.name_hindi}</span>
-                            : localized(i, 'name', locale) !== i.name && (
+                            : name !== i.name && (
                                 <span lang="en" className="ml-1.5 text-xs text-muted">
                                   {i.name}
                                 </span>
@@ -97,21 +105,26 @@ export function AddItemsModal({
                         </p>
                         <p className="text-xs text-muted">
                           {localized(i, 'pack_label', locale)} · {formatINR(i.price)}
+                          {left !== null && <span className="ml-1.5 font-semibold text-amber-800">· {fmt(t.stock.onlyLeft, { n: left })}</span>}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        className={done ? 'btn-ghost btn-sm text-success' : 'btn-outline btn-sm'}
-                        disabled={done}
-                        onClick={() => {
-                          onAdd(i);
-                          setAdded((s) => new Set(s).add(i.id));
-                        }}
-                        aria-label={`${done ? t.samagri.added : t.samagri.add}: ${localized(i, 'name', locale)}`}
-                      >
-                        {done ? <Check className="h-4 w-4" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />}
-                        {done ? t.samagri.added : t.samagri.add}
-                      </button>
+                      {buyable ? (
+                        <button
+                          type="button"
+                          className={done ? 'btn-ghost btn-sm text-success' : 'btn-outline btn-sm'}
+                          disabled={done}
+                          onClick={() => {
+                            onAdd(i);
+                            setAdded((s) => new Set(s).add(i.id));
+                          }}
+                          aria-label={`${done ? t.samagri.added : t.samagri.add}: ${name}`}
+                        >
+                          {done ? <Check className="h-4 w-4" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />}
+                          {done ? t.samagri.added : t.samagri.add}
+                        </button>
+                      ) : (
+                        <span className="badge shrink-0 bg-stone-200 text-muted">{t.stock.outOfStock}</span>
+                      )}
                     </li>
                   );
                 })}

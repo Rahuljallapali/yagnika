@@ -7,6 +7,8 @@ import { getI18n } from '@/lib/i18n/server';
 import { requireRole } from '@/lib/auth';
 import { getPlatformSettings, getPoojaBySlug, getPoojaSamagri, getSamagriCatalog } from '@/lib/data';
 import { SectionHeading } from '@/components/brand/Ornament';
+import { soldOutLines } from '@/lib/samagri';
+import { BlockedNotice } from '@/components/account/BlockedNotice';
 import { CheckoutClient } from './CheckoutClient';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,6 +23,13 @@ export default async function SamagriCheckoutPage({ searchParams }: { searchPara
   const { locale, t, fmt } = await getI18n();
   const pooja = slug ? await getPoojaBySlug(slug) : null;
   if (!pooja) redirect('/poojas');
+  if (profile.is_blocked) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        <BlockedNotice reason={profile.blocked_reason} />
+      </div>
+    );
+  }
 
   const [rows, catalog, settings, { data: addresses, error }] = await Promise.all([
     getPoojaSamagri(pooja.id),
@@ -40,6 +49,7 @@ export default async function SamagriCheckoutPage({ searchParams }: { searchPara
         userId={user.id}
         pooja={{ id: pooja.id, slug: pooja.slug, name: localized(pooja, 'name', locale) }}
         defaultCart={cartFromPooja(rows, locale)}
+        soldOut={soldOutLines(rows, locale)}
         catalog={catalog}
         settings={{ delivery_fee: settings.delivery_fee, free_delivery_min: settings.free_delivery_min }}
         addresses={(addresses ?? []) as Address[]}

@@ -35,6 +35,7 @@ export default async function PriestOnboardingPage() {
           userId={user.id}
           priest={priest}
           defaults={{ full_name: profile.full_name ?? '', phone: profile.phone ?? '' }}
+          avatarUrl={profile.avatar_url}
           poojas={poojas.map((p) => ({ slug: p.slug, name: localized(p, 'name', locale) }))}
         />
       </div>

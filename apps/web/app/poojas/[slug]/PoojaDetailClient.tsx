@@ -7,6 +7,8 @@ import {
   cartTotals,
   computeQuote,
   formatINR,
+  samagriCategoryLabel,
+  samagriPurchasable,
   type CartLine,
   type PlatformSettings,
   type Pooja,
@@ -14,10 +16,11 @@ import {
   type SamagriItem,
 } from '@yagnika/shared';
 import { usePoojaCart } from '@/lib/cart';
-import { samagriCategoryLabel } from '@yagnika/shared';
+import type { ChecklistItemInfo } from '@/lib/samagri';
 import { useI18n } from '@/lib/i18n/client';
 import { formatDurationL } from '@/lib/i18n/format';
 import { CartEditor } from '@/components/samagri/CartEditor';
+import { SamagriImage } from '@/components/media/SamagriImage';
 import { SamagriActions } from '@/components/pooja/SamagriActions';
 import { PriceBreakdown } from '@/components/pooja/PriceBreakdown';
 import { Ornament } from '@/components/brand/Ornament';
@@ -28,14 +31,20 @@ type Settings = Pick<PlatformSettings, 'platform_fee' | 'advance_percent' | 'min
 export function PoojaDetailClient({
   pooja,
   groups,
+  itemInfo,
   defaultCart,
+  soldOut,
   catalog,
   settings,
   children,
 }: {
   pooja: PoojaInfo;
   groups: SamagriGroup[];
+  /** Picture + stock details of each checklist item, by samagri item id */
+  itemInfo: Record<string, ChecklistItemInfo>;
   defaultCart: CartLine[];
+  /** Checklist items that are sold but out of stock right now */
+  soldOut: CartLine[];
   catalog: SamagriItem[];
   settings: Settings;
   children: ReactNode;
@@ -96,6 +105,7 @@ export function PoojaDetailClient({
             {shopAvailable || defaultCart.length > 0 ? (
               <CartEditor
                 lines={cart.lines}
+                soldOut={soldOut}
                 catalog={catalog}
                 customised={cart.customised}
                 onUpdate={cart.update}
@@ -135,21 +145,29 @@ export function PoojaDetailClient({
                 <div key={g.category}>
                   <h3 className="font-heading text-xs font-bold tracking-widest text-saffron-dark uppercase">{g.label}</h3>
                   <ul className="mt-1 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-                    {g.items.map((i) => (
-                      <li key={i.id} className="flex justify-between gap-2 border-b border-dashed border-line py-1">
-                        <span>
-                          {i.name}
-                          {locale !== 'en' && i.nameEnglish !== i.name && (
-                            <span lang="en" className="ml-1 text-xs text-muted">
-                              ({i.nameEnglish})
+                    {g.items.map((i) => {
+                      const info = itemInfo[i.id];
+                      const soldOutNow = !!info && info.is_available && info.price > 0 && !samagriPurchasable(info);
+                      return (
+                        <li key={i.id} className="flex items-center justify-between gap-2 border-b border-dashed border-line py-1.5">
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            {info && <SamagriImage item={info} alt="" size={36} className="!rounded-lg" />}
+                            <span className="min-w-0">
+                              {i.name}
+                              {locale !== 'en' && i.nameEnglish !== i.name && (
+                                <span lang="en" className="ml-1 text-xs text-muted">
+                                  ({i.nameEnglish})
+                                </span>
+                              )}
+                              {i.optional && <span className="ml-1 text-xs text-muted">({t.common.optional})</span>}
+                              {i.price <= 0 && <span className="badge ml-1.5 bg-sand text-gold-deep">{t.pooja.keepReady}</span>}
+                              {soldOutNow && <span className="badge ml-1.5 bg-stone-100 text-muted ring-1 ring-stone-300">{t.stock.outOfStock}</span>}
                             </span>
-                          )}
-                          {i.optional && <span className="ml-1 text-xs text-muted">({t.common.optional})</span>}
-                          {i.price <= 0 && <span className="badge ml-1.5 bg-sand text-gold-deep">{t.pooja.keepReady}</span>}
-                        </span>
-                        <span className="shrink-0 font-semibold text-sandalwood">{i.quantity}</span>
-                      </li>
-                    ))}
+                          </span>
+                          <span className="shrink-0 font-semibold text-sandalwood">{i.quantity}</span>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               ))}

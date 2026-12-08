@@ -45,7 +45,7 @@ Headings and mantras use **Cinzel** (or Playfair Display). The UI uses **Plus Ja
 ### Key rules enforced in the database
 - **Roles.** `profiles.role` can't be written by clients. `set_my_role` allows a one-time choice of USER or PRIEST. ADMIN is granted only through SQL.
 - **Priest activation.** `priests.is_verified_paid` is flipped only by `finalize_payment()`, which only the service role can execute. Only the signature-verified Razorpay webhook calls it. Accepting leads also requires admin approval of the ID proof (`verification_status = 'APPROVED'`).
-- **Contact masking.** A booking's exact address, GPS point and phone number live in `booking_private`. Priests can't read that table. They get it only through `booking_contact()`, and only once they're the active, paid, verified, assigned priest on an accepted booking.
+- **Contact masking.** A booking's exact address, GPS point and phone number live in `booking_private`. Priests can't read that table. They get the address only through `booking_contact()`, and only once they're the active, paid, verified, assigned priest on an accepted booking. Phone numbers are never shared between devotees and Pandits — `booking_contact()` returns no phone, they talk through the in-app chat, and phone numbers typed into chat, reviews or a Pandit's bio are masked. Only Admin sees phone numbers.
 - **Leads.** `nearby_leads()` returns pooja, muhurat, samagri option, dakshina, locality/pincode, and distance rounded to 0.5 km. A booking with an advance payment due becomes a lead only after the advance is captured.
 - **Matching.** `nearby_priests()` and `assign_best_priest()` use `ST_DWithin` against each priest's own service radius. They rank by rating, then distance, and skip priests already booked at that time. A direct request opens to all nearby priests if it's unanswered for 30 minutes, or immediately if the priest declines.
 - **Lifecycle.** `PENDING → ACCEPTED → PRIEST_EN_ROUTE → IN_PROGRESS → COMPLETED`, plus `CANCELLED`. Moving to IN_PROGRESS needs the devotee's 4-digit OTP, with 5 attempts before lockout. The devotee can regenerate the OTP.
@@ -149,11 +149,12 @@ To make any real account an admin: `update profiles set role = 'ADMIN' where ema
 
 ### End-to-end test script
 1. As **devotee**, book Rudrabhishekam with Auto-Assign and Pay-after. Pt. Raghavendra receives it as a direct request.
-2. As **pandit.raghav**, open Leads → Accept. The devotee's phone and address unlock. Tap Start journey.
+2. As **pandit.raghav**, open Leads → Accept. The devotee's address and the in-app chat unlock (phone numbers stay private). Tap Start journey.
 3. The devotee's tracker shows "Pandit on the way" and the 4-digit OTP. The Pandit enters it → In progress → Mark complete → Record cash.
 4. The devotee rates the Pandit and sends a Dakshina tip (Razorpay test card `4111 1111 1111 1111`, any future expiry, any CVV; or UPI `success@razorpay`).
-5. As **pandit.mukund**, upload an ID → pay ₹499 → as **admin**, approve in `/admin/priests` → Mukund now sees leads.
+5. As **pandit.mukund**, upload an ID (and optionally a profile photo) → pay the joining fee (₹2,100 by default; set in **Admin → Platform settings**) → as **admin**, approve in `/admin/priests` → Mukund now sees leads.
 6. Cancel a booking that has a paid advance. It appears under **Admin → Transactions → Refunds due**. Refund it in the Razorpay dashboard, then click **Mark refunded**.
+7. As **admin**, open **Bookings** to assign, reassign, release, auto-match, move forward or cancel any booking; **Stock**, **Pandit payouts**, **Users**, **Reviews** and the **Activity log** cover the rest of the console.
 
 ## Deploy
 ```bash

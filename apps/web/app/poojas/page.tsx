@@ -112,7 +112,12 @@ export default async function PoojasPage({ searchParams }: { searchParams: Promi
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {filtered.map((p) => (
-                <PoojaCard key={p.id} pooja={p} categoryName={p.pooja_categories ? localized(p.pooja_categories, 'name', locale) : null} />
+                <PoojaCard
+                  key={p.id}
+                  pooja={p}
+                  categoryName={p.pooja_categories ? localized(p.pooja_categories, 'name', locale) : null}
+                  categorySlug={p.pooja_categories?.slug}
+                />
               ))}
             </div>
           )}

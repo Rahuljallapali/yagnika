@@ -12,6 +12,7 @@ import {
   LocateFixed,
   MapPin,
   Search,
+  ShieldCheck,
   Sparkles,
   Sun,
   Users,
@@ -51,7 +52,7 @@ import { PriestCard } from '@/components/priest/PriestCard';
 import { PriestProfileModal } from '@/components/priest/PriestProfileModal';
 import { SamagriOptionToggle } from '@/components/pooja/SamagriOptionToggle';
 import { PriceBreakdown } from '@/components/pooja/PriceBreakdown';
-import { PoojaArt } from '@/components/brand/PoojaArt';
+import { PoojaImage } from '@/components/media/PoojaImage';
 import { useRazorpay } from '@/components/payments/useRazorpay';
 import { Modal } from '@/components/ui/Modal';
 import { CartEditor, CartLinesSummary } from '@/components/samagri/CartEditor';
@@ -60,7 +61,7 @@ import { useI18n } from '@/lib/i18n/client';
 import { dayLabels, formatDateL, formatDurationL } from '@/lib/i18n/format';
 import { validateAddress as validateAddressL } from '@/components/address/useAddressPicker';
 
-type PoojaInfo = Pick<Pooja, 'id' | 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'duration_minutes' | 'base_dakshina'>;
+type PoojaInfo = Pick<Pooja, 'id' | 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'duration_minutes' | 'base_dakshina' | 'image_url'>;
 type Settings = Pick<PlatformSettings, 'platform_fee' | 'advance_percent' | 'min_advance'>;
 
 const STEP_COUNT = 5;
@@ -87,6 +88,7 @@ export function BookingWizard({
   defaults,
   initialSamagri,
   defaultCart,
+  soldOut,
   catalog,
 }: {
   userId: string;
@@ -96,6 +98,8 @@ export function BookingWizard({
   defaults: { name: string; phone: string };
   initialSamagri: SamagriOption;
   defaultCart: CartLine[];
+  /** Checklist items that are sold but out of stock right now */
+  soldOut: CartLine[];
   catalog: SamagriItem[];
 }) {
   const supabase = createClient();
@@ -312,6 +316,15 @@ export function BookingWizard({
     });
     setSubmitting(false);
     if (err || !data) {
+      if (err && /OUT_OF_STOCK|ITEM_UNAVAILABLE/.test(err.message ?? '')) {
+        // Stock moved since the page loaded: reload the catalog (the cart re-caps itself to what is
+        // available) and take the devotee back to the kit to review it.
+        router.refresh();
+        setStep(3);
+        setEditingCart(true);
+        setError(t.stock.cartAdjusted);
+        return;
+      }
       setError(err ? errText(err) : b.errCreate);
       return;
     }
@@ -335,7 +348,7 @@ export function BookingWizard({
     <div className="mt-4">
       {razorpay.dialog}
       <div className="flex items-center gap-4">
-        <PoojaArt deity={pooja.deity} slug={pooja.slug} className="h-16 w-16 shrink-0 !rounded-2xl" />
+        <PoojaImage pooja={pooja} alt="" ratio="square" rounded="2xl" eager className="h-16 w-16 shrink-0" />
         <div>
           <p className="eyebrow">{b.eyebrow}</p>
           <h1 className="text-2xl font-bold sm:text-3xl">{pooja.name}</h1>
@@ -424,6 +437,9 @@ export function BookingWizard({
                       </span>
                     </label>
                   ))}
+                  <p className="flex items-start gap-1.5 text-xs text-muted sm:col-span-2">
+                    <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" aria-hidden /> {t.privacy.contactHintBooking}
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -456,6 +472,7 @@ export function BookingWizard({
                       inputMode="tel"
                       autoComplete="tel-national"
                       placeholder={t.address.phonePlaceholder}
+                      hint={t.privacy.contactHintBooking}
                     />
                     <div className="sm:col-span-2">
                       <Field
@@ -544,9 +561,7 @@ export function BookingWizard({
                           onChange={(e) => setPriestQuery(e.target.value)}
                         />
                       </div>
-                      <p className="mb-3 text-sm text-muted">
-                        {priests.length} verified Pandit{priests.length === 1 ? '' : 's'} serve your location
-                      </p>
+                      <p className="mb-3 text-sm text-muted">{plural(priests.length, b.panditsServe)}</p>
                       <div className="grid gap-4 sm:grid-cols-2">
                         {filteredPriests.map((p) => (
                           <PriestCard key={p.id} priest={p} selected={priestId === p.id} onSelect={() => setPriestId(p.id)} onViewProfile={() => setProfileOf(p)} />
@@ -702,6 +717,7 @@ export function BookingWizard({
                 <CartEditor
                   idPrefix="wizard-cart"
                   lines={cart.lines}
+                  soldOut={soldOut}
                   catalog={catalog}
                   customised={cart.customised}
                   onUpdate={cart.update}
@@ -767,7 +783,7 @@ export function BookingWizard({
                       <CartLinesSummary lines={cart.lines} className="mt-1" />
                     </>
                   ) : (
-                    'I will arrange Samagri myself'
+                    b.selfArrange
                   )}
                 </ReviewRow>
               </dl>
@@ -846,19 +862,26 @@ function Field({
   label,
   value,
   onChange,
+  hint,
   ...rest
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
+  hint?: string;
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'id'>) {
   return (
     <div>
       <label htmlFor={id} className="label">
         {label}
       </label>
-      <input id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
+      <input id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={hint ? `${id}-hint` : undefined} {...rest} />
+      {hint && (
+        <p id={`${id}-hint`} className="hint flex items-start gap-1">
+          <ShieldCheck className="mt-0.5 h-3 w-3 shrink-0 text-success" aria-hidden /> {hint}
+        </p>
+      )}
     </div>
   );
 }

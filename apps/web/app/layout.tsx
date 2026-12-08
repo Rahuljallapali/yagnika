@@ -14,6 +14,7 @@ import { getI18n } from '@/lib/i18n/server';
 import { I18nProvider } from '@/lib/i18n/client';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { SiteFooter } from '@/components/layout/SiteFooter';
+import { SiteBanners } from '@/components/layout/SiteBanners';
 import './globals.css';
 
 const cinzel = Cinzel({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-cinzel', display: 'swap' });
@@ -65,6 +66,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="flex min-h-dvh flex-col">
         <I18nProvider locale={locale} dict={t}>
           <SiteHeader />
+          <SiteBanners />
           <main id="main" className="flex-1">
             {children}
           </main>

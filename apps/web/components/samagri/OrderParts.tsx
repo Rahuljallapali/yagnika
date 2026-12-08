@@ -17,9 +17,19 @@ import { formatDateTimeL } from '@/lib/i18n/format';
 import type { Translations } from '@yagnika/shared';
 import { Diya } from '@/components/brand/Diya';
 import { StatusBadge } from '@/components/ui/Feedback';
+import { SamagriImage } from '@/components/media/SamagriImage';
 
-/** Order line with the catalog item (for its name in the active language). */
-export type OrderItemRow = SamagriOrderItem & { samagri_items?: { name: string; pack_label: string; translations?: Translations | null } | null };
+/** Order line with the catalog item (for its name in the active language and its picture). */
+export type OrderItemRow = SamagriOrderItem & {
+  samagri_items?: {
+    name: string;
+    pack_label: string;
+    translations?: Translations | null;
+    slug?: string;
+    category?: string;
+    image_url?: string | null;
+  } | null;
+};
 export type OrderWithItems = SamagriOrder & { samagri_order_items: OrderItemRow[] };
 
 
@@ -128,9 +138,16 @@ export function OrderItemsTable({ items, className }: { items: OrderItemRow[]; c
         {sorted.map((i) => (
           <tr key={i.samagri_item_id}>
             <td className="py-2 pr-2">
-              <span className="font-medium text-ink">{nameOf(i)}</span>
-              <span className="block text-xs text-muted">
-                {packOf(i)} · {fmt(t.samagri.each, { price: formatINR(i.unit_price) })}
+              <span className="flex items-center gap-2.5">
+                {i.samagri_items?.slug && (
+                  <SamagriImage item={{ slug: i.samagri_items.slug, category: i.samagri_items.category ?? '', image_url: i.samagri_items.image_url }} alt="" size={36} className="!rounded-lg" />
+                )}
+                <span className="min-w-0">
+                  <span className="font-medium text-ink">{nameOf(i)}</span>
+                  <span className="block text-xs text-muted">
+                    {packOf(i)} · {fmt(t.samagri.each, { price: formatINR(i.unit_price) })}
+                  </span>
+                </span>
               </span>
             </td>
             <td className="py-2 pr-2 text-right">× {i.qty}</td>

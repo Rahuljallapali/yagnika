@@ -20,14 +20,34 @@ export interface CartLine {
   optional: boolean;
   /** Checklist hint, e.g. "1 kg", "21 pcs" */
   needed: string | null;
+  /** Max packs that can be bought (stock on hand, capped at CART_MAX_QTY) */
+  maxQty: number;
+  /** Uploaded photo, if any (else render samagriImageSrc({ slug, category })) */
+  imageUrl: string | null;
+  slug: string;
 }
 
 export const CART_MAX_QTY = 99;
 
+/** Packs a devotee can buy right now: stock on hand for tracked items, otherwise CART_MAX_QTY. */
+export function samagriMaxQty(item: Pick<SamagriItem, 'track_stock' | 'stock_qty'>): number {
+  return item.track_stock ? Math.max(0, Math.min(CART_MAX_QTY, item.stock_qty)) : CART_MAX_QTY;
+}
+
+/** Sold by Yagnika and in stock. */
+export function samagriPurchasable(item: Pick<SamagriItem, 'is_available' | 'price' | 'track_stock' | 'stock_qty'>): boolean {
+  return item.is_available && item.price > 0 && samagriMaxQty(item) > 0;
+}
+
+/** "Only N left" hint for tracked items running low (null when not worth showing). */
+export function samagriStockHint(item: Pick<SamagriItem, 'track_stock' | 'stock_qty' | 'low_stock_at'>): number | null {
+  return item.track_stock && item.stock_qty > 0 && item.stock_qty <= Math.max(item.low_stock_at, 0) ? item.stock_qty : null;
+}
+
 /** Builds the starting cart for a pooja: required items ticked, optional items unticked. */
 export function cartFromPooja(rows: Array<PoojaSamagri & { samagri_items: SamagriItem }>, locale: Locale = 'en'): CartLine[] {
   return rows
-    .filter((r) => r.samagri_items.is_available && r.samagri_items.price > 0)
+    .filter((r) => samagriPurchasable(r.samagri_items))
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((r) => ({
       itemId: r.samagri_item_id,
@@ -37,11 +57,14 @@ export function cartFromPooja(rows: Array<PoojaSamagri & { samagri_items: Samagr
       category: r.samagri_items.category,
       packLabel: localized(r.samagri_items, 'pack_label', locale),
       unitPrice: r.samagri_items.price,
-      qty: Math.max(1, Math.min(CART_MAX_QTY, r.default_qty)),
+      qty: Math.max(1, Math.min(samagriMaxQty(r.samagri_items), r.default_qty)),
       selected: !r.is_optional,
       fromPooja: true,
       optional: r.is_optional,
       needed: r.quantity,
+      maxQty: samagriMaxQty(r.samagri_items),
+      imageUrl: r.samagri_items.image_url ?? null,
+      slug: r.samagri_items.slug,
     }));
 }
 
@@ -55,11 +78,14 @@ export function cartLineFromItem(item: SamagriItem, qty = 1, locale: Locale = 'e
     category: item.category,
     packLabel: localized(item, 'pack_label', locale),
     unitPrice: item.price,
-    qty: Math.max(1, Math.min(CART_MAX_QTY, qty)),
+    qty: Math.max(1, Math.min(samagriMaxQty(item), qty)),
     selected: true,
     fromPooja: false,
     optional: false,
     needed: null,
+    maxQty: samagriMaxQty(item),
+    imageUrl: item.image_url ?? null,
+    slug: item.slug,
   };
 }
 

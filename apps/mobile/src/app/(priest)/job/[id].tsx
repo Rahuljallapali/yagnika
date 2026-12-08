@@ -7,8 +7,6 @@ import {
   friendlyError,
   mapsLink,
   PAYMENT_STATUS_LABEL,
-  telLink,
-  whatsappLink,
 } from '@yagnika/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -17,11 +15,9 @@ import {
   CircleCheckBig,
   KeyRound,
   MapPin,
-  MessageCircle,
   MessagesSquare,
   Navigation,
   PackageCheck,
-  Phone,
   Route,
   ShoppingBasket,
   Undo2,
@@ -194,28 +190,12 @@ export default function JobDetail() {
           ) : c ? (
             <>
               <Text className="font-body-bold text-base text-sandalwood">{c.name}</Text>
-              <Caption>+91 {c.phone}</Caption>
+              <Caption>Phone numbers are not shared. Use the chat to reach the devotee.</Caption>
               <View className="mt-2 flex-row items-start gap-2">
                 <MapPin size={16} color={colors.saffron} style={{ marginTop: 2 }} />
                 <Body className="flex-1 text-[14px]">
                   {[c.address_line, c.locality, c.city, c.pincode].filter(Boolean).join(', ')}
                 </Body>
-              </View>
-              <View className="mt-3 flex-row gap-2">
-                <View className="flex-1">
-                  <Button title="Call" icon={Phone} size="sm" onPress={() => void Linking.openURL(telLink(c.phone))} />
-                </View>
-                <View className="flex-1">
-                  <Button
-                    title="WhatsApp"
-                    icon={MessageCircle}
-                    size="sm"
-                    variant="success"
-                    onPress={() =>
-                      void Linking.openURL(whatsappLink(c.phone, `Namaste, this is your Pandit from Yagnika for ${b.poojas?.name ?? 'the pooja'} (${b.booking_code}).`))
-                    }
-                  />
-                </View>
               </View>
               {c.lat != null && c.lng != null ? (
                 <Button

@@ -6,6 +6,7 @@ import { requireRole } from '@/lib/auth';
 import { getI18n } from '@/lib/i18n/server';
 import type { Translations } from '@yagnika/shared';
 import type { OrderWithItems } from '@/components/samagri/OrderParts';
+import { ORDER_ITEMS_EMBED } from '@/lib/samagri';
 import { OrderTracker } from './OrderTracker';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,7 +18,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const { supabase, user } = await requireRole(['USER', 'ADMIN'], `/user/orders/${id}`);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { data } = await supabase.from('samagri_orders').select('*, samagri_order_items(*, samagri_items(name, pack_label, translations)), poojas(name, slug, translations)').eq('id', id).eq('user_id', user.id).maybeSingle();
+  const { data } = await supabase.from('samagri_orders').select(`*, ${ORDER_ITEMS_EMBED}, poojas(name, slug, translations)`).eq('id', id).eq('user_id', user.id).maybeSingle();
   if (!data) notFound();
   const order = data as OrderWithItems & { poojas: { name: string; slug: string; translations?: Translations | null } | null };
 

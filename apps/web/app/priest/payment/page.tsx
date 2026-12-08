@@ -19,9 +19,12 @@ export default async function PriestPaymentPage() {
   if (!priest || stage === 'NO_PROFILE') redirect('/priest/onboarding');
   if (stage === 'ACTIVE') redirect('/priest');
 
+  const { t } = await getI18n();
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      <SectionHeading as="h1" eyebrow={(await getI18n()).t.gate.eyebrow} title={(await getI18n()).t.gate.title} />
+      {/* A suspended Pandit sees only the suspension notice (it carries its own heading). */}
+      {stage !== 'SUSPENDED' && <SectionHeading as="h1" eyebrow={t.gate.eyebrow} title={t.gate.title} />}
       <PriestGate userId={user.id} initialPriest={priest} fee={settings.priest_onboarding_fee} />
     </div>
   );

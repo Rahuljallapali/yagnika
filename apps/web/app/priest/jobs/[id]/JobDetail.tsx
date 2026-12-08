@@ -2,30 +2,28 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Banknote, CalendarDays, CheckCircle2, KeyRound, MapPin, MessageSquare, Navigation, PackageCheck, Phone, Play, Undo2 } from 'lucide-react';
+import { Banknote, CalendarDays, CheckCircle2, KeyRound, MapPin, Navigation, PackageCheck, Play, Undo2 } from 'lucide-react';
 import {
   contactUnlocked,
   localized,
   formatINR,
   mapsLink,
   PAYMENT_STATUS_LABEL_I18N,
-  telLink,
-  whatsappLink,
   type BookingContact,
   type SamagriGroup,
   type StartRitualResult,
 } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
-import { formatPhone } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/client';
 import { formatDateL, muhuratLabelL } from '@/lib/i18n/format';
 import type { BookingWithPooja } from '@/components/booking/BookingListItem';
 import { useLiveBooking } from '@/components/booking/useLiveBooking';
 import { StatusStepper } from '@/components/booking/StatusStepper';
 import { Chat } from '@/components/booking/Chat';
+import { PrivacyNote } from '@/components/booking/PrivacyNote';
 import { Alert, Spinner, StatusBadge } from '@/components/ui/Feedback';
 import { Modal } from '@/components/ui/Modal';
-import { PoojaArt } from '@/components/brand/PoojaArt';
+import { PoojaImage } from '@/components/media/PoojaImage';
 import { LiveDot } from '@/components/brand/Diya';
 
 export function JobDetail({
@@ -139,7 +137,14 @@ export function JobDetail({
   return (
     <div className="mt-4">
       <div className="flex flex-wrap items-center gap-4">
-        <PoojaArt deity={booking.poojas?.deity ?? ''} slug={booking.poojas?.slug ?? booking.id} className="h-16 w-16 shrink-0 !rounded-2xl" />
+        <PoojaImage
+          pooja={{ slug: booking.poojas?.slug ?? booking.id, deity: booking.poojas?.deity ?? '', image_url: booking.poojas?.image_url }}
+          alt=""
+          ratio="square"
+          rounded="2xl"
+          eager
+          className="h-16 w-16 shrink-0"
+        />
         <div className="min-w-0 flex-1">
           <p className="eyebrow">{booking.booking_code}</p>
           <h1 className="text-2xl font-bold sm:text-3xl">{poojaName}</h1>
@@ -250,7 +255,9 @@ export function JobDetail({
           )}
 
           {mine && (
-            <Chat bookingId={booking.id} meId={meId} counterpartName={contact?.name ?? P.devoteeFallback} canSend={unlocked} lockedReason={t.tracker.chatClosed} />
+            <div id="chat" className="scroll-mt-24">
+              <Chat bookingId={booking.id} meId={meId} counterpartName={contact?.name ?? P.devoteeFallback} canSend={unlocked} lockedReason={t.tracker.chatClosed} />
+            </div>
           )}
         </div>
 
@@ -262,37 +269,24 @@ export function JobDetail({
             {contact ? (
               <div className="mt-2 space-y-1 text-sm">
                 <p className="font-semibold text-sandalwood">{contact.name}</p>
-                <p className="text-sandalwood-soft">+91 {formatPhone(contact.phone)}</p>
                 <p className="flex gap-1.5 pt-1 text-sandalwood">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-saffron" aria-hidden />
                   <span>
                     {contact.address_line}, {contact.locality}, {contact.city} – {contact.pincode}
                   </span>
                 </p>
-                <div className="grid grid-cols-2 gap-2 pt-3">
-                  <a href={telLink(contact.phone)} className="btn-primary btn-sm">
-                    <Phone className="h-4 w-4" aria-hidden /> {P.callClient}
+                {contact.lat != null && contact.lng != null && (
+                  <a href={mapsLink(contact.lat, contact.lng)} target="_blank" rel="noopener noreferrer" className="btn-outline btn-sm mt-2 w-full">
+                    <Navigation className="h-4 w-4" aria-hidden /> {P.directions}
                   </a>
-                  <a
-                    href={whatsappLink(contact.phone, fmt(P.whatsappMsg, { name: contact.name, pooja: poojaName, code: booking.booking_code }))}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn-outline btn-sm"
-                  >
-                    <MessageSquare className="h-4 w-4" aria-hidden /> {t.tracker.whatsapp}
-                  </a>
-                  {contact.lat != null && contact.lng != null && (
-                    <a href={mapsLink(contact.lat, contact.lng)} target="_blank" rel="noopener noreferrer" className="btn-outline btn-sm col-span-2">
-                      <Navigation className="h-4 w-4" aria-hidden /> {P.directions}
-                    </a>
-                  )}
-                </div>
+                )}
               </div>
             ) : (
               <p className="mt-2 text-sm text-muted">
                 {contactError ?? (unlocked ? t.tracker.loadingContact : `${booking.locality}, ${booking.city} ${booking.pincode}`)}
               </p>
             )}
+            {mine && <PrivacyNote text={t.privacy.priestNote} chatHref={unlocked ? '#chat' : null} />}
           </section>
 
           <section className="card px-5 py-5" aria-labelledby="pay-h">

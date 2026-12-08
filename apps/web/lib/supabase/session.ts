@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { homeForRole, priestStage, priestStagePath, rolesForPath } from '@/lib/roles';
+import { homeForRole, priestGateAllows, priestStage, priestStagePath, rolesForPath } from '@/lib/roles';
 import type { UserRole } from '@yagnika/shared';
 
 /**
@@ -57,13 +57,14 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   if (!role) return redirectTo(`/onboarding/role?next=${encodeURIComponent(pathname + search)}`);
   if (allowed && !allowed.includes(role)) return redirectTo(homeForRole(role));
 
-  // Pandit activation gate: until paid + approved, only onboarding and the payment/review page are
-  // reachable. Done here (before rendering) so it is a real 307 rather than a post-stream refresh.
+  // Pandit activation gate: until paid + approved (and while suspended), only onboarding, the
+  // payment/review page and — when suspended — earnings are reachable. Done here (before rendering)
+  // so it is a real 307 rather than a post-stream refresh.
   const gateFree = pathname.startsWith('/priest/onboarding') || pathname.startsWith('/priest/payment');
   if (role === 'PRIEST' && pathname.startsWith('/priest') && !gateFree) {
     const { data: priest } = await supabase.from('priests').select('is_verified_paid, verification_status').eq('id', user.id).maybeSingle();
     const stage = priestStage(priest);
-    if (stage !== 'ACTIVE') return redirectTo(priestStagePath(stage));
+    if (!priestGateAllows(pathname, stage)) return redirectTo(priestStagePath(stage));
   }
   return response;
 }

@@ -20,7 +20,7 @@ export default async function UserProfilePage() {
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
       <SectionHeading as="h1" eyebrow={(await getI18n()).t.profile.eyebrow} title={(await getI18n()).t.profile.title} />
       <div className="mt-8 space-y-10">
-        <ProfileForm userId={user.id} initial={{ full_name: profile.full_name ?? '', phone: profile.phone ?? '' }} email={profile.email ?? user.email ?? null} />
+        <ProfileForm userId={user.id} initial={{ full_name: profile.full_name ?? '', phone: profile.phone ?? '' }} email={profile.email ?? user.email ?? null} avatarUrl={profile.avatar_url} />
         <AddressBook userId={user.id} initial={(data ?? []) as Address[]} />
       </div>
     </div>

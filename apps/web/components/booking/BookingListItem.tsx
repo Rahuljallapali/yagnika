@@ -5,15 +5,13 @@ import { CalendarDays, ChevronRight, MapPin } from 'lucide-react';
 import { BOOKING_STATUS_META_I18N, formatINR, isActiveBooking, localized, PAYMENT_STATUS_LABEL_I18N, type Booking, type Translations } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
 import { formatDateTimeL } from '@/lib/i18n/format';
-import { PoojaArt } from '@/components/brand/PoojaArt';
+import { PoojaImage } from '@/components/media/PoojaImage';
 import { StatusBadge } from '@/components/ui/Feedback';
 import { LiveDot } from '@/components/brand/Diya';
 
-export type PoojaRef = { name: string; slug: string; deity: string; translations?: Translations | null };
+/** Bookings embed `poojas(name, slug, deity, translations, image_url)` — see POOJA_REF_EMBED in lib/samagri. */
+export type PoojaRef = { name: string; slug: string; deity: string; translations?: Translations | null; image_url?: string | null };
 export type BookingWithPooja = Booking & { poojas: PoojaRef | null };
-
-/** Pooja name in the active language (bookings embed `poojas(name, slug, deity, translations)`). */
-export const POOJA_EMBED = 'poojas(name, slug, deity, translations)';
 
 export function BookingListItem({ booking, href, audience = 'devotee' }: { booking: BookingWithPooja; href: string; audience?: 'devotee' | 'priest' }) {
   const { locale, t, fmt } = useI18n();
@@ -23,7 +21,13 @@ export function BookingListItem({ booking, href, audience = 'devotee' }: { booki
   return (
     <li>
       <Link href={href} className="card group flex items-center gap-4 p-3 transition hover:border-saffron sm:p-4">
-        <PoojaArt deity={booking.poojas?.deity ?? ''} slug={booking.poojas?.slug ?? booking.id} className="hidden h-16 w-16 shrink-0 !rounded-2xl sm:block" />
+        <PoojaImage
+          pooja={{ slug: booking.poojas?.slug ?? booking.id, deity: booking.poojas?.deity ?? '', image_url: booking.poojas?.image_url }}
+          alt=""
+          ratio="square"
+          rounded="2xl"
+          className="hidden h-16 w-16 shrink-0 sm:block"
+        />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="truncate font-heading font-bold text-sandalwood group-hover:text-vermilion">{name}</span>

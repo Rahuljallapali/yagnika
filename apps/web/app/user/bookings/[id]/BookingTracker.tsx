@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, Gift, IndianRupee, KeyRound, MapPin, MessageSquare, Phone, RefreshCw, ShieldCheck, Star, XCircle } from 'lucide-react';
+import { CalendarDays, Gift, IndianRupee, KeyRound, MapPin, MessageSquare, RefreshCw, ShieldCheck, Star, XCircle } from 'lucide-react';
 import {
   BOOKING_STATUS_META_I18N,
   contactUnlocked,
@@ -10,12 +10,9 @@ import {
   formatINR,
   PAYMENT_STATUS_LABEL_I18N,
   SAMAGRI_OPTION_LABEL_I18N,
-  telLink,
   TIP_MAX,
   TIP_MIN,
   TIP_PRESETS,
-  whatsappLink,
-  type BookingContact,
   type BookingOtp,
   type PriestPublic,
   type Review,
@@ -28,12 +25,13 @@ import type { BookingWithPooja } from '@/components/booking/BookingListItem';
 import { useLiveBooking } from '@/components/booking/useLiveBooking';
 import { StatusStepper } from '@/components/booking/StatusStepper';
 import { Chat } from '@/components/booking/Chat';
+import { PrivacyNote } from '@/components/booking/PrivacyNote';
 import { PriestAvatar, RatingInline } from '@/components/priest/PriestCard';
 import { PriestProfileModal } from '@/components/priest/PriestProfileModal';
 import { Alert, Spinner, Stars, StatusBadge } from '@/components/ui/Feedback';
 import { Modal } from '@/components/ui/Modal';
 import { useRazorpay } from '@/components/payments/useRazorpay';
-import { PoojaArt } from '@/components/brand/PoojaArt';
+import { PoojaImage } from '@/components/media/PoojaImage';
 import { LiveDot } from '@/components/brand/Diya';
 
 export function BookingTracker({
@@ -58,7 +56,6 @@ export function BookingTracker({
   const { booking, refetch, live } = useLiveBooking(initialBooking);
   const [otp, setOtp] = useState<BookingOtp | null>(initialOtp);
   const [loadedPriest, setLoadedPriest] = useState<PriestPublic | null>(initialPriest);
-  const [contactFor, setContactFor] = useState<{ priestId: string; contact: BookingContact | null } | null>(null);
   const [review, setReview] = useState<Review | null>(initialReview);
   const [showPriest, setShowPriest] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
@@ -94,18 +91,9 @@ export function BookingTracker({
       });
   }, [booking.priest_id, loadedPriest?.id, supabase]);
 
-  // Contact unlock after acceptance (tagged with the priest it was fetched for).
+  // Chat opens once a Pandit has accepted. Phone numbers are never shared — devotee and Pandit
+  // talk only through the in-app chat (only Yagnika admin sees phone numbers).
   const unlocked = contactUnlocked(status) && !!booking.priest_id;
-  const contact = unlocked && contactFor?.priestId === booking.priest_id ? contactFor.contact : null;
-  useEffect(() => {
-    if (!unlocked || !booking.priest_id) return;
-    const priestId = booking.priest_id;
-    supabase.rpc('booking_contact', { p_booking_id: booking.id }).then(({ data, error }) => {
-      if (error) return;
-      const rows = (data ?? []) as BookingContact[];
-      setContactFor({ priestId, contact: rows[0] ?? null });
-    });
-  }, [unlocked, booking.id, booking.priest_id, supabase]);
 
   const regenerate = useCallback(async () => {
     setRegenerating(true);
@@ -121,12 +109,31 @@ export function BookingTracker({
   const canPayBalance = contactUnlocked(status) && due > 0 && !needsAdvance;
   const showOtp = otp && (status === 'PENDING' || status === 'ACCEPTED' || status === 'PRIEST_EN_ROUTE');
 
+  const chat = booking.priest_id ? (
+    <div id="chat" className="scroll-mt-24">
+      <Chat bookingId={booking.id} meId={meId} counterpartName={priest?.full_name ?? tr.panditji} canSend={unlocked} lockedReason={tr.chatClosed} />
+    </div>
+  ) : (
+    status !== 'CANCELLED' && (
+      <div className="card flex items-center gap-3 px-5 py-4 text-sm text-sandalwood-soft">
+        <MessageSquare className="h-5 w-5 text-gold-deep" aria-hidden /> {tr.chatOpens}
+      </div>
+    )
+  );
+
   return (
     <div className="mt-4">
       {razorpay.dialog}
 
       <div className="flex flex-wrap items-center gap-4">
-        <PoojaArt deity={booking.poojas?.deity ?? ''} slug={booking.poojas?.slug ?? booking.id} className="h-16 w-16 shrink-0 !rounded-2xl" />
+        <PoojaImage
+          pooja={{ slug: booking.poojas?.slug ?? booking.id, deity: booking.poojas?.deity ?? '', image_url: booking.poojas?.image_url }}
+          alt=""
+          ratio="square"
+          rounded="2xl"
+          eager
+          className="h-16 w-16 shrink-0"
+        />
         <div className="min-w-0 flex-1">
           <p className="eyebrow">{booking.booking_code}</p>
           <h1 className="text-2xl font-bold sm:text-3xl">{poojaName}</h1>
@@ -171,8 +178,6 @@ export function BookingTracker({
             )}
           </section>
 
-          {kit}
-
           {showOtp && (
             <section className="card relative overflow-hidden px-5 py-5" aria-labelledby="otp-h">
               <div className="flex flex-wrap items-center justify-between gap-4">
@@ -208,6 +213,10 @@ export function BookingTracker({
             </section>
           )}
 
+          {status !== 'COMPLETED' && chat}
+
+          {kit}
+
           {status === 'COMPLETED' && (
             <AfterPooja
               bookingId={booking.id}
@@ -220,21 +229,7 @@ export function BookingTracker({
             />
           )}
 
-          {booking.priest_id ? (
-            <Chat
-              bookingId={booking.id}
-              meId={meId}
-              counterpartName={priest?.full_name ?? tr.panditji}
-              canSend={unlocked}
-              lockedReason={tr.chatClosed}
-            />
-          ) : (
-            status !== 'CANCELLED' && (
-              <div className="card flex items-center gap-3 px-5 py-4 text-sm text-sandalwood-soft">
-                <MessageSquare className="h-5 w-5 text-gold-deep" aria-hidden /> {tr.chatOpens}
-              </div>
-            )
-          )}
+          {status === 'COMPLETED' && chat}
         </div>
 
         <aside className="space-y-6">
@@ -255,23 +250,7 @@ export function BookingTracker({
                 <button type="button" className="mt-2 text-sm font-semibold text-saffron hover:underline" onClick={() => setShowPriest(true)}>
                   {tr.viewProfile}
                 </button>
-                {contact ? (
-                  <div className="mt-4 grid grid-cols-2 gap-2">
-                    <a href={telLink(contact.phone)} className="btn-outline btn-sm">
-                      <Phone className="h-4 w-4" aria-hidden /> {tr.call}
-                    </a>
-                    <a
-                      href={whatsappLink(contact.phone, fmt(tr.whatsappMsg, { name: contact.name, pooja: poojaName, code: booking.booking_code }))}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-outline btn-sm"
-                    >
-                      <MessageSquare className="h-4 w-4" aria-hidden /> {tr.whatsapp}
-                    </a>
-                  </div>
-                ) : (
-                  unlocked && <p className="mt-3 text-xs text-muted">{tr.loadingContact}</p>
-                )}
+                <PrivacyNote text={t.privacy.devoteeNote} chatHref={unlocked ? '#chat' : null} />
                 <PriestProfileModal priest={showPriest ? priest : null} onClose={() => setShowPriest(false)} />
               </div>
             ) : (

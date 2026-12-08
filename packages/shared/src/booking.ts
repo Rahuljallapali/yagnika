@@ -72,6 +72,7 @@ export const VERIFICATION_LABEL: Record<VerificationStatus, string> = {
   PENDING: 'Under review',
   APPROVED: 'Verified',
   REJECTED: 'Rejected',
+  SUSPENDED: 'Suspended',
 };
 
 /** Maps Postgres `raise exception` codes from the RPCs to friendly copy. */
@@ -107,6 +108,16 @@ export const RPC_ERROR_MESSAGES: Record<string, string> = {
   INVALID_CART: 'Your cart could not be read. Please review the items and try again.',
   ITEM_UNAVAILABLE: 'Some items in your cart are no longer available. Please review your cart.',
   ORDER_NOT_FOUND: 'Order not found.',
+  OUT_OF_STOCK: 'Some items are out of stock in the quantity you chose. Please reduce the quantity or remove them.',
+  // accounts & admin
+  ACCOUNT_BLOCKED: 'This account has been blocked. Please contact Yagnika support.',
+  CANNOT_MODIFY_SELF: 'You cannot change your own account here.',
+  CANNOT_MODIFY_ADMIN: 'Admin accounts cannot be blocked.',
+  USER_NOT_FOUND: 'User not found.',
+  ITEM_NOT_FOUND: 'Item not found.',
+  REVIEW_NOT_FOUND: 'Review not found.',
+  INVALID_QUANTITY: 'Please enter a valid quantity.',
+  INVALID_PAYOUT: 'Please enter a valid payout amount.',
   // create-payment edge function codes
   ALREADY_PAID: 'This has already been paid.',
   INVALID_AMOUNT: 'Please enter a Dakshina amount between ₹11 and ₹50,000.',

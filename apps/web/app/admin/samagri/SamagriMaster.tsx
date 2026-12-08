@@ -2,9 +2,14 @@
 
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { formatINR, friendlyError, type SamagriItem } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
+import { en } from '@/lib/i18n/dictionaries/en';
+import { CATALOG_BUCKET, fileStem, removePublicImage } from '@/lib/images';
+import { ImageUpload } from '@/components/media/ImageUpload';
+import { SamagriImage } from '@/components/media/SamagriImage';
 import { Modal } from '@/components/ui/Modal';
 import { Alert, Spinner, StatusBadge } from '@/components/ui/Feedback';
 
@@ -32,6 +37,7 @@ type Draft = {
   pack_label: string;
   is_available: boolean;
   sort_order: string;
+  image_url: string;
   tr: TranslationDraft;
 };
 
@@ -45,6 +51,7 @@ const toDraft = (i: SamagriItem | null, category: string): Draft => ({
   pack_label: i?.pack_label ?? '1 pack',
   is_available: i?.is_available ?? true,
   sort_order: String(i?.sort_order ?? 0),
+  image_url: i?.image_url ?? '',
   tr: toTranslationDraft(i?.translations, ITEM_TR_FIELDS),
 });
 
@@ -64,6 +71,14 @@ export function SamagriMaster({ items, categories }: { items: SamagriItem[]; cat
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
+
+  const savedImage = (id: string | null) => (id ? (items.find((x) => x.id === id)?.image_url ?? null) : null);
+
+  /** Closing without saving: a photo uploaded in this session is unused — remove it from Storage. */
+  function closeEditor() {
+    if (editing && editing.draft.image_url && editing.draft.image_url !== savedImage(editing.id)) void removePublicImage(CATALOG_BUCKET, editing.draft.image_url);
+    setEditing(null);
+  }
 
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -93,12 +108,15 @@ export function SamagriMaster({ items, categories }: { items: SamagriItem[]; cat
       pack_label: d.pack_label.trim(),
       is_available: d.is_available,
       sort_order: sort,
+      image_url: d.image_url.trim() || null,
       translations: fromTranslationDraft(editing.id ? items.find((x) => x.id === editing.id)?.translations : null, d.tr, ITEM_TR_FIELDS),
     };
     setBusy('save');
     const { error: err } = editing.id ? await supabase.from('samagri_items').update(row).eq('id', editing.id) : await supabase.from('samagri_items').insert(row);
     setBusy(null);
     if (err) return setError(err.code === '23505' ? 'An item with this slug already exists.' : friendlyError(err));
+    const previous = savedImage(editing.id);
+    if (previous && previous !== row.image_url) void removePublicImage(CATALOG_BUCKET, previous);
     setEditing(null);
     router.refresh();
   }
@@ -171,12 +189,27 @@ export function SamagriMaster({ items, categories }: { items: SamagriItem[]; cat
             {filtered.map((i) => (
               <tr key={i.id} className="hover:bg-sand/30">
                 <td className="px-4 py-2.5">
-                  <span className="font-semibold text-sandalwood">{i.name}</span>
-                  {i.name_hindi && <span className="ml-1.5 font-deva text-sandalwood-soft">{i.name_hindi}</span>}
-                  <span className="block text-xs text-muted">{i.slug}</span>
-                  <span className="mt-1 block">
-                    <CoverageBadges tr={i.translations} fields={ITEM_TR_FIELDS} />
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <SamagriImage item={i} alt="" size={40} />
+                    <div className="min-w-0">
+                      <span className="font-semibold text-sandalwood">{i.name}</span>
+                      {i.name_hindi && <span className="ml-1.5 font-deva text-sandalwood-soft">{i.name_hindi}</span>}
+                      <span className="block text-xs text-muted">
+                        {i.slug}
+                        {i.track_stock && (
+                          <>
+                            {' · '}
+                            <Link href={`/admin/stock?item=${i.id}`} className={i.stock_qty <= 0 ? 'font-semibold text-danger hover:underline' : 'hover:text-saffron hover:underline'}>
+                              {i.stock_qty} in stock
+                            </Link>
+                          </>
+                        )}
+                      </span>
+                      <span className="mt-1 block">
+                        <CoverageBadges tr={i.translations} fields={ITEM_TR_FIELDS} />
+                      </span>
+                    </div>
+                  </div>
                 </td>
                 <td className="px-4 py-2.5 text-xs">{i.category}</td>
                 <td className="px-4 py-2.5 text-right font-semibold">{i.price > 0 ? formatINR(i.price) : <span className="text-muted">—</span>}</td>
@@ -210,9 +243,37 @@ export function SamagriMaster({ items, categories }: { items: SamagriItem[]; cat
         </table>
       </div>
 
-      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'Edit samagri item' : 'New samagri item'}>
+      <Modal open={!!editing} onClose={closeEditor} title={editing?.id ? 'Edit samagri item' : 'New samagri item'}>
         {editing && (
           <form onSubmit={save} noValidate className="space-y-4">
+            <div>
+              <p className="label">Picture</p>
+              <ImageUpload
+                bucket={CATALOG_BUCKET}
+                shape="square"
+                labels={en.media}
+                value={editing.draft.image_url || null}
+                onChange={(url) => {
+                  const prev = editing.draft.image_url;
+                  if (prev && prev !== savedImage(editing.id) && prev !== url) void removePublicImage(CATALOG_BUCKET, prev);
+                  setEditing((ed) => (ed ? { ...ed, draft: { ...ed.draft, image_url: url ?? '' } } : ed));
+                }}
+                makePath={(ext) => `items/${fileStem(editing.draft.slug || editing.draft.name || 'item')}-${Date.now()}.${ext}`}
+                hint={
+                  editing.draft.image_url
+                    ? 'Uploaded photo. Remove it to go back to the generated artwork.'
+                    : 'No photo uploaded — the generated artwork is shown. Upload a JPG, PNG or WebP (resized to 1200 px).'
+                }
+                fallback={<SamagriImage item={{ slug: editing.draft.slug || 'item', category: editing.draft.category, image_url: null }} alt="" size={128} className="!h-full !w-full !rounded-none border-0" />}
+              />
+            </div>
+            <p className="hint -mt-2">
+              Stock is managed in{' '}
+              <Link href="/admin/stock" className="font-semibold text-saffron hover:underline">
+                Admin → Stock
+              </Link>
+              .
+            </p>
             <div>
               <label htmlFor="si-name" className="label">
                 Name
@@ -266,7 +327,7 @@ export function SamagriMaster({ items, categories }: { items: SamagriItem[]; cat
                   inputMode="numeric"
                   className="input"
                   value={editing.draft.price}
-                  onChange={(e) => setEditing({ ...editing, draft: { ...editing.draft, price: e.target.value.replace(/D/g, '') } })}
+                  onChange={(e) => setEditing({ ...editing, draft: { ...editing.draft, price: e.target.value.replace(/\D/g, '') } })}
                 />
               </div>
               <div>
@@ -290,7 +351,7 @@ export function SamagriMaster({ items, categories }: { items: SamagriItem[]; cat
                   inputMode="numeric"
                   className="input"
                   value={editing.draft.sort_order}
-                  onChange={(e) => setEditing({ ...editing, draft: { ...editing.draft, sort_order: e.target.value.replace(/[^d-]/g, '') } })}
+                  onChange={(e) => setEditing({ ...editing, draft: { ...editing.draft, sort_order: e.target.value.replace(/[^\d-]/g, '') } })}
                 />
               </div>
             </div>
@@ -319,7 +380,7 @@ export function SamagriMaster({ items, categories }: { items: SamagriItem[]; cat
             </div>
             {error && <Alert tone="error">{error}</Alert>}
             <div className="flex justify-end gap-2">
-              <button type="button" className="btn-ghost" onClick={() => setEditing(null)}>
+              <button type="button" className="btn-ghost" onClick={closeEditor}>
                 Cancel
               </button>
               <button type="submit" className="btn-primary" disabled={busy === 'save'}>

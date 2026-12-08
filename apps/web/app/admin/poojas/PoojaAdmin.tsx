@@ -4,8 +4,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Eye, EyeOff, Pencil, Plus } from 'lucide-react';
-import { formatDuration, formatINR, friendlyError, type Pooja, type PoojaCategory } from '@yagnika/shared';
+import { formatDuration, formatINR, friendlyError, poojaDeityImage, type Pooja, type PoojaCategory } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
+import { en } from '@/lib/i18n/dictionaries/en';
+import { CATALOG_BUCKET, fileStem, removePublicImage } from '@/lib/images';
+import { ImageUpload } from '@/components/media/ImageUpload';
+import { PoojaImage } from '@/components/media/PoojaImage';
 import {
   CoverageBadges,
   fromTranslationDraft,
@@ -77,6 +81,14 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
   const [error, setError] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const catName = new Map(categories.map((c) => [c.id, c.name]));
+  const catSlug = new Map(categories.map((c) => [c.id, c.slug]));
+  const savedImage = (id: string | null) => (id ? (poojas.find((x) => x.id === id)?.image_url ?? null) : null);
+
+  /** Closing the editor without saving: a photo uploaded in this session is not used anywhere — remove it. */
+  function closeEditor() {
+    if (editing && editing.draft.image_url && editing.draft.image_url !== savedImage(editing.id)) void removePublicImage(CATALOG_BUCKET, editing.draft.image_url);
+    setEditing(null);
+  }
 
   function set<K extends keyof Draft>(k: K, v: Draft[K]) {
     setEditing((e) => (e ? { ...e, draft: { ...e.draft, [k]: v } } : e));
@@ -124,6 +136,9 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
     const { error: err } = editing.id ? await supabase.from('poojas').update(row).eq('id', editing.id) : await supabase.from('poojas').insert(row);
     setBusy(null);
     if (err) return setError(err.code === '23505' ? 'A pooja with this slug already exists.' : friendlyError(err));
+    // The previous photo was replaced or removed — tidy it out of Storage.
+    const previous = savedImage(editing.id);
+    if (previous && previous !== row.image_url) void removePublicImage(CATALOG_BUCKET, previous);
     setEditing(null);
     router.refresh();
   }
@@ -199,13 +214,24 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
             {poojas.map((p) => (
               <tr key={p.id} className={p.is_active ? 'hover:bg-sand/30' : 'bg-stone-50 text-muted'}>
                 <td className="px-4 py-3">
-                  <span className="font-semibold text-sandalwood">{p.name}</span>
-                  <span className="block text-xs text-muted">
-                    /{p.slug} · {p.deity}
-                  </span>
-                  <span className="mt-1 block">
-                    <CoverageBadges tr={p.translations} fields={POOJA_TR_FIELDS} />
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <PoojaImage
+                      pooja={{ ...p, categorySlug: catSlug.get(p.category_id) }}
+                      alt=""
+                      ratio="fill"
+                      rounded="xl"
+                      className={`h-12 w-16 shrink-0 ${p.is_active ? '' : 'opacity-60 grayscale'}`}
+                    />
+                    <div className="min-w-0">
+                      <span className="font-semibold text-sandalwood">{p.name}</span>
+                      <span className="block text-xs text-muted">
+                        /{p.slug} · {p.deity} · {p.image_url ? 'photo' : poojaDeityImage(p.slug) ? 'deity picture' : 'artwork'}
+                      </span>
+                      <span className="mt-1 block">
+                        <CoverageBadges tr={p.translations} fields={POOJA_TR_FIELDS} />
+                      </span>
+                    </div>
+                  </div>
                 </td>
                 <td className="px-4 py-3">{catName.get(p.category_id) ?? '—'}</td>
                 <td className="px-4 py-3">{formatDuration(p.duration_minutes)}</td>
@@ -241,7 +267,7 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
         </table>
       </div>
 
-      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'Edit pooja' : 'New pooja'} size="xl">
+      <Modal open={!!editing} onClose={closeEditor} title={editing?.id ? 'Edit pooja' : 'New pooja'} size="xl">
         {editing && (
           <form onSubmit={save} noValidate className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -289,7 +315,37 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
             {area('short_description', 'Short description', 2)}
             {area('description', 'Full description', 5)}
             {area('significance', 'Significance', 3)}
-            {input('image_url', 'Image URL (optional)')}
+            <div className="sm:col-span-2">
+              <p className="label">Picture</p>
+              <ImageUpload
+                bucket={CATALOG_BUCKET}
+                labels={en.media}
+                value={editing.draft.image_url || null}
+                onChange={(url) => {
+                  // A not-yet-saved upload being replaced / removed is unused — delete it right away.
+                  const prev = editing.draft.image_url;
+                  if (prev && prev !== savedImage(editing.id) && prev !== url) void removePublicImage(CATALOG_BUCKET, prev);
+                  set('image_url', url ?? '');
+                }}
+                makePath={(ext) => `poojas/${fileStem(editing.draft.slug || editing.draft.name || 'pooja')}-${Date.now()}.${ext}`}
+                hint={
+                  editing.draft.image_url
+                    ? 'Uploaded photo — shown everywhere this pooja appears. Remove it to go back to the default picture.'
+                    : poojaDeityImage(editing.draft.slug)
+                      ? `No photo uploaded — the default deity picture is in use (${poojaDeityImage(editing.draft.slug)!.credit}). Upload a photo (JPG, PNG or WebP, resized to 1200 px) to replace it.`
+                      : 'No photo uploaded — the generated artwork is in use. Upload a photo (JPG, PNG or WebP, resized to 1200 px) to replace it.'
+                }
+                fallback={
+                  <PoojaImage
+                    pooja={{ slug: editing.draft.slug || 'pooja', deity: editing.draft.deity, image_url: null, categorySlug: catSlug.get(editing.draft.category_id) }}
+                    alt=""
+                    ratio="fill"
+                    rounded="none"
+                    className="h-full w-full"
+                  />
+                }
+              />
+            </div>
             <div className="sm:col-span-2">
               <TranslationFields idPrefix="pj-tr" fields={POOJA_TR_FIELDS} value={editing.draft.tr} onChange={(tr) => set('tr', tr)} />
             </div>
@@ -303,7 +359,7 @@ export function PoojaAdmin({ poojas, categories }: { poojas: Pooja[]; categories
               </div>
             )}
             <div className="flex justify-end gap-2 sm:col-span-2">
-              <button type="button" className="btn-ghost" onClick={() => setEditing(null)}>
+              <button type="button" className="btn-ghost" onClick={closeEditor}>
                 Cancel
               </button>
               <button type="submit" className="btn-primary" disabled={busy === 'save'}>

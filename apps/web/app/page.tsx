@@ -109,7 +109,12 @@ export default async function HomePage() {
         ) : (
           <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {featured.map((p) => (
-              <PoojaCard key={p.id} pooja={p} categoryName={p.pooja_categories ? localized(p.pooja_categories, 'name', locale) : null} />
+              <PoojaCard
+                key={p.id}
+                pooja={p}
+                categoryName={p.pooja_categories ? localized(p.pooja_categories, 'name', locale) : null}
+                categorySlug={p.pooja_categories?.slug}
+              />
             ))}
           </div>
         )}

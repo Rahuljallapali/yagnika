@@ -7,11 +7,9 @@ import {
   formatTimeIST,
   PAYMENT_STATUS_LABEL,
   SAMAGRI_OPTION_LABEL,
-  telLink,
   TIP_MAX,
   TIP_MIN,
   TIP_PRESETS,
-  whatsappLink,
   type BookingOtp,
 } from '@yagnika/shared';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -21,14 +19,12 @@ import {
   HandHeart,
   KeyRound,
   MapPin,
-  MessageCircle,
   MessagesSquare,
-  Phone,
   RefreshCw,
   Wallet,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { PaymentSheet } from '@/components/PaymentSheet';
 import { PriestCard } from '@/components/PriestCard';
@@ -302,25 +298,7 @@ export default function BookingTracker() {
           ) : contact.data ? (
             <>
               <Text className="font-body-bold text-[15px] text-sandalwood">{contact.data.name}</Text>
-              <Caption>+91 {contact.data.phone}</Caption>
-              <View className="mt-3 flex-row gap-2">
-                <View className="flex-1">
-                  <Button title="Call" icon={Phone} size="sm" onPress={() => void Linking.openURL(telLink(contact.data!.phone))} />
-                </View>
-                <View className="flex-1">
-                  <Button
-                    title="WhatsApp"
-                    icon={MessageCircle}
-                    size="sm"
-                    variant="success"
-                    onPress={() =>
-                      void Linking.openURL(
-                        whatsappLink(contact.data!.phone, `Namaste Panditji, this is regarding my ${b.poojas?.name ?? 'pooja'} booking ${b.booking_code} on Yagnika.`),
-                      )
-                    }
-                  />
-                </View>
-              </View>
+              <Caption>For your privacy, phone numbers are not shared. Message your Pandit in the chat below.</Caption>
             </>
           ) : (
             <Caption>{contact.error ?? 'Contact details unavailable.'}</Caption>
