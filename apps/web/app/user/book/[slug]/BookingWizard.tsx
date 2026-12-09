@@ -36,7 +36,6 @@ import {
   type Booking,
   type MuhuratSlot,
   type NearbyPriest,
-  type PaymentOption,
   type PlatformSettings,
   type Pooja,
   type SamagriOption,
@@ -66,7 +65,7 @@ import { dayLabels, formatDateL, formatPoojaDurationL } from '@/lib/i18n/format'
 import { validateAddress as validateAddressL } from '@/components/address/useAddressPicker';
 
 type PoojaInfo = Pick<Pooja, 'id' | 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'duration_minutes' | 'duration_max_minutes' | 'base_dakshina' | 'price_varies' | 'image_url'>;
-type Settings = Pick<PlatformSettings, 'platform_fee' | 'advance_percent' | 'min_advance'>;
+type Settings = Pick<PlatformSettings, 'platform_fee' | 'commission_percent'>;
 
 const STEP_COUNT = 5;
 const DAYS_AHEAD = 30;
@@ -177,7 +176,6 @@ export function BookingWizard({
 
   // ---- Step 4: samagri & payment
   const [samagri, setSamagri] = useState<SamagriOption>(initialSamagri);
-  const [payment, setPayment] = useState<PaymentOption>('ADVANCE');
   // The kit is the devotee's Samagri cart for this pooja (shared with the pooja page).
   const cart = usePoojaCart(pooja.slug, defaultCart, catalog);
   const [editingCart, setEditingCart] = useState(false);
@@ -198,8 +196,9 @@ export function BookingWizard({
     [supabase, pooja.id, samagri, kitItems],
   );
   const offer = useOfferPreview(runOffer, `${samagri}|${JSON.stringify(kitItems)}`, samagri === 'SELF' || (kitItems?.length ?? 0) > 0);
-  const quote = useMemo(() => computeQuote(pricing, samagri, payment, settings, offer.discount), [pricing, samagri, payment, settings, offer.discount]);
-  const free = quote.total === 0;
+  // Commission model: the online part (commission + kit − offer) confirms the booking; the rest of the Dakshina goes to the Pandit directly.
+  const quote = useMemo(() => computeQuote(pricing, samagri, 'ADVANCE', settings, offer.discount), [pricing, samagri, settings, offer.discount]);
+  const free = quote.payNow === 0;
 
   // ---- Step 5: review
   const [notes, setNotes] = useState('');
@@ -306,7 +305,7 @@ export function BookingWizard({
       return setError(b.errKitEmpty);
     }
     if (created) {
-      if (created.payment_option === 'ADVANCE' && created.advance_amount > 0) void razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: created.id });
+      if (created.advance_amount > 0 && created.payment_status === 'UNPAID') void razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: created.id });
       else openBooking(created.id);
       return;
     }
@@ -317,7 +316,7 @@ export function BookingWizard({
       p_scheduled_start: slot.start.toISOString(),
       p_muhurat_label: `${slot.label} · ${slot.quality === 'AUSPICIOUS' ? slot.reason : 'Shubha samay'}`,
       p_samagri_option: samagri,
-      p_payment_option: payment,
+      p_payment_option: 'ADVANCE', // ignored by the server (commission model)
       p_assignment_mode: mode,
       p_priest_id: mode === 'MANUAL' ? priestId : null,
       p_contact_name: address.contact_name.trim(),
@@ -349,7 +348,7 @@ export function BookingWizard({
     }
     const booking = data as Booking;
     setCreated(booking);
-    if (booking.payment_option === 'ADVANCE' && booking.advance_amount > 0) {
+    if (booking.advance_amount > 0 && booking.payment_status === 'UNPAID') {
       void razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: booking.id });
     } else {
       openBooking(booking.id);
@@ -753,32 +752,30 @@ export function BookingWizard({
               <div>
                 <h3 className="mb-2 font-heading text-sm font-bold tracking-widest text-saffron-dark uppercase">{b.payment}</h3>
                 {free ? (
-                  <Alert tone="success">{t.offers.free}</Alert>
+                  <Alert tone="success">{fmt(t.commission.coveredByOffer, { amount: formatINR(quote.payPanditDirect) })}</Alert>
                 ) : (
-                <div role="radiogroup" aria-label={b.payment} className="grid gap-3 sm:grid-cols-2">
-                  {(
-                    [
-                      {
-                        v: 'ADVANCE',
-                        title: fmt(b.payAdvance, { amount: formatINR(computeQuote(pricing, samagri, 'ADVANCE', settings, offer.discount).advance) }),
-                        sub: b.payAdvanceSub,
-                      },
-                      { v: 'PAY_AFTER', title: b.payAfter, sub: b.payAfterSub },
-                    ] as const
-                  ).map(({ v, title, sub }) => (
-                    <label
-                      key={v}
-                      className={cn(
-                        'flex cursor-pointer flex-col rounded-2xl border-2 bg-white/80 p-4 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold',
-                        payment === v ? 'border-saffron bg-orange-50/60' : 'border-line hover:border-gold',
-                      )}
-                    >
-                      <input type="radio" name="payment" className="sr-only" checked={payment === v} onChange={() => setPayment(v)} />
-                      <span className="font-semibold text-sandalwood">{title}</span>
-                      <span className="text-sm text-sandalwood-soft">{sub}</span>
-                    </label>
-                  ))}
-                </div>
+                  <div className="grid gap-3 sm:grid-cols-2" data-testid="payment-split">
+                    <div className="rounded-2xl border-2 border-saffron bg-orange-50/60 p-4">
+                      <p className="text-sm font-semibold text-sandalwood">{t.commission.payNowTitle}</p>
+                      <p className="mt-0.5 text-2xl font-bold text-saffron-dark">{formatINR(quote.payNow)}</p>
+                      <p className="text-xs text-sandalwood-soft">
+                        {fmt(quote.samagri > 0 ? t.commission.payNowKit : t.commission.payNowNoKit, { pct: settings.commission_percent })}
+                        {quote.discount > 0 ? t.commission.minusOffer : ''}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border-2 border-line bg-white/80 p-4">
+                      <p className="text-sm font-semibold text-sandalwood">{t.commission.payPandit}</p>
+                      <p className="mt-0.5 text-2xl font-bold text-sandalwood">{formatINR(quote.payPanditDirect)}</p>
+                      <p className="text-xs text-sandalwood-soft">{t.commission.payPanditSub}</p>
+                    </div>
+                    <p className="text-sm text-sandalwood-soft sm:col-span-2">
+                      {fmt(t.commission.explain, {
+                        pct: settings.commission_percent,
+                        kit: quote.samagri > 0 ? t.commission.explainKit : '',
+                        amount: formatINR(quote.payPanditDirect),
+                      })}
+                    </p>
+                  </div>
                 )}
               </div>
             </section>
@@ -841,7 +838,7 @@ export function BookingWizard({
               {!created && <LegalAgree />}
               {created && (
                 <Alert tone="success" title={fmt(b.created, { code: created.booking_code })}>
-                  {created.payment_option === 'ADVANCE' && created.advance_amount > 0 ? b.createdAdvance : b.redirecting}
+                  {created.advance_amount > 0 && created.payment_status === 'UNPAID' ? fmt(t.commission.createdPay, { amount: formatINR(created.advance_amount) }) : b.redirecting}
                 </Alert>
               )}
             </section>
@@ -861,17 +858,15 @@ export function BookingWizard({
                 {submitting ? (
                   <Spinner label={b.booking} />
                 ) : created ? (
-                  created.payment_option === 'ADVANCE' && created.advance_amount > 0 ? (
-                    fmt(b.payAdvanceBtn, { amount: formatINR(created.advance_amount) })
+                  created.advance_amount > 0 && created.payment_status === 'UNPAID' ? (
+                    fmt(t.commission.payBtn, { amount: formatINR(created.advance_amount) })
                   ) : (
                     b.viewBooking
                   )
                 ) : free ? (
-                  t.offers.confirmFree
-                ) : payment === 'ADVANCE' ? (
-                  fmt(b.confirmPay, { amount: formatINR(quote.advance) })
+                  t.commission.confirmFree
                 ) : (
-                  b.confirm
+                  fmt(t.commission.confirmPay, { amount: formatINR(quote.payNow) })
                 )}
               </button>
             )}
@@ -888,8 +883,7 @@ export function BookingWizard({
                 <span className="block font-semibold">{slot.label}</span>
               </p>
             )}
-            <PriceBreakdown quote={quote} showPayment={!free} offerLabel={offer.preview?.code ?? null} className="mt-4" />
-            {free && <p className="mt-3 rounded-xl bg-green-50 px-3 py-2 text-xs text-green-900">{t.offers.free}</p>}
+            <PriceBreakdown quote={quote} commissionPercent={settings.commission_percent} showPayment offerLabel={offer.preview?.code ?? null} className="mt-4" />
             {pooja.price_varies && <p className="mt-3 text-xs text-muted">{fmt(b.priceVaries, { amount: formatINR(pooja.base_dakshina) })}</p>}
           </div>
         </aside>

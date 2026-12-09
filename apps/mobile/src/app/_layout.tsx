@@ -105,6 +105,11 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
         <Stack.Protected guard={signedIn && role === 'PRIEST'}>
           <Stack.Screen name="(priest)" options={{ animation: 'fade' }} />
         </Stack.Protected>
+        <Stack.Protected guard={signedIn && !!role}>
+          <Stack.Screen name="support/index" />
+          <Stack.Screen name="support/new" />
+          <Stack.Screen name="support/[id]" />
+        </Stack.Protected>
         <Stack.Screen name="auth/callback" options={{ animation: 'none' }} />
         <Stack.Screen name="payment-complete" options={{ animation: 'none' }} />
         <Stack.Screen name="delete-account" />

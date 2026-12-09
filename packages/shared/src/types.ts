@@ -170,6 +170,8 @@ export interface PlatformSettings {
   min_advance: number;
   delivery_fee: number;
   free_delivery_min: number;
+  /** Yagnika's commission: % of the dakshina paid online at booking */
+  commission_percent: number;
   /** Home-page banner text per language */
   announcement: Partial<Record<Locale, string>>;
   announcement_active: boolean;
@@ -272,6 +274,10 @@ export interface Booking {
   /** Code typed by the devotee (null for automatic offers) */
   coupon_code: string | null;
   offer_id: string | null;
+  /** Yagnika's commission (% of dakshina, paid online at booking); null = older booking made before the commission model */
+  commission_amount: number | null;
+  /** What the devotee pays the Pandit directly after the pooja (dakshina − commission); null for older bookings */
+  direct_balance: number | null;
   /** dakshina + samagri + platform fee − discount */
   total_amount: number;
   payment_option: PaymentOption;
@@ -327,6 +333,9 @@ export interface Lead {
   distance_km: number;
   is_direct_request: boolean;
   created_at: string;
+  commission_amount: number | null;
+  /** What the Pandit collects from the devotee directly */
+  direct_balance: number | null;
 }
 
 /** RPC `start_ritual` */
@@ -602,9 +611,11 @@ export interface OfferPreview {
   auto_applied?: boolean;
   /** ₹ off */
   discount: number;
-  /** Booking total / Samagri items subtotal before the discount */
+  /** Bookings: Yagnika's online part before the discount (commission + kit + fee). Samagri orders: items subtotal */
   order_amount: number;
-  /** Booking previews only: order_amount − discount */
+  /** Booking previews only: what is paid online now (order_amount − discount) */
+  pay_now?: number;
+  /** Booking previews only: everything the devotee pays incl. the direct balance to the Pandit, after the discount */
   total?: number;
 }
 
@@ -767,3 +778,60 @@ export interface AdminSecurity {
 }
 /** Reasons `my_account_deletion_blockers()` / the delete-account function return */
 export type AccountDeletionBlocker = 'ADMIN_ACCOUNT' | 'ACTIVE_BOOKINGS' | 'ACTIVE_ORDERS' | 'REFUND_DUE' | 'PAYOUT_DUE';
+/** Pandit KYC & payout account (own row + admin only). Full Aadhaar numbers are never stored. */
+export interface PriestKyc {
+  priest_id: string;
+  aadhaar_last4: string;
+  /** Masked Aadhaar document in the priest-documents bucket ("<uid>/…") */
+  aadhaar_doc_path: string;
+  account_holder_name: string | null;
+  account_number: string | null;
+  ifsc: string | null;
+  bank_name: string | null;
+  upi_id: string | null;
+  /** When the bank / UPI details last changed (check before paying) */
+  payout_changed_at: string;
+  updated_at: string;
+}
+
+/** The Pandit's live position while a booking is "On the way" (realtime) */
+export interface BookingLiveLocation {
+  booking_id: string;
+  priest_id: string;
+  lat: number;
+  lng: number;
+  accuracy_m: number | null;
+  heading: number | null;
+  speed_mps: number | null;
+  updated_at: string;
+}
+// -------------------------------------------------------------------------------------
+// Help & support chat (user ↔ Yagnika admins)
+// -------------------------------------------------------------------------------------
+export type SupportStatus = 'OPEN' | 'CLOSED';
+
+export interface SupportThread {
+  id: string;
+  user_id: string;
+  subject: string;
+  booking_id: string | null;
+  samagri_order_id: string | null;
+  status: SupportStatus;
+  last_message_at: string;
+  last_message_by: 'USER' | 'ADMIN';
+  user_last_read_at: string;
+  admin_last_read_at: string | null;
+  closed_at: string | null;
+  closed_by: string | null;
+  created_at: string;
+}
+
+export interface SupportMessage {
+  id: number;
+  thread_id: string;
+  sender_id: string | null;
+  /** true = written by the Yagnika team */
+  from_admin: boolean;
+  body: string;
+  created_at: string;
+}

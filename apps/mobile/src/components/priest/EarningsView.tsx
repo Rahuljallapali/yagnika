@@ -11,7 +11,8 @@ import { EmptyState, ErrorView, LoadingView } from '../ui/States';
 import { Caption, Overline } from '../ui/Text';
 import { useAsync } from '@/hooks/useAsync';
 import { formatDateL, formatDateTimeL } from '@/i18n/format';
-import { fetchMyBalance, fetchMyPayouts, fetchPriestJobs } from '@/lib/api';
+import { useSettings } from '@/hooks/useCatalog';
+import { fetchMyBalance, fetchMyPayouts, fetchPriestJobs, priestEarning } from '@/lib/api';
 import { colors } from '@/lib/theme';
 import { useI18n } from '@/providers/I18nProvider';
 
@@ -33,6 +34,8 @@ function Tile({ label, value, hint }: { label: string; value: string; hint?: str
 export function EarningsView({ priestId, readOnly = false }: { priestId: string; readOnly?: boolean }) {
   const { t, fmt, locale } = useI18n();
   const E = t.earnings;
+  const settings = useSettings();
+  const pct = settings.data?.commission_percent ?? 20;
   const data = useAsync(async () => {
     const [balance, payouts, jobs] = await Promise.all([fetchMyBalance(), fetchMyPayouts(priestId), fetchPriestJobs(priestId)]);
     return { balance, payouts, jobs };
@@ -48,7 +51,7 @@ export function EarningsView({ priestId, readOnly = false }: { priestId: string;
   const month = useMemo(() => {
     const prefix = todayIST().slice(0, 7);
     const done = (data.data?.jobs ?? []).filter((b) => b.status === 'COMPLETED' && todayIST(new Date(b.completed_at ?? b.scheduled_start)).startsWith(prefix));
-    return { amount: done.reduce((n, b) => n + b.dakshina_amount + b.tip_amount, 0), count: done.length };
+    return { amount: done.reduce((n, b) => n + priestEarning(b), 0), count: done.length };
   }, [data.data]);
 
   if (data.loading) return <LoadingView />;
@@ -95,6 +98,12 @@ export function EarningsView({ priestId, readOnly = false }: { priestId: string;
           <Text className="font-body text-[13px] leading-5 text-sandalwood">{E.explainPositive}</Text>
           <Text className="font-body text-[13px] leading-5 text-sandalwood">{E.explainNegative}</Text>
         </View>
+      </View>
+
+      <View className="mb-4 rounded-xl border border-saffron/40 bg-white px-4 py-3">
+        <Text className="font-body-bold text-[13px] text-sandalwood">{t.commission.earningsTitle}</Text>
+        <Text className="mt-1 font-body text-[13px] leading-5 text-sandalwood">{fmt(t.commission.earningsText, { pct, rest: 100 - pct })}</Text>
+        <Caption className="mt-1">{t.commission.earningsLegacy}</Caption>
       </View>
 
       {!readOnly ? (

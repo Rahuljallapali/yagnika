@@ -7,6 +7,7 @@ import type {
   AssignmentMode,
   Booking,
   BookingContact,
+  BookingLiveLocation,
   BookingOtp,
   BookingStatus,
   CancellationPreview,
@@ -25,6 +26,7 @@ import type {
   PoojaSamagri,
   Priest,
   PriestBalance,
+  PriestKyc,
   PriestPayout,
   PriestPublic,
   Profile,
@@ -35,6 +37,8 @@ import type {
   SamagriOrder,
   SamagriOrderItem,
   StartRitualResult,
+  SupportMessage,
+  SupportThread,
   Translations,
   UserRole,
 } from '@yagnika/shared';
@@ -554,12 +558,20 @@ export interface BookingTotals {
 
 /** Sums over every booking matching the filters (not just the loaded page). */
 export async function fetchBookingTotals(userId: string, statuses: BookingStatus[], f: HistoryFilter): Promise<BookingTotals> {
-  const base = supabase.from('bookings').select('amount_paid, tip_amount, discount_amount').eq('user_id', userId).in('status', statuses);
+  const base = supabase
+    .from('bookings')
+    .select('status, amount_paid, total_amount, tip_amount, discount_amount, commission_amount')
+    .eq('user_id', userId)
+    .in('status', statuses);
   const q = applyFilter(base, f, 'scheduled_start', 'booking_code');
   if (!q) return { count: 0, spent: 0, tips: 0, saved: 0 };
-  const rows = unwrap<{ amount_paid: number; tip_amount: number; discount_amount: number }[]>(await q.limit(1000));
+  type Row = { status: BookingStatus; amount_paid: number; total_amount: number; tip_amount: number; discount_amount: number; commission_amount: number | null };
+  const rows = unwrap<Row[]>(await q.limit(1000));
+  // Commission bookings: the rest of the Dakshina was paid to the Pandit directly, so a completed
+  // one cost its full total even when the Pandit didn't mark the cash in the app.
+  const paid = (r: Row) => (r.commission_amount != null && r.status === 'COMPLETED' ? Math.max(r.amount_paid, r.total_amount) : r.amount_paid);
   return rows.reduce(
-    (t, r) => ({ count: t.count + 1, spent: t.spent + r.amount_paid + r.tip_amount, tips: t.tips + r.tip_amount, saved: t.saved + r.discount_amount }),
+    (t, r) => ({ count: t.count + 1, spent: t.spent + paid(r) + r.tip_amount, tips: t.tips + r.tip_amount, saved: t.saved + r.discount_amount }),
     { count: 0, spent: 0, tips: 0, saved: 0 },
   );
 }
@@ -820,7 +832,7 @@ export async function fetchPriestJobs(priestId: string): Promise<BookingWithPooj
 // Priest history & reviews
 // ------------------------------------------------------------------------------------------
 /** Pandit-safe columns: no discount, coupon, offer or devotee total. */
-const PRIEST_HISTORY_COLUMNS = `id, booking_code, pooja_id, status, scheduled_start, scheduled_end, samagri_option, dakshina_amount, samagri_amount, tip_amount, payment_status, payment_option, locality, city, pincode, completed_at, cancelled_at, cancel_reason, ${POOJA_REF}`;
+const PRIEST_HISTORY_COLUMNS = `id, booking_code, pooja_id, status, scheduled_start, scheduled_end, samagri_option, dakshina_amount, samagri_amount, tip_amount, payment_status, payment_option, commission_amount, direct_balance, cancellation_fee, locality, city, pincode, completed_at, cancelled_at, cancel_reason, ${POOJA_REF}`;
 
 export type PriestHistoryRow = Pick<
   Booking,
@@ -836,6 +848,9 @@ export type PriestHistoryRow = Pick<
   | 'tip_amount'
   | 'payment_status'
   | 'payment_option'
+  | 'commission_amount'
+  | 'direct_balance'
+  | 'cancellation_fee'
   | 'locality'
   | 'city'
   | 'pincode'
@@ -851,18 +866,31 @@ export async function fetchPriestHistory(priestId: string, statuses: BookingStat
   return pageOf<PriestHistoryRow>(await q.order('scheduled_start', { ascending: false }).range(offset, offset + limit - 1), offset);
 }
 
-/** Month ("YYYY-MM" IST, by scheduled start) → dakshina + tips earned on completed poojas. */
+/**
+ * What the Pandit earned on one booking: the Dakshina (minus Yagnika's commission on commission
+ * bookings — that part was paid to Yagnika) plus tips; late-cancellation fees on cancelled ones.
+ */
+export const priestEarning = (r: Pick<Booking, 'status' | 'dakshina_amount' | 'tip_amount' | 'commission_amount' | 'cancellation_fee'>): number =>
+  r.status === 'COMPLETED' ? r.dakshina_amount - (r.commission_amount ?? 0) + r.tip_amount : r.status === 'CANCELLED' ? (r.cancellation_fee ?? 0) : 0;
+
+/** Month ("YYYY-MM" IST, by scheduled start) → what the Pandit earned (see priestEarning). */
 export async function fetchPriestMonthTotals(priestId: string, statuses: BookingStatus[], f: HistoryFilter): Promise<{ months: Record<string, number>; earned: number; count: number }> {
-  const base = supabase.from('bookings').select('scheduled_start, dakshina_amount, tip_amount, status').eq('priest_id', priestId).in('status', statuses);
+  const base = supabase
+    .from('bookings')
+    .select('scheduled_start, dakshina_amount, tip_amount, status, commission_amount, cancellation_fee')
+    .eq('priest_id', priestId)
+    .in('status', statuses);
   const q = applyFilter(base, f, 'scheduled_start', 'booking_code');
   if (!q) return { months: {}, earned: 0, count: 0 };
-  const rows = unwrap<{ scheduled_start: string; dakshina_amount: number; tip_amount: number; status: BookingStatus }[]>(await q.limit(1000));
+  const rows = unwrap<
+    { scheduled_start: string; dakshina_amount: number; tip_amount: number; status: BookingStatus; commission_amount: number | null; cancellation_fee: number }[]
+  >(await q.limit(1000));
   const months: Record<string, number> = {};
   let earned = 0;
   for (const r of rows) {
     const d = new Date(new Date(r.scheduled_start).getTime() + 330 * 60000);
     const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-    const amount = r.status === 'COMPLETED' ? r.dakshina_amount + r.tip_amount : 0;
+    const amount = priestEarning(r);
     months[key] = (months[key] ?? 0) + amount;
     earned += amount;
   }
@@ -902,4 +930,161 @@ export async function fetchMyReviews(priestId: string, offset: number, limit: nu
       .range(offset, offset + limit - 1),
     offset,
   );
+}
+
+// ------------------------------------------------------------------------------------------
+// Pandit KYC & payout account
+// ------------------------------------------------------------------------------------------
+export async function fetchMyKyc(priestId: string): Promise<PriestKyc | null> {
+  return unwrap<PriestKyc | null>(await supabase.from('priest_kyc').select('*').eq('priest_id', priestId).maybeSingle());
+}
+
+/** Uploads the masked Aadhaar to `priest-documents/<uid>/aadhaar-masked-<ts>.<ext>` (≤ 5 MB). */
+export async function uploadMaskedAadhaar(userId: string, file: { uri: string; name?: string | null; mimeType?: string | null }): Promise<string> {
+  const fromName = file.name?.split('.').pop()?.toLowerCase();
+  const fromMime = Object.entries(ID_PROOF_TYPES).find(([, m]) => m === file.mimeType)?.[0];
+  const ext = fromName && ID_PROOF_TYPES[fromName] ? fromName : (fromMime ?? 'jpg');
+  const response = await fetch(file.uri);
+  const buffer = await response.arrayBuffer();
+  if (buffer.byteLength > ID_PROOF_MAX_BYTES) throw new Error('ID_PROOF_TOO_LARGE');
+  const path = `${userId}/aadhaar-masked-${Date.now()}.${ext === 'jpeg' ? 'jpg' : ext}`;
+  const { error } = await supabase.storage.from('priest-documents').upload(path, buffer, { contentType: ID_PROOF_TYPES[ext], upsert: false });
+  if (error) throw error;
+  return path;
+}
+
+export interface KycInput {
+  aadhaarLast4: string;
+  aadhaarDocPath: string;
+  accountHolderName: string | null;
+  accountNumber: string | null;
+  ifsc: string | null;
+  bankName: string | null;
+  upiId: string | null;
+}
+
+export async function upsertMyKyc(i: KycInput): Promise<PriestKyc> {
+  return unwrap<PriestKyc>(
+    await supabase.rpc('upsert_my_priest_kyc', {
+      p_aadhaar_last4: i.aadhaarLast4,
+      p_aadhaar_doc_path: i.aadhaarDocPath,
+      p_account_holder_name: i.accountHolderName,
+      p_account_number: i.accountNumber,
+      p_ifsc: i.ifsc,
+      p_bank_name: i.bankName,
+      p_upi_id: i.upiId,
+    }),
+  );
+}
+
+export interface IfscInfo {
+  bank: string;
+  branch: string;
+  city: string | null;
+}
+
+/** Bank / branch for an IFSC from Razorpay's free IFSC API; null when the code doesn't exist. */
+export async function lookupIfsc(ifsc: string): Promise<IfscInfo | null> {
+  const res = await fetch(`https://ifsc.razorpay.com/${encodeURIComponent(ifsc)}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`IFSC_LOOKUP_${res.status}`);
+  const j = (await res.json()) as { BANK?: string; BRANCH?: string; CITY?: string };
+  return j.BANK ? { bank: j.BANK, branch: j.BRANCH ?? '', city: j.CITY ?? null } : null;
+}
+
+// ------------------------------------------------------------------------------------------
+// Live location while the Pandit is "On the way"
+// ------------------------------------------------------------------------------------------
+/** The devotee's pin for their own booking (exact location, from booking_private). */
+export async function fetchBookingPin(bookingId: string): Promise<{ lat: number; lng: number } | null> {
+  const row = unwrap<{ lat: number; lng: number } | null>(await supabase.from('booking_private').select('lat, lng').eq('booking_id', bookingId).maybeSingle());
+  return row && Number.isFinite(num(row.lat)) && !(num(row.lat) === 0 && num(row.lng) === 0) ? { lat: num(row.lat), lng: num(row.lng) } : null;
+}
+
+export async function fetchLiveLocation(bookingId: string): Promise<BookingLiveLocation | null> {
+  const row = unwrap<BookingLiveLocation | null>(await supabase.from('booking_live_locations').select('*').eq('booking_id', bookingId).maybeSingle());
+  return row ? { ...row, lat: num(row.lat), lng: num(row.lng) } : null;
+}
+
+/** Pandit only, while PRIEST_EN_ROUTE; the server keeps at most one point per 4 s. */
+export async function updateMyLiveLocation(
+  bookingId: string,
+  p: { lat: number; lng: number; accuracy: number | null; heading: number | null; speed: number | null },
+): Promise<string> {
+  return unwrap<string>(
+    await supabase.rpc('update_my_live_location', {
+      p_booking_id: bookingId,
+      p_lat: p.lat,
+      p_lng: p.lng,
+      p_accuracy: p.accuracy,
+      p_heading: p.heading,
+      p_speed: p.speed,
+    }),
+  );
+}
+
+// ------------------------------------------------------------------------------------------
+// Help & support chat (user ↔ Yagnika team)
+// ------------------------------------------------------------------------------------------
+export type SupportThreadRow = SupportThread & {
+  bookings: { booking_code: string } | null;
+  samagri_orders: { order_code: string } | null;
+};
+
+const SUPPORT_THREAD_SELECT = '*, bookings(booking_code), samagri_orders(order_code)';
+
+export async function fetchSupportThreads(userId: string): Promise<SupportThreadRow[]> {
+  return unwrap<SupportThreadRow[]>(
+    await supabase.from('support_threads').select(SUPPORT_THREAD_SELECT).eq('user_id', userId).order('last_message_at', { ascending: false }).limit(100),
+  );
+}
+
+export async function fetchSupportThread(id: string): Promise<SupportThreadRow | null> {
+  return unwrap<SupportThreadRow | null>(await supabase.from('support_threads').select(SUPPORT_THREAD_SELECT).eq('id', id).maybeSingle());
+}
+
+export async function fetchSupportMessages(threadId: string): Promise<SupportMessage[]> {
+  return unwrap<SupportMessage[]>(
+    await supabase.from('support_messages').select('*').eq('thread_id', threadId).order('created_at', { ascending: true }).limit(500),
+  );
+}
+
+export async function startSupportThread(i: { subject: string; body: string; bookingId: string | null; orderId: string | null }): Promise<SupportThread> {
+  return unwrap<SupportThread>(
+    await supabase.rpc('start_support_thread', { p_subject: i.subject, p_body: i.body, p_booking_id: i.bookingId, p_order_id: i.orderId }),
+  );
+}
+
+export async function sendSupportMessage(threadId: string, body: string): Promise<SupportMessage> {
+  return unwrap<SupportMessage>(await supabase.rpc('send_support_message', { p_thread_id: threadId, p_body: body }));
+}
+
+export async function markSupportRead(threadId: string): Promise<void> {
+  unwrap(await supabase.rpc('mark_support_read', { p_thread_id: threadId }));
+}
+
+export async function fetchSupportUnread(): Promise<number> {
+  return num(unwrap<number | null>(await supabase.rpc('support_unread_count')));
+}
+
+/** Recent bookings / orders the user can attach to a new support conversation. */
+export async function fetchSupportTopics(userId: string, asPriest: boolean): Promise<{
+  bookings: { id: string; booking_code: string; scheduled_start: string; poojas: Pick<Pooja, 'name' | 'translations'> | null }[];
+  orders: { id: string; order_code: string; created_at: string }[];
+}> {
+  const [bookings, orders] = await Promise.all([
+    supabase
+      .from('bookings')
+      .select('id, booking_code, scheduled_start, poojas(name, translations)')
+      .eq(asPriest ? 'priest_id' : 'user_id', userId)
+      .order('scheduled_start', { ascending: false })
+      .limit(20),
+    asPriest
+      ? Promise.resolve({ data: [], error: null })
+      : supabase.from('samagri_orders').select('id, order_code, created_at').eq('user_id', userId).eq('fulfilment', 'DELIVERY').order('created_at', { ascending: false }).limit(20),
+  ]);
+  return {
+    bookings: unwrap(bookings) ?? [],
+    orders: unwrap(orders) ?? [],
+  };
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { LiveTrackMap } from '@/components/live/LiveTrackMap';
 import { notFound } from 'next/navigation';
 import { Ban, ChevronLeft, ExternalLink, MapPin, Navigation, Phone, Star } from 'lucide-react';
 import {
@@ -162,6 +163,10 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
             requestedName={b.requested?.full_name ?? null}
           />
 
+          {b.status === 'PRIEST_EN_ROUTE' && b.priest && (
+            <LiveTrackMap bookingId={b.id} panditName={b.priest.full_name} avatarUrl={b.priest.profiles?.avatar_url ?? null} />
+          )}
+
           <section className="card px-5 py-5" aria-labelledby="det-h">
             <h2 id="det-h" className="text-base font-bold">
               Details
@@ -176,7 +181,14 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
                   ],
                   ['Assignment', b.assignment_mode === 'AUTO' ? 'Auto-match' : 'Devotee chose a Pandit'],
                   ['Samagri', SAMAGRI_OPTION_LABEL[b.samagri_option]],
-                  ['Payment option', b.payment_option === 'ADVANCE' ? `Advance ${formatINR(b.advance_amount)}` : 'Pay after pooja'],
+                  [
+                    'Payment model',
+                    b.commission_amount != null
+                      ? `Commission: ${formatINR(b.advance_amount)} online + ${formatINR(b.direct_balance ?? 0)} to the Pandit directly`
+                      : b.payment_option === 'ADVANCE'
+                        ? `Older booking · advance ${formatINR(b.advance_amount)}`
+                        : 'Older booking · pay after pooja',
+                  ],
                   ['Booked', formatDateTimeIST(b.created_at)],
                 ] as const
               ).map(([k, v]) => (
@@ -338,14 +350,25 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
                 </div>
               )}
               {(
-                [
-                  ['Dakshina', b.dakshina_amount],
-                  ['Samagri', b.samagri_amount],
-                  ['Platform fee', b.platform_fee],
-                  ['Total', b.total_amount],
-                  ['Paid', b.amount_paid],
-                  ['Tips', b.tip_amount],
-                ] as const
+                (b.commission_amount != null
+                  ? [
+                      ['Dakshina', b.dakshina_amount],
+                      ['Samagri', b.samagri_amount],
+                      ...(b.platform_fee > 0 ? [['Platform fee', b.platform_fee] as const] : []),
+                      ['Total', b.total_amount],
+                      ['Commission (Yagnika)', b.commission_amount],
+                      [b.payment_status === 'UNPAID' ? 'Online part (unpaid)' : 'Paid online', b.advance_amount],
+                      [b.payment_status === 'PAID' ? 'Paid to Pandit directly ✓' : 'To Pandit directly', b.direct_balance ?? 0],
+                      ['Tips', b.tip_amount],
+                    ]
+                  : [
+                      ['Dakshina', b.dakshina_amount],
+                      ['Samagri', b.samagri_amount],
+                      ['Platform fee', b.platform_fee],
+                      ['Total', b.total_amount],
+                      ['Paid', b.amount_paid],
+                      ['Tips', b.tip_amount],
+                    ]) as (readonly [string, number])[]
               ).map(([k, v]) => (
                 <div
                   key={k}
@@ -359,7 +382,7 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
                   <dd className="font-semibold">{formatINR(v)}</dd>
                 </div>
               ))}
-              {b.status !== 'CANCELLED' && due > 0 && (
+              {b.commission_amount == null && b.status !== 'CANCELLED' && due > 0 && (
                 <div className="order-3 flex justify-between text-saffron-dark">
                   <dt>Balance due</dt>
                   <dd className="font-semibold">{formatINR(due)}</dd>

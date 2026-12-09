@@ -118,7 +118,15 @@ export const RPC_ERROR_MESSAGES: Record<string, string> = {
   REVIEW_NOT_FOUND: 'Review not found.',
   INVALID_QUANTITY: 'Please enter a valid quantity.',
   INVALID_PAYOUT: 'Please enter a valid payout amount.',
-  ACCOUNT_DELETE_BLOCKED: 'Your account can’t be deleted yet — please finish or cancel what is still open first.',
+  SUPPORT_LIMIT: 'You already have 5 open conversations with support. Please continue in one of them.',
+  KYC_REQUIRED: 'The Pandit must complete KYC (masked Aadhaar and payout account) before approval.',
+  INVALID_AADHAAR: 'Enter only the last 4 digits of the Aadhaar number and upload the masked Aadhaar.',
+  INVALID_ACCOUNT: 'Please enter a valid bank account number (9–18 digits) with the account holder name.',
+  INVALID_IFSC: 'Please enter a valid IFSC code (e.g. SBIN0001234).',
+  INVALID_UPI: 'Please enter a valid UPI ID (e.g. name@okaxis).',
+  PAYOUT_ACCOUNT_REQUIRED: 'Add a bank account or a UPI ID so Yagnika can pay you.',
+  LOCATION_NOT_ALLOWED: 'Live location is shared only while you are on the way to a booking.',
+  PAY_PANDIT_DIRECTLY: 'The remaining dakshina is paid to the Pandit directly after the pooja.',  ACCOUNT_DELETE_BLOCKED: 'Your account can’t be deleted yet — please finish or cancel what is still open first.',
   DELETE_FAILED: 'We couldn’t delete your account right now. Please try again or contact support.',
   MFA_REQUIRED: 'Please complete the authenticator-app step to use admin features.',
   INVALID_REFUND: 'That refund amount is not valid — it cannot be more than what is due.',
@@ -150,4 +158,19 @@ export function friendlyError(err: unknown): string {
         : 'Something went wrong';
   const code = Object.keys(RPC_ERROR_MESSAGES).find((k) => raw.includes(k));
   return code ? RPC_ERROR_MESSAGES[code] : raw;
+}
+
+/** Hours after the scheduled end that the devotee ↔ Pandit chat stays open if nobody marked it complete. */
+export const CHAT_GRACE_HOURS = 12;
+
+/**
+ * Mirrors SQL `booking_chat_open()`: chat is open once a Pandit has accepted, until the pooja is
+ * completed or cancelled, or CHAT_GRACE_HOURS after the scheduled end. (The database enforces it.)
+ */
+export function bookingChatOpen(
+  b: { priest_id: string | null; status: string; scheduled_end: string },
+  now: Date = new Date(),
+): boolean {
+  if (!b.priest_id || !['ACCEPTED', 'PRIEST_EN_ROUTE', 'IN_PROGRESS'].includes(b.status)) return false;
+  return now.getTime() < new Date(b.scheduled_end).getTime() + CHAT_GRACE_HOURS * 3600_000;
 }

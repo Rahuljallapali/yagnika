@@ -28,6 +28,9 @@ export const ACTION_LABEL: Record<string, string> = {
   'user.unblock': 'Unblocked a user',
   'user.role': 'Changed a user’s role',
   'user.self_delete': 'User deleted their own account',
+  'priest.payout_account_changed': 'Pandit changed their payout account',
+  'support.close': 'Closed a support conversation',
+  'support.reopen': 'Reopened a support conversation',
   'stock.adjust': 'Adjusted stock',
   'stock.set': 'Stock count',
   'payout.record': 'Recorded a payout',
@@ -121,6 +124,8 @@ export function entityHref(entity: string, id: string | null): string | null {
       return `/admin/reviews?id=${id}`;
     case 'offer':
       return '/admin/offers';
+    case 'support':
+      return `/admin/support/${id}`;
     default:
       return null;
   }

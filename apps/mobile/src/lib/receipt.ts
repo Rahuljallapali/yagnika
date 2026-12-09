@@ -128,12 +128,24 @@ export function bookingReceiptHtml(d: BookingReceiptData, locale: Locale, busine
   const rows: { label: string; value: string; cls?: string }[] = [
     { label: R.dakshina, value: formatINR(b.dakshina_amount) },
     { label: R.samagri, value: b.samagri_amount ? formatINR(b.samagri_amount) : t.price.arrangedByYou },
-    { label: R.platformFee, value: formatINR(b.platform_fee) },
   ];
+  if (b.platform_fee > 0) rows.push({ label: R.platformFee, value: formatINR(b.platform_fee) });
   if (b.discount_amount > 0) rows.push({ label: `${R.discount}${b.coupon_code ? ` (${b.coupon_code})` : ''}`, value: `−${formatINR(b.discount_amount)}`, cls: 'good' });
+  const line = (label: string, value: string, cls = '') => `<tr class="line ${cls}"><td>${esc(label)}</td><td class="num">${esc(value)}</td></tr>`;
+  const C = t.commission;
+  const direct = b.direct_balance ?? 0;
+  // Commission bookings: the online part (commission + kit + fee − offer) and the Dakshina balance
+  // paid to the Pandit directly are shown separately; legacy bookings keep paid / balance due.
+  const paidLines =
+    b.commission_amount != null
+      ? [
+          line(b.payment_status === 'UNPAID' ? C.payNow : C.paidOnline, formatINR(b.payment_status === 'UNPAID' ? b.advance_amount : Math.min(b.amount_paid, b.advance_amount))),
+          `<tr><td colspan="2" class="muted">${esc(C.commissionPaid)}: ${esc(formatINR(b.commission_amount))}</td></tr>`,
+          b.status !== 'CANCELLED' && direct > 0 ? line(b.payment_status === 'PAID' ? C.paidToPandit : C.payPandit, formatINR(direct)) : '',
+        ].join('')
+      : [line(R.paid, formatINR(b.amount_paid)), b.status !== 'CANCELLED' && due > 0 ? line(R.balance, formatINR(due)) : ''].join('');
   const after = [
-    `<tr class="line"><td>${esc(R.paid)}</td><td class="num">${esc(formatINR(b.amount_paid))}</td></tr>`,
-    b.status !== 'CANCELLED' && due > 0 ? `<tr class="line"><td>${esc(R.balance)}</td><td class="num">${esc(formatINR(due))}</td></tr>` : '',
+    paidLines,
     b.cancellation_fee > 0 ? `<tr class="line"><td>${esc(t.cancelApp.fee)}</td><td class="num">${esc(formatINR(b.cancellation_fee))}</td></tr>` : '',
     b.tip_amount > 0 ? `<tr class="line"><td>${esc(R.tips)}</td><td class="num">${esc(formatINR(b.tip_amount))}</td></tr>` : '',
   ].join('');

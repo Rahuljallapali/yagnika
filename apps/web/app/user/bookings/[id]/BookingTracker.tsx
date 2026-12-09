@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, Gift, IndianRupee, KeyRound, MapPin, MessageSquare, ReceiptText, RefreshCw, ShieldCheck, Star, XCircle } from 'lucide-react';
+import { CalendarDays, Gift, IndianRupee, KeyRound, MapPin, MessageSquare, ReceiptText, RefreshCw, ShieldCheck, Star, XCircle, LifeBuoy } from 'lucide-react';
 import {
   BOOKING_STATUS_META_I18N,
   contactUnlocked,
@@ -19,6 +19,8 @@ import {
   type PriestPublic,
   type Review,
 } from '@yagnika/shared';
+import { paymentSplit } from '@/lib/payment-split';
+import { LiveTrackMap } from '@/components/live/LiveTrackMap';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/client';
@@ -107,14 +109,16 @@ export function BookingTracker({
     setNotice({ tone: 'success', text: tr.regenerated });
   }, [booking.id, supabase, errText, tr.regenerated]);
 
+  const split = paymentSplit(booking);
   const due = booking.total_amount - booking.amount_paid;
-  const needsAdvance = booking.payment_option === 'ADVANCE' && booking.payment_status === 'UNPAID' && status === 'PENDING';
-  const canPayBalance = contactUnlocked(status) && due > 0 && !needsAdvance;
+  const needsAdvance = booking.payment_option === 'ADVANCE' && booking.payment_status === 'UNPAID' && status === 'PENDING' && booking.advance_amount > 0;
+  // Commission bookings: the balance goes to the Pandit directly — never an online "pay balance".
+  const canPayBalance = !split.commission && contactUnlocked(status) && due > 0 && !needsAdvance;
   const showOtp = otp && (status === 'PENDING' || status === 'ACCEPTED' || status === 'PRIEST_EN_ROUTE');
 
   const chat = booking.priest_id ? (
     <div id="chat" className="scroll-mt-24">
-      <Chat bookingId={booking.id} meId={meId} counterpartName={priest?.full_name ?? tr.panditji} canSend={unlocked} lockedReason={tr.chatClosed} />
+      <Chat bookingId={booking.id} meId={meId} counterpartName={priest?.full_name ?? tr.panditji} canSend={unlocked} lockedReason={tr.chatClosed} booking={booking} />
     </div>
   ) : (
     status !== 'CANCELLED' && (
@@ -165,8 +169,8 @@ export function BookingTracker({
           <section className="card-arch px-5 pt-7 pb-6" aria-label={t.stepper.progress}>
             <StatusStepper booking={booking} />
             {needsAdvance && (
-              <Alert tone="warning" title={tr.advancePending} className="mt-5">
-                {fmt(tr.advancePendingText, { amount: formatINR(booking.advance_amount) })}
+              <Alert tone="warning" title={split.commission ? t.commission.onlinePending : tr.advancePending} className="mt-5">
+                {fmt(split.commission ? t.commission.onlinePendingText : tr.advancePendingText, { amount: formatINR(booking.advance_amount) })}
                 <div className="mt-3">
                   <button
                     type="button"
@@ -174,12 +178,16 @@ export function BookingTracker({
                     disabled={razorpay.busy}
                     onClick={() => razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: booking.id })}
                   >
-                    <IndianRupee className="h-4 w-4" aria-hidden /> {fmt(tr.payAdvance, { amount: formatINR(booking.advance_amount) })}
+                    <IndianRupee className="h-4 w-4" aria-hidden /> {fmt(split.commission ? t.commission.payBtn : tr.payAdvance, { amount: formatINR(booking.advance_amount) })}
                   </button>
                 </div>
               </Alert>
             )}
           </section>
+
+          {status === 'PRIEST_EN_ROUTE' && (
+            <LiveTrackMap bookingId={booking.id} panditName={priest?.full_name ?? tr.panditji} avatarUrl={priest?.avatar_url ?? null} />
+          )}
 
           {showOtp && (
             <section className="card relative overflow-hidden px-5 py-5" aria-labelledby="otp-h">
@@ -273,21 +281,33 @@ export function BookingTracker({
                 {tr.payment}
               </h2>
               <StatusBadge tone={booking.payment_status === 'PAID' ? 'done' : booking.payment_status === 'ADVANCE_PAID' ? 'active' : 'waiting'}>
-                {PAYMENT_STATUS_LABEL_I18N[locale][booking.payment_status]}
+                {split.commission && booking.payment_status === 'ADVANCE_PAID' ? t.commission.paidOnline : PAYMENT_STATUS_LABEL_I18N[locale][booking.payment_status]}
               </StatusBadge>
             </div>
             <dl className="mt-3 space-y-1.5 text-sm">
               <Row k={t.price.dakshina} v={formatINR(booking.dakshina_amount)} />
               <Row k={t.booking.samagri} v={booking.samagri_amount ? formatINR(booking.samagri_amount) : SAMAGRI_OPTION_LABEL_I18N[locale].SELF} />
-              <Row k={t.price.platformFee} v={formatINR(booking.platform_fee)} />
+              {(booking.platform_fee > 0 || !split.commission) && <Row k={t.price.platformFee} v={formatINR(booking.platform_fee)} />}
               {booking.discount_amount > 0 && (
                 <Row k={booking.coupon_code ? `${t.offers.discountLine} (${booking.coupon_code})` : t.offers.discountLine} v={`−${formatINR(booking.discount_amount)}`} tone="success" />
               )}
               <Row k={t.common.total} v={formatINR(booking.total_amount)} strong />
-              <Row k={tr.paid} v={formatINR(booking.amount_paid)} />
+              {split.commission ? (
+                <>
+                  <Row k={split.onlinePaid ? t.commission.paidOnline : t.commission.dueOnline} v={formatINR(split.online)} />
+                  {status !== 'CANCELLED' && <Row k={split.directSettled ? t.commission.toPanditSettled : t.commission.toPandit} v={formatINR(split.direct)} strong={!split.directSettled} tone={split.directSettled ? 'success' : undefined} />}
+                </>
+              ) : (
+                <Row k={tr.paid} v={formatINR(booking.amount_paid)} />
+              )}
               {booking.tip_amount > 0 && <Row k={tr.tip} v={formatINR(booking.tip_amount)} />}
-              {status !== 'CANCELLED' && due > 0 && <Row k={tr.balanceDue} v={formatINR(due)} strong />}
+              {!split.commission && status !== 'CANCELLED' && due > 0 && <Row k={tr.balanceDue} v={formatINR(due)} strong />}
             </dl>
+            {split.commission && status !== 'CANCELLED' && split.direct > 0 && (
+              <p className="mt-3 rounded-xl bg-sand/70 px-3 py-2 text-xs text-sandalwood-soft">
+                {fmt(split.directSettled ? t.commission.settledNote : t.commission.toPanditNote, { amount: formatINR(split.direct) })}
+              </p>
+            )}
             {canPayBalance && (
               <button
                 type="button"
@@ -313,6 +333,9 @@ export function BookingTracker({
             )}
             <Link href={`/user/bookings/${booking.id}/receipt`} className="btn-ghost btn-sm mt-3 w-full">
               <ReceiptText className="h-4 w-4" aria-hidden /> {t.history.receipt}
+            </Link>
+            <Link href={`/support?booking=${booking.id}`} className="btn-ghost btn-sm mt-1 w-full" data-testid="contact-support">
+              <LifeBuoy className="h-4 w-4" aria-hidden /> {t.support.contactBooking}
             </Link>
           </section>
 

@@ -64,7 +64,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
         soldOut={soldOutLines(rows, locale)}
         offers={offersFor(allOffers, 'BOOKING', pooja.id, nowMs())}
         catalog={catalog}
-        settings={{ platform_fee: settings.platform_fee, advance_percent: settings.advance_percent, min_advance: settings.min_advance }}
+        settings={{ platform_fee: settings.platform_fee, commission_percent: settings.commission_percent }}
         addresses={(addresses ?? []) as Address[]}
         defaults={{ name: profile.full_name ?? '', phone: profile.phone ?? '' }}
         initialSamagri={sp.samagri === 'KIT' && catalog.length > 0 ? 'KIT' : 'SELF'}

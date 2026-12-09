@@ -67,7 +67,7 @@ export default async function PriestJobsPage() {
             </div>
           ))}
         </dl>
-        <p className="mt-2 text-xs text-muted">{P.earningsNote}</p>
+        <p className="mt-2 text-xs text-muted">{t.commission.earningsNote}</p>
       </section>
 
       <section aria-labelledby="act-h" className="mt-10">

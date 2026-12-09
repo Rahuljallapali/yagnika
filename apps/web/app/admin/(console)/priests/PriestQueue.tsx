@@ -2,64 +2,26 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { BadgeCheck, CheckCircle2, ExternalLink, FileText, RotateCcw, ShieldAlert, XCircle } from 'lucide-react';
-import { formatDateTimeIST, friendlyError, VERIFICATION_LABEL, type Priest } from '@yagnika/shared';
+import { useState } from 'react';
+import { BadgeCheck, CheckCircle2, FileText, RotateCcw, ShieldAlert, XCircle } from 'lucide-react';
+import { formatDateTimeIST, friendlyError, VERIFICATION_LABEL, type Priest, type PriestKyc } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
 import { formatPhone } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Alert, EmptyState, Spinner, StatusBadge } from '@/components/ui/Feedback';
 import { PriestAvatar } from '@/components/priest/PriestCard';
 import { RefundPanel } from '../_ui/RefundPanel';
+import { DocumentViewer } from '../_ui/DocumentViewer';
+import { KycPanel, kycOf } from '../_ui/KycPanel';
 
 export interface AdminPriest {
   profiles: { email: string | null; avatar_url: string | null; is_blocked: boolean } | null;
+  priest_kyc?: PriestKyc | PriestKyc[] | null;
 }
 
 const statusTone = (s: Priest['verification_status']) => (s === 'APPROVED' ? 'done' : s === 'REJECTED' || s === 'SUSPENDED' ? 'cancelled' : 'waiting');
 
-/** Mounted with `key={path}`, so each document starts from a clean loading state. */
-export function DocumentViewer({ path }: { path: string }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const isPdf = path.toLowerCase().endsWith('.pdf');
-
-  useEffect(() => {
-    let cancelled = false;
-    createClient()
-      .storage.from('priest-documents')
-      .createSignedUrl(path, 600)
-      .then(({ data, error: err }) => {
-        if (cancelled) return;
-        if (err || !data) setError(err?.message ?? 'Could not open the document.');
-        else setUrl(data.signedUrl);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [path]);
-
-  if (error) return <Alert tone="error">{error}</Alert>;
-  if (!url)
-    return (
-      <p className="py-8 text-center text-sm text-muted">
-        <Spinner label="Opening document…" />
-      </p>
-    );
-  return (
-    <div>
-      {isPdf ? (
-        <iframe src={url} title="ID proof (PDF)" className="h-[60vh] w-full rounded-xl border border-line bg-white" />
-      ) : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="ID proof" className="max-h-[60vh] w-full rounded-xl border border-line bg-white object-contain" />
-      )}
-      <a href={url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-saffron hover:underline">
-        <ExternalLink className="h-3.5 w-3.5" aria-hidden /> Open in new tab (link valid 10 minutes)
-      </a>
-    </div>
-  );
-}
+export { DocumentViewer };
 
 export function PriestQueue({ priests }: { priests: (Priest & AdminPriest)[] }) {
   const router = useRouter();
@@ -144,6 +106,7 @@ export function PriestQueue({ priests }: { priests: (Priest & AdminPriest)[] }) 
               <th className="px-4 py-3">City</th>
               <th className="px-4 py-3">Fee</th>
               <th className="px-4 py-3">ID proof</th>
+              <th className="px-4 py-3">KYC</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3" />
             </tr>
@@ -169,6 +132,7 @@ export function PriestQueue({ priests }: { priests: (Priest & AdminPriest)[] }) 
                   <StatusBadge tone={p.is_verified_paid ? 'done' : 'waiting'}>{p.fee_waived ? 'Waived' : p.is_verified_paid ? 'Paid' : 'Unpaid'}</StatusBadge>
                 </td>
                 <td className="px-4 py-3">{p.id_proof_path ? <FileText className="h-4 w-4 text-success" aria-label="Uploaded" /> : <span className="text-xs text-danger">Missing</span>}</td>
+                <td className="px-4 py-3">{kycOf(p.priest_kyc) ? <StatusBadge tone="done">KYC ✓</StatusBadge> : <span className="badge bg-red-50 text-danger ring-1 ring-danger/30">KYC missing</span>}</td>
                 <td className="px-4 py-3">
                   <StatusBadge tone={statusTone(p.verification_status)}>{VERIFICATION_LABEL[p.verification_status]}</StatusBadge>
                 </td>
@@ -304,6 +268,10 @@ export function PriestQueue({ priests }: { priests: (Priest & AdminPriest)[] }) 
                   {error}
                 </Alert>
               )}
+            </div>
+            <div>
+              <h3 className="mb-2 text-sm font-bold tracking-widest text-gold-deep uppercase">KYC &amp; payout account</h3>
+              <KycPanel kyc={kycOf(selected.priest_kyc)} />
             </div>
             <div>
               <h3 className="mb-2 text-sm font-bold tracking-widest text-gold-deep uppercase">ID proof</h3>

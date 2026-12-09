@@ -227,8 +227,8 @@ export default function PoojaDetails() {
               {!hasItems ? <Caption className="mt-2 text-center">{t.pooja.tickToContinue}</Caption> : null}
               <View className="mt-4 border-t border-dashed border-line pt-3">
                 <Text className="mb-1 font-body-semibold text-[11px] uppercase tracking-wider text-gold-deep">{t.pooja.withPandit}</Text>
-                <PriceBreakdown quote={quote} />
-                <Caption className="mt-1">{fmt(t.poojaApp.advanceNote, { amount: formatINR(quote.advance) })}</Caption>
+                <PriceBreakdown quote={quote} commissionPercent={settings?.commission_percent ?? 0} explain={false} />
+                <Caption className="mt-1">{fmt(t.commission.poojaNote, { now: formatINR(quote.payNow), rest: formatINR(quote.payPanditDirect) })}</Caption>
               </View>
             </Card>
           ) : null}

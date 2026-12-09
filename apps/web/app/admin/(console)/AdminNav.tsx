@@ -9,6 +9,7 @@ import {
   CalendarCheck,
   ClipboardList,
   History,
+  LifeBuoy,
   LineChart,
   LayoutDashboard,
   ListChecks,
@@ -32,6 +33,7 @@ const GROUPS = [
       { href: '/admin/bookings', label: 'Bookings', Icon: CalendarCheck },
       { href: '/admin/orders', label: 'Samagri orders', Icon: Package },
       { href: '/admin/stock', label: 'Stock', Icon: Boxes },
+      { href: '/admin/support', label: 'Support inbox', Icon: LifeBuoy },
     ],
   },
   {
@@ -65,7 +67,7 @@ const GROUPS = [
 ];
 
 /** Sidebar; secured = this session passed the authenticator step (aal2). */
-export function AdminNav({ secured }: { secured: boolean }) {
+export function AdminNav({ secured, supportUnread = 0 }: { secured: boolean; supportUnread?: number }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Admin" className="lg:sticky lg:top-24 lg:self-start">
@@ -99,6 +101,11 @@ export function AdminNav({ secured }: { secured: boolean }) {
                       )}
                     >
                       <Icon className="h-4 w-4" aria-hidden /> {label}
+                      {href === '/admin/support' && supportUnread > 0 && (
+                        <span className={cn('ml-auto rounded-full px-1.5 text-[11px] font-bold', active ? 'bg-white text-saffron' : 'bg-vermilion text-white')} aria-label={`(${supportUnread} unread)`}>
+                          {supportUnread}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );

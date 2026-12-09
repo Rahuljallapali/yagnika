@@ -26,7 +26,7 @@ import { PriceBreakdown } from '@/components/pooja/PriceBreakdown';
 import { Ornament } from '@/components/brand/Ornament';
 
 type PoojaInfo = Pick<Pooja, 'id' | 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'duration_minutes' | 'duration_max_minutes' | 'base_dakshina' | 'price_varies'>;
-type Settings = Pick<PlatformSettings, 'platform_fee' | 'advance_percent' | 'min_advance' | 'delivery_fee' | 'free_delivery_min'>;
+type Settings = Pick<PlatformSettings, 'platform_fee' | 'commission_percent' | 'delivery_fee' | 'free_delivery_min'>;
 
 export function PoojaDetailClient({
   pooja,
@@ -197,7 +197,7 @@ export function PoojaDetailClient({
           </dl>
           <div className="mt-4 border-t border-dashed border-line pt-3">
             <p className="text-xs font-semibold tracking-wider text-gold-deep uppercase">{t.pooja.withPandit}</p>
-            <PriceBreakdown quote={quote} className="mt-2" />
+            <PriceBreakdown quote={quote} commissionPercent={settings.commission_percent} showPayment className="mt-2" />
           </div>
           <div className="mt-5">{actions}</div>
         </div>

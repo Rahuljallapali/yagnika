@@ -46,6 +46,7 @@ export function legalContext(s: PlatformSettings, locale: Locale): LegalCtx {
     freeMin: formatINR(s.free_delivery_min),
     joiningFee: formatINR(s.priest_onboarding_fee),
     requestEmail: s.support_email?.trim() || null,
+    commissionPct: s.commission_percent,
   };
 }
 

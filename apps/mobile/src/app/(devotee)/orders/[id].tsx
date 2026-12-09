@@ -9,6 +9,7 @@ import { RefundStatus } from '@/components/RefundStatus';
 import { OrderItemsList, OrderStatusBadge, OrderStatusStepper, OrderTotals } from '@/components/samagri/OrderParts';
 import { TempleArchCard } from '@/components/brand/TempleArch';
 import { Text } from '@/components/ui/AppText';
+import { ContactSupportButton } from '@/components/support/Support';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Field } from '@/components/ui/Field';
@@ -165,6 +166,7 @@ export default function OrderDetail() {
           onPress={() => router.push({ pathname: '/pooja/[slug]', params: { slug: d.poojas!.slug } })}
         />
       ) : null}
+      <ContactSupportButton orderId={d.id} code={d.order_code} />
 
       <Sheet visible={cancelOpen} onClose={() => setCancelOpen(false)} title={o.cancelTitle}>
         <Body className="mb-3 text-center text-sandalwood-soft">{d.payment_status === 'PAID' ? o.refundWillBe : o.noPaymentTaken}</Body>

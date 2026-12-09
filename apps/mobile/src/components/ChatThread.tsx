@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ContactSupportButton } from './support/Support';
 import { Text } from './ui/AppText';
 import { useInputFont } from './ui/Field';
 import { InlineLoader, ErrorView } from './ui/States';
@@ -22,10 +23,14 @@ interface ChatThreadProps {
   /** messages can be sent once a Pandit is assigned (RLS enforces the same rule) */
   canSend: boolean;
   lockedReason?: string;
+  /** The chat window has ended (completed / cancelled / 12 h after the muhurat): history stays, composer goes */
+  closed?: boolean;
+  /** For the "Contact Yagnika support" button shown when the chat is closed */
+  bookingCode?: string;
 }
 
 /** Realtime booking chat between the devotee and the assigned Pandit. */
-export function ChatThread({ bookingId, userId, counterpartName, canSend, lockedReason }: ChatThreadProps) {
+export function ChatThread({ bookingId, userId, counterpartName, canSend, lockedReason, closed = false, bookingCode }: ChatThreadProps) {
   const insets = useSafeAreaInsets();
   const { t, fmt } = useI18n();
   const inputFont = useInputFont();
@@ -33,6 +38,9 @@ export function ChatThread({ bookingId, userId, counterpartName, canSend, locked
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  // RLS refused the insert: the window closed while the user was typing.
+  const [closedNow, setClosedNow] = useState(false);
+  const isClosed = closed || closedNow;
 
   const append = (m: Message) =>
     setData((prev) => {
@@ -59,7 +67,11 @@ export function ChatThread({ bookingId, userId, counterpartName, canSend, locked
       setDraft('');
       haptic.tap();
     } catch (e) {
-      setSendError(errorMessage(e));
+      const raw = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : '';
+      if (/row-level security|42501|permission denied/i.test(raw) || (e as { code?: string })?.code === '42501') {
+        setClosedNow(true);
+        haptic.warning();
+      } else setSendError(errorMessage(e));
     } finally {
       setSending(false);
     }
@@ -121,7 +133,7 @@ export function ChatThread({ bookingId, userId, counterpartName, canSend, locked
           borderTopColor: colors.line,
           backgroundColor: colors.parchment,
         }}>
-        {canSend ? (
+        {canSend && !isClosed ? (
           <>
             <TextInput
               value={draft}
@@ -163,6 +175,13 @@ export function ChatThread({ bookingId, userId, counterpartName, canSend, locked
               <SendHorizontal size={20} color={colors.white} />
             </Pressable>
           </>
+        ) : isClosed ? (
+          <View className="flex-1 items-center py-1">
+            <Text className="text-center font-body-bold text-[13px] text-sandalwood">{t.chatWindow.closedTitle}</Text>
+            <Text className="mt-0.5 text-center font-body text-[12px] leading-[18px] text-muted">{closedNow ? t.chatWindow.closedNow : t.chatWindow.closedText}</Text>
+            <Text className="mt-1 text-center font-body text-[12px] text-sandalwood-soft">{t.chatWindow.needHelp}</Text>
+            <ContactSupportButton bookingId={bookingId} code={bookingCode} label={t.support.contact} className="mt-1" />
+          </View>
         ) : (
           <Text className="flex-1 py-3 text-center font-body text-[13px] text-muted">{lockedReason ?? t.tracker.chatClosed}</Text>
         )}

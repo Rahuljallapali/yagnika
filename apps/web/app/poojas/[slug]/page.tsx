@@ -70,8 +70,7 @@ export default async function PoojaDetailPage({ params }: { params: Promise<Para
         catalog={catalog}
         settings={{
           platform_fee: settings.platform_fee,
-          advance_percent: settings.advance_percent,
-          min_advance: settings.min_advance,
+          commission_percent: settings.commission_percent,
           delivery_fee: settings.delivery_fee,
           free_delivery_min: settings.free_delivery_min,
         }}

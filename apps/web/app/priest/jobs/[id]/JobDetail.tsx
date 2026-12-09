@@ -1,8 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Banknote, CalendarDays, CheckCircle2, KeyRound, MapPin, Navigation, PackageCheck, Play, Undo2 } from 'lucide-react';
+import { Banknote, CalendarDays, LifeBuoy, CheckCircle2, KeyRound, MapPin, Navigation, PackageCheck, Play, Undo2 } from 'lucide-react';
 import {
   contactUnlocked,
   localized,
@@ -25,6 +26,9 @@ import { Alert, Spinner, StatusBadge } from '@/components/ui/Feedback';
 import { Modal } from '@/components/ui/Modal';
 import { PoojaImage } from '@/components/media/PoojaImage';
 import { LiveDot } from '@/components/brand/Diya';
+import { ShareLocation } from '@/components/live/ShareLocation';
+import { paymentSplit } from '@/lib/payment-split';
+import { cn } from '@/lib/utils';
 
 export function JobDetail({
   meId,
@@ -56,6 +60,7 @@ export function JobDetail({
   const mine = booking.priest_id === meId;
   const unlocked = mine && contactUnlocked(status);
   const due = booking.total_amount - booking.amount_paid;
+  const split = paymentSplit(booking);
 
   useEffect(() => {
     if (!unlocked) return;
@@ -174,6 +179,7 @@ export function JobDetail({
             <StatusStepper booking={booking} audience="priest" />
 
             <div className="mt-6 space-y-4">
+              {mine && status === 'PRIEST_EN_ROUTE' && <ShareLocation bookingId={booking.id} onStopped={() => void refetch()} />}
               {mine && status === 'ACCEPTED' && (
                 <button type="button" className="btn-primary w-full sm:w-auto" onClick={enRoute} disabled={busy !== null}>
                   {busy === 'enroute' ? <Spinner label={P.starting} /> : (
@@ -256,7 +262,7 @@ export function JobDetail({
 
           {mine && (
             <div id="chat" className="scroll-mt-24">
-              <Chat bookingId={booking.id} meId={meId} counterpartName={contact?.name ?? P.devoteeFallback} canSend={unlocked} lockedReason={t.tracker.chatClosed} />
+              <Chat bookingId={booking.id} meId={meId} counterpartName={contact?.name ?? P.devoteeFallback} canSend={unlocked} lockedReason={t.tracker.chatClosed} booking={booking} />
             </div>
           )}
         </div>
@@ -297,9 +303,47 @@ export function JobDetail({
                 {t.tracker.payment}
               </h2>
               <StatusBadge tone={booking.payment_status === 'PAID' ? 'done' : booking.payment_status === 'ADVANCE_PAID' ? 'active' : 'waiting'}>
-                {PAYMENT_STATUS_LABEL_I18N[locale][booking.payment_status]}
+                {split.commission && booking.payment_status === 'ADVANCE_PAID' ? t.commission.paidOnline : PAYMENT_STATUS_LABEL_I18N[locale][booking.payment_status]}
               </StatusBadge>
             </div>
+            {split.commission ? (
+              <>
+                {status !== 'CANCELLED' && (
+                  <div className={cn('mt-3 rounded-xl border-2 p-3', split.directSettled ? 'border-success/30 bg-green-50' : 'border-saffron bg-orange-50/60')} data-testid="job-direct">
+                    <p className="text-sm font-semibold text-sandalwood">
+                      {fmt(split.directSettled ? t.commission.collected : t.commission.youCollect, { amount: formatINR(split.direct) })}
+                    </p>
+                    {!split.directSettled && <p className="mt-0.5 text-xs text-sandalwood-soft">{t.commission.youCollectSub}</p>}
+                  </div>
+                )}
+                <dl className="mt-3 space-y-1.5 text-sm">
+                  <div className="flex justify-between">
+                    <dt className="text-sandalwood-soft">{t.commission.dakshinaTotal}</dt>
+                    <dd className="font-semibold">{formatINR(booking.dakshina_amount)}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-sandalwood-soft">{t.commission.commissionLine}</dt>
+                    <dd className="font-semibold">−{formatINR(booking.commission_amount ?? 0)}</dd>
+                  </div>
+                  <div className="flex justify-between border-t border-dashed border-line pt-1.5 font-bold">
+                    <dt>{t.commission.collectLabel}</dt>
+                    <dd className="text-vermilion">{formatINR(split.direct)}</dd>
+                  </div>
+                  {booking.samagri_amount > 0 && (
+                    <div className="flex justify-between">
+                      <dt className="text-sandalwood-soft">{P.kit}</dt>
+                      <dd className="font-semibold">{formatINR(booking.samagri_amount)}</dd>
+                    </div>
+                  )}
+                  {booking.tip_amount > 0 && (
+                    <div className="flex justify-between">
+                      <dt className="text-sandalwood-soft">{P.tips}</dt>
+                      <dd className="font-semibold text-success">{formatINR(booking.tip_amount)}</dd>
+                    </div>
+                  )}
+                </dl>
+              </>
+            ) : (
             <dl className="mt-3 space-y-1.5 text-sm">
               <div className="flex justify-between">
                 <dt className="text-sandalwood-soft">{P.yourDakshina}</dt>
@@ -336,12 +380,19 @@ export function JobDetail({
                 </div>
               )}
             </dl>
+            )}
             {canCash && (
-              <button type="button" className="btn-outline mt-4 w-full" onClick={() => setConfirm('cash')} disabled={busy !== null}>
-                <Banknote className="h-4 w-4" aria-hidden /> {fmt(P.recordCash, { amount: formatINR(due) })}
+              <button type="button" className={cn('mt-4 w-full', split.commission ? 'btn-primary' : 'btn-outline')} onClick={() => setConfirm('cash')} disabled={busy !== null}>
+                <Banknote className="h-4 w-4" aria-hidden /> {fmt(split.commission ? t.commission.markReceived : P.recordCash, { amount: formatINR(due) })}
               </button>
             )}
           </section>
+
+          {mine && (
+            <Link href={`/support?booking=${booking.id}`} className="btn-ghost btn-sm w-full" data-testid="contact-support">
+              <LifeBuoy className="h-4 w-4" aria-hidden /> {t.support.contactBooking}
+            </Link>
+          )}
 
           {booking.notes && (
             <section className="card px-5 py-4 text-sm">
@@ -362,7 +413,7 @@ export function JobDetail({
         open={confirm !== null}
         onClose={() => setConfirm(null)}
         size="sm"
-        title={confirm === 'release' ? P.releaseTitle : confirm === 'complete' ? P.completeTitle : P.cashTitle}
+        title={confirm === 'release' ? P.releaseTitle : confirm === 'complete' ? P.completeTitle : split.commission ? t.commission.receivedTitle : P.cashTitle}
         footer={
           <>
             <button type="button" className="btn-ghost" onClick={() => setConfirm(null)}>
@@ -378,7 +429,7 @@ export function JobDetail({
           {confirm === 'release' &&
             P.releaseText}
           {confirm === 'complete' && P.completeText}
-          {confirm === 'cash' && fmt(P.cashText, { amount: formatINR(due) })}
+          {confirm === 'cash' && fmt(split.commission ? t.commission.receivedText : P.cashText, { amount: formatINR(due) })}
         </p>
       </Modal>
     </div>

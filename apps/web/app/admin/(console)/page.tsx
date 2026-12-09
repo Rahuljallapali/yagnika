@@ -35,7 +35,7 @@ export default async function AdminDashboard() {
   const money = [
     { label: 'Gross collected', value: formatINR(s.gross_collected), hint: 'All captured payments' },
     { label: 'Onboarding fees', value: formatINR(s.onboarding_revenue), hint: 'Pandit verification' },
-    { label: 'Platform fees', value: formatINR(s.platform_fee_revenue), hint: 'Completed bookings' },
+    { label: 'Platform fees & commission', value: formatINR(s.platform_fee_revenue), hint: 'Completed bookings' },
     { label: 'Dakshina tips', value: formatINR(s.tips_total), hint: 'Passed to Pandits' },
     { label: 'Samagri sales', value: formatINR(s.samagri_sales ?? 0), hint: 'Paid deliveries + delivered kits', href: '/admin/orders?status=ALL' },
     { label: 'Refunds due', value: formatINR(s.refunds_due), hint: 'Bookings + Samagri orders', alert: s.refunds_due > 0, href: '/admin/transactions#refunds' },

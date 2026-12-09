@@ -1,49 +1,69 @@
 import type { PaymentOption, PlatformSettings, Pooja, SamagriOption } from './types';
 
 export interface Quote {
+  /** Full dakshina for the pooja (what the Pandit's service is worth) */
   dakshina: number;
+  /** Samagri kit (paid online — Yagnika supplies it) */
   samagri: number;
   platformFee: number;
-  /** Offer discount (Yagnika bears it; the Pandit's dakshina is unchanged) */
+  /** Yagnika's commission: commission_percent of the dakshina (paid online at booking) */
+  commission: number;
+  /** Offer discount (Yagnika bears it; only reduces the online part) */
   discount: number;
+  /** Everything the devotee pays in total */
   total: number;
+  /** Paid online now to confirm the booking: commission + kit + fee − discount */
+  payNow: number;
+  /** Paid to the Pandit directly after the pooja (cash / UPI): dakshina − commission */
+  payPanditDirect: number;
+  /** @deprecated same as payNow (kept for older screens) */
   advance: number;
+  /** @deprecated same as payNow */
   payableNow: number;
+  /** @deprecated same as payPanditDirect */
   payableLater: number;
 }
 
 /**
- * Client-side quote. MUST stay in sync with `public.create_booking` in SQL — the server
- * recomputes every amount and never trusts client totals.
+ * Client-side quote for the commission booking model. MUST stay in sync with
+ * `public.create_booking` in SQL — the server recomputes every amount and never trusts client totals.
+ * `paymentOption` is ignored: every booking is confirmed by paying the online part.
  */
 export function computeQuote(
   pooja: Pick<Pooja, 'base_dakshina' | 'samagri_kit_price'>,
   samagriOption: SamagriOption,
-  paymentOption: PaymentOption,
-  settings: Pick<PlatformSettings, 'platform_fee' | 'advance_percent' | 'min_advance'>,
+  _paymentOption: PaymentOption,
+  settings: Pick<PlatformSettings, 'platform_fee' | 'commission_percent'>,
   /** Offer discount in ₹ (from preview_booking_offer) */
   discount = 0,
 ): Quote {
   const dakshina = pooja.base_dakshina;
   const samagri = samagriOption === 'KIT' ? pooja.samagri_kit_price : 0;
   const platformFee = settings.platform_fee;
-  const gross = dakshina + samagri + platformFee;
-  const off = Math.max(0, Math.min(Math.floor(discount), gross));
-  const total = gross - off;
-  const advance =
-    paymentOption === 'ADVANCE' && total > 0
-      ? Math.min(total, Math.max(settings.min_advance, Math.ceil((total * settings.advance_percent) / 100)))
-      : 0;
+  const commission = Math.ceil((dakshina * settings.commission_percent) / 100);
+  const online = commission + samagri + platformFee;
+  const off = Math.max(0, Math.min(Math.floor(discount), online));
+  const payNow = online - off;
+  const payPanditDirect = Math.max(0, dakshina - commission);
   return {
     dakshina,
     samagri,
     platformFee,
+    commission,
     discount: off,
-    total,
-    advance,
-    payableNow: advance,
-    payableLater: total - advance,
+    total: dakshina + samagri + platformFee - off,
+    payNow,
+    payPanditDirect,
+    advance: payNow,
+    payableNow: payNow,
+    payableLater: payPanditDirect,
   };
+}
+
+/** Rough arrival estimate for the live map (city traffic average). */
+export function etaMinutes(distanceKm: number, speedKmh = 22): number {
+  if (!Number.isFinite(distanceKm) || distanceKm <= 0) return 0;
+  return Math.max(1, Math.round((distanceKm / speedKmh) * 60));
 }
 
 const inrFormatter = (n: number) => {

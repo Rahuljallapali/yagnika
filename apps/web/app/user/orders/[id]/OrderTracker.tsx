@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { IndianRupee, MapPin, Package, ReceiptText, RotateCcw, XCircle } from 'lucide-react';
+import { IndianRupee, LifeBuoy, MapPin, Package, ReceiptText, RotateCcw, XCircle } from 'lucide-react';
 import { devoteeCanCancelOrder, formatINR, localized, type SamagriOrder, type Translations } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
 import { formatDateTimeL } from '@/lib/i18n/format';
@@ -126,6 +126,9 @@ export function OrderTracker({ initialOrder }: { initialOrder: Order }) {
                 <ReceiptText className="h-4 w-4" aria-hidden /> {t.history.receipt}
               </Link>
             )}
+            <Link href={`/support?order=${order.id}`} className="btn-ghost btn-sm mt-1 w-full" data-testid="contact-support">
+              <LifeBuoy className="h-4 w-4" aria-hidden /> {t.support.contactOrder}
+            </Link>
           </section>
 
           {isDelivery && order.address_line && (

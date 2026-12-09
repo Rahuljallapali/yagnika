@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import { BadgeCheck, Star } from 'lucide-react';
-import { localized, VERIFICATION_LABEL_I18N } from '@yagnika/shared';
+import { localized, VERIFICATION_LABEL_I18N, type PriestKyc } from '@yagnika/shared';
 import { getI18n } from '@/lib/i18n/server';
 import { requireActivePriest } from '@/lib/auth';
 import { getActivePoojas } from '@/lib/data';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { PriestProfileForm } from '@/components/priest/PriestProfileForm';
 import { DeleteAccount } from '@/components/account/DeleteAccount';
+import { KycForm } from '@/components/priest/KycForm';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -14,8 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function PriestProfilePage() {
-  const { user, profile, priest } = await requireActivePriest('/priest/profile');
-  const [poojas, { locale, t, fmt }] = await Promise.all([getActivePoojas(), getI18n()]);
+  const { supabase, user, profile, priest } = await requireActivePriest('/priest/profile');
+  const [poojas, { locale, t, fmt }, { data: kycRow }] = await Promise.all([getActivePoojas(), getI18n(), supabase.from('priest_kyc').select('*').eq('priest_id', user.id).maybeSingle()]);
   const F = t.priestForm;
 
   return (
@@ -39,6 +40,9 @@ export default async function PriestProfilePage() {
           avatarUrl={profile.avatar_url}
           poojas={poojas.map((p) => ({ slug: p.slug, name: localized(p, 'name', locale) }))}
         />
+      </div>
+      <div id="kyc" className="mt-10 scroll-mt-24">
+        <KycForm userId={user.id} initial={(kycRow as PriestKyc | null) ?? null} />
       </div>
       <div className="mt-12">
         <DeleteAccount role="PRIEST" />

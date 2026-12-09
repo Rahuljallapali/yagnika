@@ -17,6 +17,7 @@ const ENTITIES: { v: string; l: string }[] = [
   { v: 'booking', l: 'Bookings' },
   { v: 'priest', l: 'Pandits & payouts' },
   { v: 'user', l: 'Users' },
+  { v: 'support', l: 'Support' },
   { v: 'samagri_item', l: 'Stock' },
   { v: 'review', l: 'Reviews' },
   { v: 'offer', l: 'Offers' },
@@ -143,7 +144,7 @@ export default async function AdminActivityPage({ searchParams }: { searchParams
               return (
                 <tr key={r.id} className="align-top hover:bg-sand/30">
                   <td className="px-4 py-2.5 text-xs whitespace-nowrap">{formatDateTimeIST(r.created_at)}</td>
-                  <td className="px-4 py-2.5">{r.action === 'user.self_delete' ? <span className="text-muted">The user</span> : (r.admin?.full_name ?? r.admin?.email ?? <span className="text-muted">Deleted account</span>)}</td>
+                  <td className="px-4 py-2.5">{r.action === 'user.self_delete' ? <span className="text-muted">The user</span> : r.action === 'priest.payout_account_changed' ? <span className="text-muted">The Pandit</span> :(r.admin?.full_name ?? r.admin?.email ?? <span className="text-muted">Deleted account</span>)}</td>
                   <td className="px-4 py-2.5 font-semibold text-sandalwood">{ACTION_LABEL[r.action] ?? r.action}</td>
                   <td className="px-4 py-2.5">
                     <span className="block text-[11px] tracking-wide text-muted uppercase">{ENTITIES.find((e) => e.v === r.entity)?.l ?? r.entity}</span>

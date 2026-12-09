@@ -7,18 +7,29 @@ import { Alert, Spinner } from '@/components/ui/Feedback';
 
 type Draft = {
   priest_onboarding_fee: string;
+  commission_percent: string;
   platform_fee: string;
-  advance_percent: string;
-  min_advance: string;
   delivery_fee: string;
   free_delivery_min: string;
 };
 
 const FIELDS: { key: keyof Draft; label: string; hint: string; min: number; max?: number; suffix: string }[] = [
   { key: 'priest_onboarding_fee', label: 'Pandit onboarding fee', hint: 'One-time verification fee paid by Pandits.', min: 1, suffix: '₹' },
-  { key: 'platform_fee', label: 'Platform fee per booking', hint: 'Added to every booking total; retained by the platform.', min: 0, suffix: '₹' },
-  { key: 'advance_percent', label: 'Advance percentage', hint: 'Share of the total collected up front for “Advance token” bookings.', min: 1, max: 100, suffix: '%' },
-  { key: 'min_advance', label: 'Minimum advance', hint: 'The advance is never lower than this (capped at the booking total).', min: 1, suffix: '₹' },
+  {
+    key: 'commission_percent',
+    label: 'Commission %',
+    hint: 'Yagnika’s share of the Dakshina, paid online at booking together with the full Samagri kit. The rest of the Dakshina the devotee pays the Pandit directly after the pooja. Applies to new bookings only (0–100).',
+    min: 0,
+    max: 100,
+    suffix: '%',
+  },
+  {
+    key: 'platform_fee',
+    label: 'Platform fee per booking',
+    hint: 'Optional fixed fee added to the online part. Keep it at 0 under the commission model — the line is hidden from devotees when it is 0.',
+    min: 0,
+    suffix: '₹',
+  },
   { key: 'delivery_fee', label: 'Samagri delivery fee', hint: 'Charged on home-delivery Samagri orders below the free-delivery minimum.', min: 0, suffix: '₹' },
   { key: 'free_delivery_min', label: 'Free delivery minimum', hint: 'Samagri orders with an item subtotal at or above this ship free (0 = always free).', min: 0, suffix: '₹' },
 ];
@@ -70,9 +81,8 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
   });
   const [draft, setDraft] = useState<Draft>({
     priest_onboarding_fee: String(initial.priest_onboarding_fee),
+    commission_percent: String(initial.commission_percent),
     platform_fee: String(initial.platform_fee),
-    advance_percent: String(initial.advance_percent),
-    min_advance: String(initial.min_advance),
     delivery_fee: String(initial.delivery_fee),
     free_delivery_min: String(initial.free_delivery_min),
   });
@@ -322,17 +332,18 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
       </div>
       <aside className="card h-fit px-5 py-5 text-sm">
         <p className="eyebrow">Preview</p>
-        <p className="mt-1 text-sandalwood-soft">A ₹5,100 pooja with a ₹3,500 kit and advance payment:</p>
+        <p className="mt-1 text-sandalwood-soft">A ₹5,100 pooja with a ₹3,500 Samagri kit:</p>
         {example ? (
           <dl className="mt-3 space-y-1.5">
             {(
               [
                 ['Dakshina', example.dakshina],
-                ['Kit', example.samagri],
-                ['Platform fee', example.platformFee],
-                ['Total', example.total],
-                ['Advance now', example.advance],
-                ['Balance later', example.payableLater],
+                ['Commission (online)', example.commission],
+                ['Kit (online)', example.samagri],
+                ['Platform fee (online)', example.platformFee],
+                ['Pay now online', example.payNow],
+                ['To the Pandit directly', example.payPanditDirect],
+                ['Devotee pays in total', example.total],
               ] as const
             ).map(([k, v]) => (
               <div key={k} className="flex justify-between">

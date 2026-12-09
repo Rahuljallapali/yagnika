@@ -27,10 +27,15 @@ export const toneBadge: Record<string, BadgeTone> = {
  * offer discount); devotees see the booking total.
  */
 export function BookingCard({ booking, href, perspective = 'devotee' }: { booking: BookingWithPooja; href: Href; perspective?: 'devotee' | 'priest' }) {
-  const { locale, t } = useI18n();
+  const { locale, t, fmt } = useI18n();
   const meta = BOOKING_STATUS_META_I18N[locale][booking.status];
   const live = meta.tone === 'active' || meta.tone === 'live';
-  const amount = perspective === 'priest' ? booking.dakshina_amount + booking.tip_amount : booking.total_amount;
+  const commission = booking.commission_amount != null;
+  // Pandit: what they earn (on commission bookings the part they collect directly) + tips.
+  const amount =
+    perspective === 'priest'
+      ? (commission ? (booking.direct_balance ?? 0) : booking.dakshina_amount) + booking.tip_amount
+      : booking.total_amount;
   const p = booking.poojas;
   return (
     <Pressable
@@ -63,6 +68,13 @@ export function BookingCard({ booking, href, perspective = 'devotee' }: { bookin
           </Text>
           <Text className="font-body-bold text-[13px] text-sandalwood">{formatINR(amount)}</Text>
         </View>
+        {commission && booking.status !== 'CANCELLED' ? (
+          <Text numberOfLines={1} className="mt-0.5 font-body text-[11px] text-sandalwood-soft">
+            {perspective === 'priest'
+              ? fmt(booking.payment_status === 'PAID' ? t.commission.collected : t.commission.toCollect, { amount: formatINR(booking.direct_balance ?? 0) })
+              : fmt(t.commission.cardLine, { online: formatINR(booking.advance_amount), rest: formatINR(booking.direct_balance ?? 0) })}
+          </Text>
+        ) : null}
       </View>
       <View className="justify-center pr-2">
         <ChevronRight size={18} color={colors.muted} />

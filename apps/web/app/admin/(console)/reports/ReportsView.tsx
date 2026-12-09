@@ -18,13 +18,13 @@ const KPIS: { k: Key; label: string; money: boolean; hint?: string; good?: 'up' 
   { k: 'bookings_created', label: 'Bookings created', money: false, good: 'up' },
   { k: 'bookings_completed', label: 'Poojas completed', money: false, good: 'up' },
   { k: 'bookings_cancelled', label: 'Cancelled', money: false, good: 'down' },
-  { k: 'platform_fees', label: 'Platform fees', money: true, good: 'up' },
+  { k: 'platform_fees', label: 'Platform fees & commission', money: true, hint: 'Commission on completed poojas (+ any fixed fee)', good: 'up' },
   { k: 'samagri_sales', label: 'Samagri sales', money: true, hint: 'Gross: kits on completed poojas + paid deliveries', good: 'up' },
   { k: 'delivery_fees', label: 'Delivery fees', money: true, good: 'up' },
   { k: 'joining_fees', label: 'Pandit joining fees', money: true, good: 'up' },
   { k: 'discounts', label: 'Discounts given', money: true, hint: 'Offers — borne by Yagnika', good: 'down' },
   { k: 'refunds', label: 'Refunds', money: true, good: 'down' },
-  { k: 'dakshina', label: 'Dakshina to Pandits', money: true, hint: 'Belongs to the Pandits', good: 'up' },
+  { k: 'dakshina', label: 'Dakshina to Pandits', money: true, hint: 'What Pandits earn (after commission)', good: 'up' },
   { k: 'tips', label: 'Tips to Pandits', money: true, good: 'up' },
   { k: 'collected_online', label: 'Collected online', money: true },
   { k: 'cash_with_pandits', label: 'Cash with Pandits', money: true, hint: 'Collected by Pandits from devotees' },
@@ -36,7 +36,7 @@ const PERIOD_COLS: { k: Key; label: string; money: boolean }[] = [
   { k: 'bookings_created', label: 'Created', money: false },
   { k: 'bookings_completed', label: 'Completed', money: false },
   { k: 'bookings_cancelled', label: 'Cancelled', money: false },
-  { k: 'platform_fees', label: 'Platform fees', money: true },
+  { k: 'platform_fees', label: 'Fees & commission', money: true },
   { k: 'samagri_sales', label: 'Samagri', money: true },
   { k: 'delivery_fees', label: 'Delivery', money: true },
   { k: 'joining_fees', label: 'Joining', money: true },
@@ -77,8 +77,9 @@ export function ReportsView({ range, rows, previous, poojas }: { range: Resolved
       <div className="mt-6 flex gap-3 rounded-xl border border-gold/40 bg-sand/60 px-4 py-3 text-sm text-sandalwood">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-gold-deep" aria-hidden />
         <p>
-          <strong>Yagnika earnings</strong> = platform fees (completed poojas) + Samagri sales (kits on completed poojas + paid delivery orders) + delivery fees + Pandit
-          joining fees − offer discounts. Samagri is <em>gross</em> sales (purchase cost isn’t tracked). Dakshina and tips belong to the Pandits and are shown separately.
+          <strong>Yagnika earnings</strong> = platform fees &amp; commission (completed poojas) + Samagri sales (kits on completed poojas + paid delivery orders) + delivery
+          fees + Pandit joining fees − offer discounts. Samagri is <em>gross</em> sales (purchase cost isn’t tracked). “Dakshina to Pandits” is what the Pandits earn after
+          the commission (for new bookings the devotee pays it to them directly); tips also belong to the Pandits.
           Days are IST. Compared with {range.prevFrom === range.prevTo ? range.prevFrom : `${range.prevFrom} – ${range.prevTo}`}.
         </p>
       </div>
@@ -108,7 +109,7 @@ export function ReportsView({ range, rows, previous, poojas }: { range: Resolved
           labels={labels}
           format={compactINR}
           series={[
-            { key: 'fees', label: 'Platform fees', color: '#EA580C', kind: 'bar', values: rows.map((r) => r.platform_fees) },
+            { key: 'fees', label: 'Platform fees & commission', color: '#EA580C', kind: 'bar', values: rows.map((r) => r.platform_fees) },
             { key: 'samagri', label: 'Samagri sales', color: '#F59E0B', kind: 'bar', values: rows.map((r) => r.samagri_sales) },
             { key: 'delivery', label: 'Delivery fees', color: '#B45309', kind: 'bar', values: rows.map((r) => r.delivery_fees) },
             { key: 'joining', label: 'Joining fees', color: '#0F766E', kind: 'bar', values: rows.map((r) => r.joining_fees) },

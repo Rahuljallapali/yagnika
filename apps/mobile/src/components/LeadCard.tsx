@@ -74,13 +74,29 @@ export function LeadCard({
           </Text>
         </View>
 
-        <View className="mt-3 flex-row items-end justify-between rounded-2xl bg-sand px-3.5 py-2.5">
-          <View className="flex-1 pr-2">
-            <Text className="font-body-semibold text-[11px] uppercase tracking-wider text-gold-deep">{t.price.dakshina}</Text>
-            <Text className="font-heading text-xl text-sandalwood">{formatINR(lead.dakshina_amount)}</Text>
+        {lead.direct_balance != null ? (
+          // Commission booking: what the Pandit collects directly is the headline (never the offer discount).
+          <View className="mt-3 rounded-2xl bg-sand px-3.5 py-2.5">
+            <View className="flex-row items-end justify-between">
+              <View className="flex-1 pr-2">
+                <Text className="font-body-semibold text-[11px] uppercase tracking-wider text-gold-deep">{t.commission.youCollect}</Text>
+                <Text className="font-heading text-xl text-sandalwood">{formatINR(lead.direct_balance)}</Text>
+              </View>
+              <Badge label={t.commission.confirmedOnline} tone="success" />
+            </View>
+            <Text className="mt-0.5 font-body text-[11px] leading-4 text-muted">
+              {t.price.dakshina} {formatINR(lead.dakshina_amount)} · {t.commission.commissionPaid} {formatINR(lead.commission_amount ?? 0)}
+            </Text>
           </View>
-          <Badge label={lead.payment_option === 'ADVANCE' ? P.advancePaid : P.payAfter} tone={lead.payment_option === 'ADVANCE' ? 'success' : 'muted'} />
-        </View>
+        ) : (
+          <View className="mt-3 flex-row items-end justify-between rounded-2xl bg-sand px-3.5 py-2.5">
+            <View className="flex-1 pr-2">
+              <Text className="font-body-semibold text-[11px] uppercase tracking-wider text-gold-deep">{t.price.dakshina}</Text>
+              <Text className="font-heading text-xl text-sandalwood">{formatINR(lead.dakshina_amount)}</Text>
+            </View>
+            <Badge label={lead.payment_option === 'ADVANCE' ? P.advancePaid : P.payAfter} tone={lead.payment_option === 'ADVANCE' ? 'success' : 'muted'} />
+          </View>
+        )}
 
         <View className="mt-3 flex-row gap-3">
           <View style={{ width: 124 }}>

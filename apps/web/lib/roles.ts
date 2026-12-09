@@ -37,6 +37,7 @@ export function homeForRole(role: UserRole | null | undefined): string {
 export function rolesForPath(pathname: string): UserRole[] | null {
   if (pathname === '/user' || pathname.startsWith('/user/')) return ['USER', 'ADMIN'];
   if (pathname === '/priest' || pathname.startsWith('/priest/')) return ['PRIEST'];
+  if (pathname === '/support' || pathname.startsWith('/support/')) return ['USER', 'PRIEST'];
   if (isAdminAuthPath(pathname)) return null; // handled by the admin sign-in pages themselves
   if (pathname === '/admin' || pathname.startsWith('/admin/')) return ['ADMIN'];
   return null;

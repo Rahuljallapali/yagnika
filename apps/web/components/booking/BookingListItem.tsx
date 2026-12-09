@@ -47,7 +47,9 @@ export function BookingListItem({ booking, href, audience = 'devotee' }: { booki
           <p className="mt-0.5 text-xs text-muted">
             {booking.booking_code} ·{' '}
             {audience === 'priest'
-              ? fmt(t.booking.dakshina, { amount: formatINR(booking.dakshina_amount + booking.samagri_amount) })
+              ? booking.direct_balance != null
+                ? fmt(booking.payment_status === 'PAID' ? t.commission.collected : t.commission.youCollect, { amount: formatINR(booking.direct_balance) })
+                : fmt(t.booking.dakshina, { amount: formatINR(booking.dakshina_amount + booking.samagri_amount) })
               : `${formatINR(booking.total_amount)} · ${PAYMENT_STATUS_LABEL_I18N[locale][booking.payment_status]}`}
           </p>
         </div>

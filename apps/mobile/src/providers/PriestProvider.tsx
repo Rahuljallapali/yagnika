@@ -1,8 +1,8 @@
-import type { Priest } from '@yagnika/shared';
+import type { Priest, PriestKyc } from '@yagnika/shared';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { useRealtime } from '@/hooks/useRealtime';
-import { fetchMyPriest } from '@/lib/api';
+import { fetchMyKyc, fetchMyPriest } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 
 interface PriestContextValue {
@@ -13,6 +13,11 @@ interface PriestContextValue {
   active: boolean;
   refresh: () => Promise<Priest | null>;
   setPriest: (p: Priest) => void;
+  /** Own KYC & payout row (null = not submitted yet) */
+  kyc: PriestKyc | null;
+  kycLoading: boolean;
+  refreshKyc: () => Promise<PriestKyc | null>;
+  setKyc: (k: PriestKyc) => void;
 }
 
 const PriestContext = createContext<PriestContextValue | null>(null);
@@ -22,6 +27,8 @@ export function PriestProvider({ userId, children }: { userId: string; children:
   const [priest, setPriestState] = useState<Priest | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [kyc, setKycState] = useState<PriestKyc | null>(null);
+  const [kycLoading, setKycLoading] = useState(true);
 
   const refresh = useCallback(async () => {
     try {
@@ -37,10 +44,23 @@ export function PriestProvider({ userId, children }: { userId: string; children:
     }
   }, [userId]);
 
+  const refreshKyc = useCallback(async () => {
+    try {
+      const k = await fetchMyKyc(userId);
+      setKycState(k);
+      return k;
+    } catch {
+      return null;
+    } finally {
+      setKycLoading(false);
+    }
+  }, [userId]);
+
   useEffect(() => {
     setLoading(true);
     void refresh();
-  }, [refresh]);
+    void refreshKyc();
+  }, [refresh, refreshKyc]);
 
   useRealtime(`priest-self:${userId}`, [{ table: 'priests', event: '*', filter: `id=eq.${userId}` }], () => void refresh(), !!userId);
 
@@ -52,8 +72,12 @@ export function PriestProvider({ userId, children }: { userId: string; children:
       active: !!priest && priest.is_verified_paid && priest.verification_status === 'APPROVED',
       refresh,
       setPriest: setPriestState,
+      kyc,
+      kycLoading,
+      refreshKyc,
+      setKyc: setKycState,
     }),
-    [priest, loading, error, refresh],
+    [priest, loading, error, refresh, kyc, kycLoading, refreshKyc],
   );
 
   return <PriestContext.Provider value={value}>{children}</PriestContext.Provider>;

@@ -54,6 +54,7 @@ export default async function PriestEarningsPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <SectionHeading as="h1" eyebrow={E.eyebrow} title={E.title} subtitle={E.subtitle} />
+      <p className="mt-4 max-w-3xl rounded-xl border border-gold/50 bg-sand/60 px-4 py-3 text-sm text-sandalwood-soft">{t.commission.earningsNote}</p>
 
       <section aria-labelledby="bal-h" className="mt-8 grid gap-6 lg:grid-cols-[1fr_340px]">
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">

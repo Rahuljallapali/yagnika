@@ -1,6 +1,6 @@
 import { brand, VERIFICATION_LABEL_I18N } from '@yagnika/shared';
 import { router } from 'expo-router';
-import { BadgeCheck, ChevronRight, FilePenLine, History, LogOut } from 'lucide-react-native';
+import { BadgeCheck, ChevronRight, FilePenLine, History, IdCard, LogOut } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 
@@ -9,6 +9,8 @@ import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { DeleteAccountCard, LegalLinks } from '@/components/Legal';
 import { BlockedNotice } from '@/components/Notices';
 import { OrnateDivider } from '@/components/brand/Divider';
+import { KycSummary } from '@/components/priest/KycForm';
+import { SupportLink } from '@/components/support/Support';
 import { Text } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, Row } from '@/components/ui/Card';
@@ -28,7 +30,7 @@ import { usePriest } from '@/providers/PriestProvider';
 export default function PriestAccount() {
   const { t, fmt, locale } = useI18n();
   const { signOut, profile } = useAuth();
-  const { priest, setPriest } = usePriest();
+  const { priest, setPriest, kyc } = usePriest();
   const [toggling, setToggling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -113,6 +115,21 @@ export default function PriestAccount() {
         <Button title={t.accountApp.editProfile} icon={FilePenLine} variant="outline" className="mt-3" onPress={() => router.push({ pathname: '/onboarding', params: { mode: 'edit' } })} />
       </Card>
 
+      <Card className="mt-4">
+        <View className="mb-1 flex-row items-center gap-2">
+          <IdCard size={16} color={colors.saffron} />
+          <Overline className="flex-1">{t.kyc.title}</Overline>
+        </View>
+        {kyc ? (
+          <KycSummary kyc={kyc} onEdit={() => router.push('/kyc')} />
+        ) : (
+          <>
+            <Caption className="mb-2 text-danger">{t.kyc.checklistTodo}</Caption>
+            <Button title={t.kyc.complete} icon={IdCard} size="sm" onPress={() => router.push('/kyc')} />
+          </>
+        )}
+      </Card>
+
       <Pressable onPress={() => router.push('/past-jobs')} className="mt-4 flex-row items-center rounded-2xl border border-line bg-white p-4 active:opacity-80">
         <View className="h-10 w-10 items-center justify-center rounded-full bg-sand">
           <History size={20} color={colors.saffron} />
@@ -123,6 +140,8 @@ export default function PriestAccount() {
         </View>
         <ChevronRight size={18} color={colors.muted} />
       </Pressable>
+
+      <SupportLink className="mt-4" />
 
       <Card className="mt-4">
         <Overline className="mb-2">{t.language.appLanguage}</Overline>

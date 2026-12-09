@@ -11,6 +11,8 @@ import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 export interface NavLink {
   href: string;
   label: string;
+  /** Unread count shown as a small badge (0 = none) */
+  badge?: number;
 }
 
 function isActive(pathname: string, href: string) {
@@ -50,6 +52,11 @@ export function NavMenu({ links, signedIn, name, needsRole }: { links: NavLink[]
             )}
           >
             {l.label}
+            {!!l.badge && (
+              <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-vermilion px-1.5 text-[11px] font-bold text-white" aria-label={`(${l.badge})`}>
+                {l.badge}
+              </span>
+            )}
           </Link>
         ))}
         {needsRole && (
@@ -93,6 +100,7 @@ export function NavMenu({ links, signedIn, name, needsRole }: { links: NavLink[]
                 className={cn('rounded-xl px-3 py-3 font-semibold text-sandalwood', isActive(pathname, l.href) && 'bg-sand text-vermilion')}
               >
                 {l.label}
+                {!!l.badge && <span className="ml-2 rounded-full bg-vermilion px-1.5 text-xs font-bold text-white">{l.badge}</span>}
               </Link>
             ))}
             {needsRole && (

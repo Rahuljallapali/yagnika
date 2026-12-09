@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { ErrorView, LoadingView } from '@/components/ui/States';
 import { colors } from '@/lib/theme';
 import { useAuth } from '@/providers/AuthProvider';
+import { useSupportUnread } from '@/hooks/useSupportUnread';
 import { useI18n } from '@/providers/I18nProvider';
 import { usePriest } from '@/providers/PriestProvider';
 
@@ -16,7 +17,8 @@ export default function PriestTabs() {
   const { t } = useI18n();
   const options = useTabScreenOptions();
   const { priest, loading, error, active, refresh } = usePriest();
-  const { signOut } = useAuth();
+  const { signOut, userId } = useAuth();
+  const unread = useSupportUnread(userId);
 
   if (loading) {
     return (
@@ -41,7 +43,7 @@ export default function PriestTabs() {
       <Tabs.Screen name="leads" options={{ title: t.tabs.leads, tabBarIcon: ({ focused, color }) => <TabBarIcon icon={Radar} focused={focused} color={color} /> }} />
       <Tabs.Screen name="jobs" options={{ title: t.tabs.jobs, tabBarIcon: ({ focused, color }) => <TabBarIcon icon={BriefcaseBusiness} focused={focused} color={color} /> }} />
       <Tabs.Screen name="earnings" options={{ title: t.tabs.earnings, tabBarIcon: ({ focused, color }) => <TabBarIcon icon={IndianRupee} focused={focused} color={color} /> }} />
-      <Tabs.Screen name="account" options={{ title: t.tabs.profile, tabBarIcon: ({ focused, color }) => <TabBarIcon icon={UserRound} focused={focused} color={color} /> }} />
+      <Tabs.Screen name="account" options={{ title: t.tabs.profile, tabBarBadge: unread > 0 ? unread : undefined, tabBarIcon: ({ focused, color }) => <TabBarIcon icon={UserRound} focused={focused} color={color} /> }} />
     </Tabs>
   );
 }

@@ -121,12 +121,13 @@ npx.cmd eas-cli@latest build -p android --profile preview
 | Personal info → **Email address** | Sign-in | Required (or phone) |
 | Personal info → **Phone number** | Booking / delivery contact, Pandit profile. Never shown to the other party | Required for bookings |
 | Personal info → **Address** | Pooja and delivery addresses | Required for bookings / orders |
-| Personal info → **Other info** | Pandits: gotra, Vedic qualifications, ID proof | Pandits only |
-| Location → **Approximate location** and **Precise location** | Panchang timings, nearby Pandits, map pin for the pooja address, Pandit service area. Foreground only | Optional (address can be searched/typed; a map pin is still stored with bookings) |
+| Personal info → **Other info** | Pandits: gotra, Vedic qualifications, ID proof, masked Aadhaar (last 4 digits only — full Aadhaar numbers are never stored) | Pandits only |
+| Location → **Approximate location** and **Precise location** | Panchang timings, nearby Pandits, map pin for the pooja address, Pandit service area, and the Pandit's live position while "On the way" to a booking (shown only to that booking's devotee, deleted when the pooja starts). Foreground only — background location is blocked | Optional (address can be searched/typed; a map pin is still stored with bookings) |
 | Photos and videos → **Photos** | Profile photo; Pandit ID proof images | Optional / Pandits |
-| Files and docs → **Files and docs** | Pandit ID proof PDF | Pandits only |
-| Messages → **Other in-app messages** | Booking chat between devotee and Pandit | Optional |
+| Files and docs → **Files and docs** | Pandit ID proof and masked-Aadhaar PDF | Pandits only |
+| Messages → **Other in-app messages** | Booking chat between devotee and Pandit; Help & support chat with the Yagnika team | Optional |
 | Financial info → **Purchase history** | Bookings, Samagri orders, payments, refunds | Required |
+| Financial info → **Other financial info** | Pandits: bank account number + IFSC and/or UPI ID for payouts | Pandits only |
 | App activity → **Other user-generated content** | Reviews and ratings | Optional |
 
 Not collected: payment card / UPI details (entered on Razorpay's page, never in the app), contacts,
@@ -143,7 +144,7 @@ for advertising.
 - Violence, sexuality, language, controlled substances, gambling: **No**.
 - **Users can interact / exchange information**: **Yes** — chat between a devotee and the Pandit
   of a booking (phone numbers are masked automatically; admins can review chats).
-- **Shares user location with other users**: the pooja address is shared with the assigned Pandit.
+- **Shares user location with other users**: **Yes** — the pooja address is shared with the assigned Pandit, and the Pandit's live location is shown to that booking's devotee while the Pandit is on the way.
 - **Digital purchases**: No — payments are for real-world services and physical goods (allowed
   outside Google Play Billing).
 - Expected rating: Everyone / 3+ (may show "Users interact").

@@ -17,14 +17,17 @@ type KitRow = AdminOrder & { bookings: { id: string; booking_code: string; statu
 
 const SELECT = '*, poojas(name), samagri_order_items(*), profiles!samagri_orders_user_id_fkey(full_name, email, phone)';
 
-export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   const sp = await searchParams;
+  const code = (sp.q ?? '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20);
   const { supabase } = await requireRole(['ADMIN'], '/admin/orders');
-  const status = sp.status ?? 'OPEN';
+  // a specific order code (e.g. from a support conversation) searches every status
+  const status = code ? 'ALL' : (sp.status ?? 'OPEN');
 
   let q = supabase.from('samagri_orders').select(SELECT).eq('fulfilment', 'DELIVERY').order('created_at', { ascending: false }).limit(300);
   if (status === 'OPEN') q = q.in('status', OPEN);
   else if (STATUSES.includes(status as SamagriOrderStatus)) q = q.eq('status', status);
+  if (code) q = q.ilike('order_code', `%${code}%`);
 
   const [{ data: orders, error }, { data: refunds, error: refundErr }, { data: kits, error: kitErr }] = await Promise.all([
     q,

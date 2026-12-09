@@ -27,7 +27,6 @@ import {
   CalendarClock,
   Check,
   CircleAlert,
-  HandCoins,
   MapPin,
   PackageCheck,
   Pencil,
@@ -220,7 +219,8 @@ export default function BookPooja() {
   const [slot, setSlot] = useState<MuhuratSlot | null>(null);
 
   const [samagri, setSamagri] = useState<SamagriOption>(params.samagri === 'KIT' ? 'KIT' : 'SELF');
-  const [paymentOption, setPaymentOption] = useState<PaymentOption>('ADVANCE');
+  // Commission model: every booking is confirmed by paying the online part (no pay-after choice).
+  const paymentOption: PaymentOption = 'ADVANCE';
   const [editingCart, setEditingCart] = useState(false);
   const [notes, setNotes] = useState('');
 
@@ -292,9 +292,10 @@ export default function BookPooja() {
   const pricing = useMemo(() => ({ base_dakshina: pooja?.base_dakshina ?? 0, samagri_kit_price: cartSubtotal }), [pooja?.base_dakshina, cartSubtotal]);
   const quote = useMemo(
     () => (pooja && settings ? computeQuote(pricing, samagri, paymentOption, settings, offer.discount) : null),
-    [pooja, settings, pricing, samagri, paymentOption, offer.discount],
+    [pooja, settings, pricing, samagri, offer.discount],
   );
-  const free = !!quote && quote.total === 0;
+  // Nothing to pay online (an offer covers Yagnika's part) → confirmed without a payment.
+  const free = !!quote && quote.payNow === 0;
   const bookingOffers = useMemo(() => (pooja ? offersFor(offers.data ?? [], 'BOOKING', pooja.id) : []), [offers.data, pooja]);
 
   const stepLabels = t.bookApp.stepsShort;
@@ -484,12 +485,14 @@ export default function BookPooja() {
   });
   const confirmTitle = created
     ? created.payment_option === 'ADVANCE' && created.advance_amount > 0
-      ? fmt(t.booking.payAdvanceBtn, { amount: formatINR(created.advance_amount) })
+      ? fmt(t.commission.payNowBtn, { amount: formatINR(created.advance_amount) })
       : t.booking.viewBooking
     : free
-      ? t.offers.confirmFree
-      : paymentOption === 'ADVANCE' && quote
-        ? fmt(t.booking.confirmPay, { amount: formatINR(quote.payableNow) })
+      ? quote.total === 0
+        ? t.offers.confirmFree
+        : t.booking.confirm
+      : quote
+        ? fmt(t.commission.payNowBtn, { amount: formatINR(quote.payNow) })
         : t.booking.confirm;
 
   return (
@@ -771,24 +774,13 @@ export default function BookPooja() {
           ) : null}
 
           <Overline className="mb-2 mt-1">{t.booking.payment}</Overline>
-          {free ? (
+          {free && quote.total === 0 ? (
             <Banner tone="success">
               <BannerText tone="success">{t.offers.free}</BannerText>
             </Banner>
-          ) : (
-            <>
-              <ChoiceCard
-                selected={paymentOption === 'ADVANCE'}
-                onPress={() => setPaymentOption('ADVANCE')}
-                icon={Wallet}
-                title={fmt(t.booking.payAdvance, { amount: formatINR(computeQuote(pricing, samagri, 'ADVANCE', settings, offer.discount).advance) })}
-                body={t.booking.payAdvanceSub}
-              />
-              <ChoiceCard selected={paymentOption === 'PAY_AFTER'} onPress={() => setPaymentOption('PAY_AFTER')} icon={HandCoins} title={t.booking.payAfter} body={t.booking.payAfterSub} />
-            </>
-          )}
+          ) : null}
           <Card>
-            <PriceBreakdown quote={quote} paymentOption={paymentOption} offerLabel={offer.preview?.code ?? null} />
+            <PriceBreakdown quote={quote} commissionPercent={settings.commission_percent} offerLabel={offer.preview?.code ?? null} />
           </Card>
         </View>
       ) : null}
@@ -850,15 +842,15 @@ export default function BookPooja() {
             placeholder={t.booking.notesPlaceholder}
           />
           <Card>
-            <PriceBreakdown quote={quote} paymentOption={free ? undefined : paymentOption} offerLabel={offer.preview?.code ?? null} />
-            {free ? <Caption className="mt-1 text-success">{t.offers.free}</Caption> : null}
+            <PriceBreakdown quote={quote} commissionPercent={settings.commission_percent} offerLabel={offer.preview?.code ?? null} />
+            {free && quote.total === 0 ? <Caption className="mt-1 text-success">{t.offers.free}</Caption> : null}
             {pooja.price_varies ? <Caption className="mt-2">{fmt(t.booking.priceVaries, { amount: formatINR(pooja.base_dakshina) })}</Caption> : null}
           </Card>
           {created ? (
             <View className="mt-3">
               <Banner tone="success">
                 <Text className="font-body-bold text-[13px] text-success">{fmt(t.booking.created, { code: created.booking_code })}</Text>
-                <BannerText tone="success">{created.payment_option === 'ADVANCE' && created.advance_amount > 0 ? t.booking.createdAdvance : t.booking.redirecting}</BannerText>
+                <BannerText tone="success">{created.payment_option === 'ADVANCE' && created.advance_amount > 0 ? fmt(t.commission.confirmText, { amount: formatINR(created.advance_amount) }) : t.booking.redirecting}</BannerText>
               </Banner>
             </View>
           ) : null}

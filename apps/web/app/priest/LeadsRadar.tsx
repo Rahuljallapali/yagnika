@@ -371,13 +371,25 @@ function LeadCard({
                 {fmt(P.posted, { code: l.booking_code, ago: timeAgoL(l.created_at, locale) })}
               </p>
             </div>
-            <div className="text-right">
-              <p className="font-heading text-xl font-bold text-vermilion">{formatINR(l.dakshina_amount + l.samagri_amount)}</p>
-              <p className="text-xs text-muted">
-                {fmt(P.dakshinaLine, { amount: formatINR(l.dakshina_amount) })}
-                {l.samagri_amount > 0 && fmt(P.kitLine, { amount: formatINR(l.samagri_amount) })}
-              </p>
-            </div>
+            {l.direct_balance != null ? (
+              <div className="text-right">
+                <p className="text-xs font-semibold text-sandalwood-soft">{t.commission.collectLabel}</p>
+                <p className="font-heading text-xl font-bold text-vermilion" data-testid="lead-direct">
+                  {formatINR(l.direct_balance)}
+                </p>
+                <p className="text-xs text-muted">
+                  {t.commission.dakshinaTotal} {formatINR(l.dakshina_amount)}
+                </p>
+              </div>
+            ) : (
+              <div className="text-right">
+                <p className="font-heading text-xl font-bold text-vermilion">{formatINR(l.dakshina_amount + l.samagri_amount)}</p>
+                <p className="text-xs text-muted">
+                  {fmt(P.dakshinaLine, { amount: formatINR(l.dakshina_amount) })}
+                  {l.samagri_amount > 0 && fmt(P.kitLine, { amount: formatINR(l.samagri_amount) })}
+                </p>
+              </div>
+            )}
           </div>
           <dl className="mt-3 grid gap-x-4 gap-y-1.5 text-sm text-sandalwood sm:grid-cols-2">
             <div className="flex items-center gap-1.5">
@@ -414,7 +426,11 @@ function LeadCard({
           </dl>
           <div className="mt-2 flex flex-wrap gap-2">
             {l.is_direct_request && <span className="badge bg-vermilion text-white">{P.direct}</span>}
-            <span className="badge bg-sand text-gold-deep">{l.payment_option === 'ADVANCE' ? P.advancePaid : P.payAfter}</span>
+            {l.direct_balance != null ? (
+              <span className="badge bg-sand text-gold-deep">{t.commission.youCollectSub}</span>
+            ) : (
+              <span className="badge bg-sand text-gold-deep">{l.payment_option === 'ADVANCE' ? P.advancePaid : P.payAfter}</span>
+            )}
           </div>
           <div className="mt-4 flex gap-2">
             <button type="button" className="btn-primary flex-1 sm:flex-none" disabled={!!busy} onClick={() => onAccept(l)}>

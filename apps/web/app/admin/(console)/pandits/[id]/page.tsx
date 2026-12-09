@@ -12,6 +12,7 @@ import {
   type AdminAuditEntry,
   type Booking,
   type Priest,
+  type PriestKyc,
   type PriestPayout,
   type PriestReportRow,
   type Review,
@@ -25,6 +26,7 @@ import { resolveRange } from '../../_ui/range';
 import { ReviewModeration, type AdminReviewRow } from '../../reviews/ReviewModeration';
 import { auditSummary, ACTION_LABEL } from '../../activity/audit';
 import { PanditActions, PanditEarningsChart } from './PanditActions';
+import { KycPanel, kycOf } from '../../_ui/KycPanel';
 import { RefundPanel } from '../../_ui/RefundPanel';
 
 export const metadata: Metadata = { title: 'Pandit' };
@@ -45,7 +47,7 @@ export default async function AdminPanditPage({ params, searchParams }: { params
   const range = resolveRange(sp, 'year');
   const today = todayIST();
 
-  const { data: priestRow } = await supabase.from('priests').select('*, profiles!priests_id_fkey(email, avatar_url, is_blocked, blocked_reason, created_at)').eq('id', id).maybeSingle();
+  const { data: priestRow } = await supabase.from('priests').select('*, profiles!priests_id_fkey(email, avatar_url, is_blocked, blocked_reason, created_at), priest_kyc(*)').eq('id', id).maybeSingle();
   if (!priestRow) notFound();
   const p = priestRow as Priest & { profiles: { email: string | null; avatar_url: string | null; is_blocked: boolean; blocked_reason: string | null; created_at: string } | null };
 
@@ -164,6 +166,13 @@ export default async function AdminPanditPage({ params, searchParams }: { params
         {p.is_verified_paid && (p.verification_status === 'PENDING' || p.verification_status === 'REJECTED') && (
           <RefundPanel kind="ONBOARDING" id={p.id} label={`${p.full_name}’s joining fee`} className="mt-4" />
         )}
+      </section>
+
+      <section aria-labelledby="pd-kyc" className="card mt-6 px-5 py-5">
+        <h2 id="pd-kyc" className="mb-3 text-base font-bold">
+          KYC &amp; payout account
+        </h2>
+        <KycPanel kyc={kycOf((priestRow as { priest_kyc?: PriestKyc | PriestKyc[] | null } | null)?.priest_kyc)} />
       </section>
 
       <section aria-labelledby="pd-kpi" className="mt-8">

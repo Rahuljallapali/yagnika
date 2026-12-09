@@ -24,11 +24,17 @@ export function IdProofPicker({
   onChange,
   existingPath,
   error,
+  hint,
+  onFileText,
 }: {
   value: PickedFile | null;
   onChange: (f: PickedFile | null) => void;
   existingPath: string | null;
   error?: string | null;
+  /** Replaces the default ID-proof hint */
+  hint?: string;
+  /** Replaces the default "on file" text */
+  onFileText?: string;
 }) {
   const { t } = useI18n();
   const [pickError, setPickError] = useState<string | null>(null);
@@ -99,7 +105,7 @@ export function IdProofPicker({
       ) : existingPath ? (
         <View className="mb-3 flex-row items-center gap-2 rounded-xl bg-sand p-3">
           <ShieldCheck size={18} color={colors.success} />
-          <Text className="flex-1 font-body-medium text-[13px] text-sandalwood">{t.idProof.onFile}</Text>
+          <Text className="flex-1 font-body-medium text-[13px] text-sandalwood">{onFileText ?? t.idProof.onFile}</Text>
         </View>
       ) : null}
       <View className="flex-row gap-2">
@@ -113,7 +119,7 @@ export function IdProofPicker({
           <Button title={t.idProof.pdf} icon={FileText} variant="outline" size="sm" onPress={() => void fromFiles()} />
         </View>
       </View>
-      <Text className="mt-2 font-body text-xs leading-[18px] text-muted">{t.priestForm.idHint}</Text>
+      <Text className="mt-2 font-body text-xs leading-[18px] text-muted">{hint ?? t.priestForm.idHint}</Text>
       {pickError || error ? <Text className="mt-1.5 font-body-medium text-xs text-danger">{pickError ?? error}</Text> : null}
     </View>
   );

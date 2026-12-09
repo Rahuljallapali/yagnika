@@ -1,3 +1,4 @@
+import { paymentSplit } from '@/lib/payment-split';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -34,6 +35,7 @@ export default async function BookingReceiptPage({ params }: { params: Promise<{
   const R = t.receipt;
   const payments = (pays ?? []) as Payment[];
   const due = b.status === 'CANCELLED' ? 0 : Math.max(0, b.total_amount - b.amount_paid);
+  const split = paymentSplit(b);
   const contact = priv as { contact_name: string; address_line: string } | null;
 
   return (
@@ -59,11 +61,17 @@ export default async function BookingReceiptPage({ params }: { params: Promise<{
           rows={[
             { label: R.dakshina, value: formatINR(b.dakshina_amount) },
             { label: R.samagri, value: b.samagri_amount > 0 ? formatINR(b.samagri_amount) : SAMAGRI_OPTION_LABEL_I18N[locale].SELF },
-            { label: R.platformFee, value: formatINR(b.platform_fee) },
+            ...(b.platform_fee > 0 || !split.commission ? [{ label: R.platformFee, value: formatINR(b.platform_fee) }] : []),
             ...(b.discount_amount > 0 ? [{ label: `${R.discount}${b.coupon_code ? ` (${b.coupon_code})` : ''}`, value: `−${formatINR(b.discount_amount)}`, tone: 'success' as const }] : []),
             { label: R.total, value: formatINR(b.total_amount), strong: true },
-            { label: R.paid, value: formatINR(b.amount_paid) },
-            ...(due > 0 ? [{ label: R.balance, value: formatINR(due) }] : []),
+            ...(split.commission
+              ? [
+                  { label: split.onlinePaid ? t.commission.paidOnline : t.commission.dueOnline, value: formatINR(split.online) },
+                  ...(b.status !== 'CANCELLED'
+                    ? [{ label: split.directSettled ? t.commission.toPanditSettled : t.commission.toPandit, value: formatINR(split.direct), tone: split.directSettled ? ('success' as const) : undefined }]
+                    : []),
+                ]
+              : [{ label: R.paid, value: formatINR(b.amount_paid) }, ...(due > 0 ? [{ label: R.balance, value: formatINR(due) }] : [])]),
             ...(b.tip_amount > 0 ? [{ label: R.tips, value: formatINR(b.tip_amount), tone: 'muted' as const }] : []),
           ]}
         />

@@ -1,3 +1,4 @@
+import { paymentSplit } from '@/lib/payment-split';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Package, Receipt, RotateCcw, Search, Star } from 'lucide-react';
@@ -299,9 +300,26 @@ export default async function UserHistoryPage({ searchParams }: { searchParams: 
                       {priest ? <PriestAvatar name={priest.full_name} url={priest.avatar_url} size={20} /> : null}
                       {priest?.full_name ?? (b.priest_id ? t.tracker.panditji : H.noPandit)}
                     </span>
-                    <span>
-                      {b.booking_code} · {fmt(H.paidLine, { amount: formatINR(b.amount_paid) })} / {formatINR(b.total_amount)} · {PAYMENT_STATUS_LABEL_I18N[locale][b.payment_status]}
-                    </span>
+                    {(() => {
+                      const s = paymentSplit(b);
+                      return s.commission ? (
+                        <span>
+                          {b.booking_code} · {s.onlinePaid ? t.commission.paidOnline : t.commission.dueOnline} {formatINR(s.online)}
+                          {b.status !== 'CANCELLED' && s.direct > 0 && (
+                            <>
+                              {' · '}
+                              <span className={s.directSettled ? 'text-success' : undefined}>
+                                {s.directSettled ? t.commission.toPanditSettled : t.commission.toPandit} {formatINR(s.direct)}
+                              </span>
+                            </>
+                          )}
+                        </span>
+                      ) : (
+                        <span>
+                          {b.booking_code} · {fmt(H.paidLine, { amount: formatINR(b.amount_paid) })} / {formatINR(b.total_amount)} · {PAYMENT_STATUS_LABEL_I18N[locale][b.payment_status]}
+                        </span>
+                      );
+                    })()}
                     {b.discount_amount > 0 && <span className="text-success">{fmt(H.saved, { amount: formatINR(b.discount_amount) })}</span>}
                     {b.tip_amount > 0 && <span>{t.tracker.tip} {formatINR(b.tip_amount)}</span>}
                     {refundBy.has(b.id) && (

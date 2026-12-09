@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
       if (!body.booking_id) throw new HttpError(400, 'INVALID_REQUEST');
       const { data: booking } = await db
         .from('bookings')
-        .select('id, booking_code, user_id, status, payment_option, payment_status, advance_amount, total_amount, amount_paid, poojas(name)')
+        .select('id, booking_code, user_id, status, payment_option, payment_status, advance_amount, total_amount, amount_paid, commission_amount, poojas(name)')
         .eq('id', body.booking_id)
         .maybeSingle();
       if (!booking || booking.user_id !== user.id) throw new HttpError(404, 'BOOKING_NOT_FOUND');
@@ -97,6 +97,8 @@ Deno.serve(async (req) => {
         amountRupees = booking.advance_amount;
         description = `Advance for ${poojaName} (${booking.booking_code})`;
       } else if (body.purpose === 'BOOKING_BALANCE') {
+        // Commission bookings: the rest of the dakshina is paid to the Pandit directly, never online.
+        if (booking.commission_amount !== null) throw new HttpError(409, 'PAY_PANDIT_DIRECTLY');
         if (!['ACCEPTED', 'PRIEST_EN_ROUTE', 'IN_PROGRESS', 'COMPLETED'].includes(booking.status)) throw new HttpError(409, 'INVALID_STATUS');
         amountRupees = booking.total_amount - booking.amount_paid;
         if (amountRupees <= 0) throw new HttpError(409, 'ALREADY_PAID');

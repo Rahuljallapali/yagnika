@@ -14,6 +14,8 @@ import { useMemo, useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
 
 import { PrivacyNote } from '@/components/Notices';
+import { LiveShare } from '@/components/live/LiveShare';
+import { ContactSupportButton } from '@/components/support/Support';
 import { StatusStepper } from '@/components/StatusStepper';
 import { TempleArchCard } from '@/components/brand/TempleArch';
 import { KitOrderCard } from '@/components/samagri/OrderParts';
@@ -96,6 +98,10 @@ export default function JobDetail() {
   }
 
   const due = b.total_amount - b.amount_paid;
+  const commission = b.commission_amount != null;
+  const direct = b.direct_balance ?? 0;
+  // record_cash_payment settles total − paid, which on a commission booking is exactly the direct balance.
+  const directDue = commission && direct > 0 && b.payment_status !== 'PAID';
   const isKit = b.samagri_option === 'KIT';
   const meta = BOOKING_STATUS_META_I18N[locale][b.status];
 
@@ -167,6 +173,12 @@ export default function JobDetail() {
     Alert.alert(P.cashTitle, fmt(P.cashText, { amount: formatINR(due) }), [
       { text: P.goBack, style: 'cancel' },
       { text: P.cashBtn, onPress: () => void run('cash', () => recordCashPayment(b.id), P.cashRecorded) },
+    ]);
+
+  const confirmDirect = () =>
+    Alert.alert(t.commission.markTitle, fmt(t.commission.markText, { amount: formatINR(direct) }), [
+      { text: P.goBack, style: 'cancel' },
+      { text: t.commission.markBtn, onPress: () => void run('cash', () => recordCashPayment(b.id), t.commission.marked) },
     ]);
 
   const confirmComplete = () =>
@@ -241,6 +253,8 @@ export default function JobDetail() {
         <Button title={P.startJourney} icon={Route} className="mb-4" loading={busy === 'enroute'} disabled={!!busy} onPress={() => void run('enroute', () => markEnRoute(b.id), P.journeyStarted)} />
       ) : null}
 
+      {b.status === 'PRIEST_EN_ROUTE' ? <LiveShare bookingId={b.id} onStopped={() => void booking.reload({ silent: true })} /> : null}
+
       {b.status === 'ACCEPTED' || b.status === 'PRIEST_EN_ROUTE' ? (
         <Card className="mb-4">
           <View className="mb-1 flex-row items-center gap-2">
@@ -303,29 +317,61 @@ export default function JobDetail() {
         </Card>
       ) : null}
 
-      <Card className="mb-4">
-        <View className="mb-1 flex-row items-center justify-between">
-          <Overline>{t.tracker.payment}</Overline>
-          <Badge label={PAYMENT_STATUS_LABEL_I18N[locale][b.payment_status]} tone={b.payment_status === 'PAID' ? 'success' : 'gold'} />
-        </View>
-        <Row label={P.yourDakshina} value={formatINR(b.dakshina_amount)} strong />
-        {b.samagri_amount > 0 ? <Row label={P.kit} value={formatINR(b.samagri_amount)} /> : null}
-        <Row label={P.platformFee} value={formatINR(b.platform_fee)} />
-        <Row label={P.devoteeTotal} value={formatINR(b.total_amount)} muted />
-        <Row label={P.paidSoFar} value={formatINR(b.amount_paid)} />
-        {due > 0 && b.status !== 'CANCELLED' ? <Row label={P.balanceDue} value={formatINR(due)} tone="accent" /> : null}
-        {b.tip_amount > 0 ? <Row label={P.tips} value={formatINR(b.tip_amount)} tone="success" /> : null}
-        {due > 0 && (b.status === 'IN_PROGRESS' || b.status === 'COMPLETED') ? (
-          <Button title={fmt(P.recordCash, { amount: formatINR(due) })} icon={Banknote} variant="outline" className="mt-3" loading={busy === 'cash'} disabled={!!busy} onPress={confirmCash} />
-        ) : null}
-        {due > 0 && b.payment_option === 'PAY_AFTER' && b.status !== 'COMPLETED' && b.status !== 'IN_PROGRESS' && b.status !== 'CANCELLED' ? (
-          <Caption className="mt-2">{t.jobApp.payAfterNote}</Caption>
-        ) : null}
-      </Card>
+      {commission ? (
+        // Commission booking: the Pandit's money is what they collect directly; the devotee total
+        // (which would reveal any offer discount) is never shown.
+        <Card className="mb-4">
+          <View className="mb-1 flex-row items-center justify-between">
+            <Overline>{t.tracker.payment}</Overline>
+            <Badge label={directDue ? t.commission.confirmedOnline : t.commission.received} tone="success" />
+          </View>
+          <Row label={P.yourDakshina} value={formatINR(b.dakshina_amount)} />
+          <Row label={t.commission.commissionPaid} value={`−${formatINR(b.commission_amount ?? 0)}`} muted />
+          <View className="my-1 h-px bg-line" />
+          <Row label={t.commission.youCollect} value={formatINR(direct)} strong tone={directDue ? 'accent' : 'success'} />
+          {b.samagri_amount > 0 ? <Row label={t.commission.kitPaid} value={formatINR(b.samagri_amount)} muted /> : null}
+          {b.tip_amount > 0 ? <Row label={P.tips} value={formatINR(b.tip_amount)} tone="success" /> : null}
+          {directDue && b.status !== 'CANCELLED' ? <Caption className="mt-2">{t.commission.youCollectHint}</Caption> : null}
+          {directDue && (b.status === 'IN_PROGRESS' || b.status === 'COMPLETED') ? (
+            <Button
+              title={fmt(t.commission.markReceived, { amount: formatINR(direct) })}
+              icon={Banknote}
+              variant="outline"
+              className="mt-3"
+              loading={busy === 'cash'}
+              disabled={!!busy}
+              onPress={confirmDirect}
+            />
+          ) : directDue && (b.status === 'ACCEPTED' || b.status === 'PRIEST_EN_ROUTE') ? (
+            <Caption className="mt-1">{t.commission.collectLater}</Caption>
+          ) : null}
+        </Card>
+      ) : (
+        <Card className="mb-4">
+          <View className="mb-1 flex-row items-center justify-between">
+            <Overline>{t.tracker.payment}</Overline>
+            <Badge label={PAYMENT_STATUS_LABEL_I18N[locale][b.payment_status]} tone={b.payment_status === 'PAID' ? 'success' : 'gold'} />
+          </View>
+          <Row label={P.yourDakshina} value={formatINR(b.dakshina_amount)} strong />
+          {b.samagri_amount > 0 ? <Row label={P.kit} value={formatINR(b.samagri_amount)} /> : null}
+          {b.platform_fee > 0 ? <Row label={P.platformFee} value={formatINR(b.platform_fee)} /> : null}
+          <Row label={P.devoteeTotal} value={formatINR(b.total_amount)} muted />
+          <Row label={P.paidSoFar} value={formatINR(b.amount_paid)} />
+          {due > 0 && b.status !== 'CANCELLED' ? <Row label={P.balanceDue} value={formatINR(due)} tone="accent" /> : null}
+          {b.tip_amount > 0 ? <Row label={P.tips} value={formatINR(b.tip_amount)} tone="success" /> : null}
+          {due > 0 && (b.status === 'IN_PROGRESS' || b.status === 'COMPLETED') ? (
+            <Button title={fmt(P.recordCash, { amount: formatINR(due) })} icon={Banknote} variant="outline" className="mt-3" loading={busy === 'cash'} disabled={!!busy} onPress={confirmCash} />
+          ) : null}
+          {due > 0 && b.payment_option === 'PAY_AFTER' && b.status !== 'COMPLETED' && b.status !== 'IN_PROGRESS' && b.status !== 'CANCELLED' ? (
+            <Caption className="mt-2">{t.jobApp.payAfterNote}</Caption>
+          ) : null}
+        </Card>
+      )}
 
       {b.status === 'ACCEPTED' || b.status === 'PRIEST_EN_ROUTE' ? (
         <Button title={P.release} icon={Undo2} variant="danger" loading={busy === 'release'} disabled={!!busy} onPress={confirmRelease} />
       ) : null}
+      <ContactSupportButton bookingId={b.id} code={b.booking_code} />
     </Screen>
   );
 }

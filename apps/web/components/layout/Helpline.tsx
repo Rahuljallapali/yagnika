@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { MessageCircle, Phone, PhoneCall } from 'lucide-react';
 import { telLink, whatsappLink } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
@@ -80,6 +81,9 @@ export function Helpline({ info, variant, pooja, className }: { info: HelplineIn
         <h2 className="text-lg font-bold">{H.title}</h2>
         <p className="mt-0.5 text-sm text-sandalwood-soft">{H.text}</p>
         {info.hours && <p className="mt-0.5 text-xs text-muted">{fmt(H.hours, { hours: info.hours })}</p>}
+        <Link href="/support" className="mt-1 inline-block text-xs font-semibold text-saffron hover:underline">
+          {t.support.chatInstead}
+        </Link>
       </div>
       {buttons}
     </section>

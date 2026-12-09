@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { MessageCircle, Send } from 'lucide-react';
-import { formatTimeIST, type Message } from '@yagnika/shared';
+import Link from 'next/link';
+import { LifeBuoy, MessageCircle, Send } from 'lucide-react';
+import { bookingChatOpen, formatTimeIST, type Message } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
 import { formatDateTimeL } from '@/lib/i18n/format';
 import { createClient } from '@/lib/supabase/client';
@@ -10,19 +11,26 @@ import { cn } from '@/lib/utils';
 import { LiveDot } from '@/components/brand/Diya';
 import { Spinner } from '@/components/ui/Feedback';
 
-/** In-app booking chat between devotee and Pandit (messages table + realtime INSERTs). */
+/**
+ * In-app booking chat between devotee and Pandit (messages table + realtime INSERTs). Sending is open
+ * only while the booking is live (bookingChatOpen — the database enforces the same window); the history
+ * stays readable afterwards, with a link to Yagnika support.
+ */
 export function Chat({
   bookingId,
   meId,
   counterpartName,
   canSend,
   lockedReason,
+  booking,
 }: {
   bookingId: string;
   meId: string;
   counterpartName: string;
   canSend: boolean;
   lockedReason?: string;
+  /** For the chat window (status, Pandit, scheduled end) */
+  booking: { priest_id: string | null; status: string; scheduled_end: string };
 }) {
   const supabase = createClient();
   const { locale, t, fmt, err: errText } = useI18n();
@@ -32,6 +40,12 @@ export function Chat({
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
+  // the database refused a message (window closed while the page was open)
+  const [closedNow, setClosedNow] = useState(false);
+  const open = canSend && !closedNow && bookingChatOpen(booking);
+  const ended = booking.status === 'COMPLETED' || booking.status === 'CANCELLED' || closedNow || (!!booking.priest_id && canSend && !open);
+  const closedText =
+    booking.status === 'COMPLETED' ? t.support.chatClosedCompleted : booking.status === 'CANCELLED' ? t.support.chatClosedCancelled : t.support.chatClosedExpired;
 
   useEffect(() => {
     let cancelled = false;
@@ -75,7 +89,11 @@ export function Chat({
     const { data, error: err } = await supabase.from('messages').insert({ booking_id: bookingId, sender_id: meId, body: text.slice(0, 2000) }).select('*').single();
     setSending(false);
     if (err) {
-      setError(err.message.includes('row-level security') ? t.chat.closedStage : errText(err));
+      if (err.message.includes('row-level security')) {
+        setClosedNow(true);
+        return;
+      }
+      setError(errText(err));
       return;
     }
     setBody('');
@@ -120,7 +138,7 @@ export function Chat({
         })}
       </div>
       {error && <p className="px-4 pb-2 text-xs text-danger">{error}</p>}
-      {canSend ? (
+      {open ? (
         <form onSubmit={send} className="flex flex-wrap gap-2 border-t border-line p-3">
           <label htmlFor={`msg-${bookingId}`} className="sr-only">
             {t.chat.message}
@@ -140,7 +158,14 @@ export function Chat({
           <p className="w-full text-[11px] text-muted">{t.privacy.chatMasked}</p>
         </form>
       ) : (
-        <p className="border-t border-line px-4 py-3 text-sm text-muted">{lockedReason ?? t.chat.opensLater}</p>
+        <div className="border-t border-line px-4 py-3 text-sm" data-testid="chat-closed">
+          <p className="text-muted">{ended ? closedText : (lockedReason ?? t.chat.opensLater)}</p>
+          {ended && (
+            <Link href={`/support?booking=${bookingId}`} className="mt-1 inline-flex items-center gap-1.5 font-semibold text-saffron hover:underline">
+              <LifeBuoy className="h-4 w-4" aria-hidden /> {t.support.needHelp}
+            </Link>
+          )}
+        </div>
       )}
     </section>
   );

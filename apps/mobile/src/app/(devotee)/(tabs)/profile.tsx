@@ -9,6 +9,7 @@ import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { DeleteAccountCard, LegalLinks } from '@/components/Legal';
 import { BlockedNotice } from '@/components/Notices';
 import { OrnateDivider } from '@/components/brand/Divider';
+import { SupportLink } from '@/components/support/Support';
 import { Text } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -146,6 +147,7 @@ export default function DevoteeProfile() {
       <LinkRow icon={History} title={t.history.title} hint={t.profileApp.historyHint} href="/history" />
       <LinkRow icon={Package} title={t.orders.title} hint={t.profileApp.ordersHint} href="/orders" />
       <LinkRow icon={MapPinned} title={t.address.book.title} hint={t.profileApp.addressesHint} href="/addresses" />
+      <SupportLink />
 
       <LegalLinks />
 

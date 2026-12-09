@@ -44,7 +44,7 @@ function Form({ existing }: { existing: Priest | null }) {
   const { t, fmt, locale } = useI18n();
   const F = t.priestForm;
   const { userId, profile, signOut } = useAuth();
-  const { setPriest } = usePriest();
+  const { setPriest, kyc } = usePriest();
   const params = useLocalSearchParams<{ mode?: string }>();
   const editing = !!existing;
   const poojas = useAsync(fetchPoojas, []);
@@ -145,6 +145,8 @@ function Form({ existing }: { existing: Priest | null }) {
       haptic.success();
       const isActive = row.is_verified_paid && row.verification_status === 'APPROVED';
       if (isActive && params.mode === 'edit' && router.canGoBack()) router.back();
+      // Step 2: KYC & payout account (required before approval), then the fee / review screen.
+      else if (!isActive && !kyc) router.replace({ pathname: '/kyc', params: { flow: 'onboarding' } });
       else router.replace(isActive ? '/leads' : '/activation');
     } catch (err) {
       haptic.error();
@@ -322,8 +324,8 @@ function Form({ existing }: { existing: Priest | null }) {
 }
 
 export default function PriestOnboarding() {
-  const { priest, loading } = usePriest();
-  if (loading) return <LoadingView />;
+  const { priest, loading, kycLoading } = usePriest();
+  if (loading || kycLoading) return <LoadingView />;
   // keyed so the form re-initialises once the row arrives
   return <Form key={priest?.id ?? 'new'} existing={priest} />;
 }

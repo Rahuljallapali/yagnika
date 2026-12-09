@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
+import { KycPanel } from '../_ui/KycPanel';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Info, Plus } from 'lucide-react';
-import { formatDateTimeIST, formatINR, friendlyError, type PayoutDirection, type PayoutMethod, type PriestBalance, type PriestPayout } from '@yagnika/shared';
+import { formatDateTimeIST, formatINR, friendlyError, type PayoutDirection, type PayoutMethod, type PriestBalance, type PriestKyc, type PriestPayout } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
@@ -26,11 +27,14 @@ export function PayoutsManager({
   balances,
   payouts,
   priests,
+  kycs,
   recordFor,
 }: {
   balances: PriestBalance[];
   payouts: (PriestPayout & PayoutRow)[];
   priests: { id: string; full_name: string; base_city: string }[];
+  /** Pandits' payout accounts (bank / UPI) to pay to */
+  kycs: PriestKyc[];
   /** Open the "Record payout" dialog for this Pandit (link from their detail page) */
   recordFor: string | null;
 }) {
@@ -300,6 +304,12 @@ export function PayoutsManager({
                 </p>
               )}
             </div>
+            {draft.priestId && draft.direction === 'TO_PRIEST' && (
+              <div>
+                <p className="label">Pay to</p>
+                <KycPanel kyc={kycs.find((k) => k.priest_id === draft.priestId) ?? null} compact />
+              </div>
+            )}
             <fieldset>
               <legend className="label">Direction</legend>
               <div className="grid grid-cols-2 gap-2">

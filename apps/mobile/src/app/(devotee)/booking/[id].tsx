@@ -21,6 +21,8 @@ import { View } from 'react-native';
 import { PrivacyNote } from '@/components/Notices';
 import { PaymentSheet } from '@/components/PaymentSheet';
 import { PriestCard } from '@/components/PriestCard';
+import { LiveTracking } from '@/components/live/LiveTracking';
+import { ContactSupportButton } from '@/components/support/Support';
 import { RefundStatus } from '@/components/RefundStatus';
 import { StatusStepper } from '@/components/StatusStepper';
 import { Diya } from '@/components/brand/Diya';
@@ -154,8 +156,11 @@ export default function BookingTracker() {
 
   const meta = BOOKING_STATUS_META_I18N[locale][b.status];
   const due = b.total_amount - b.amount_paid;
+  // Commission bookings: the online part confirmed it; the rest goes to the Pandit directly (never online).
+  const commission = b.commission_amount != null;
+  const direct = b.direct_balance ?? 0;
   const advanceUnpaid = b.payment_option === 'ADVANCE' && b.payment_status === 'UNPAID' && b.status === 'PENDING' && b.advance_amount > 0;
-  const canPayBalance = ['ACCEPTED', 'PRIEST_EN_ROUTE', 'IN_PROGRESS', 'COMPLETED'].includes(b.status) && due > 0;
+  const canPayBalance = !commission && ['ACCEPTED', 'PRIEST_EN_ROUTE', 'IN_PROGRESS', 'COMPLETED'].includes(b.status) && due > 0;
   const showOtp = ['PENDING', 'ACCEPTED', 'PRIEST_EN_ROUTE'].includes(b.status);
   const tipAmount = customTip ? Math.floor(Number(customTip)) : (tip ?? 0);
   const tipValid = Number.isFinite(tipAmount) && tipAmount >= TIP_MIN && tipAmount <= TIP_MAX;
@@ -266,17 +271,21 @@ export default function BookingTracker() {
         <Card tone="sand" className="mb-4">
           <View className="flex-row items-center gap-2">
             <Wallet size={18} color={colors.saffronDark} />
-            <Text className="font-body-bold text-[15px] text-sandalwood">{t.tracker.advancePending}</Text>
+            <Text className="font-body-bold text-[15px] text-sandalwood">{commission ? t.commission.confirmTitle : t.tracker.advancePending}</Text>
           </View>
-          <Caption className="mt-1 text-[13px] text-sandalwood-soft">{fmt(t.tracker.advancePendingText, { amount: formatINR(b.advance_amount) })}</Caption>
+          <Caption className="mt-1 text-[13px] text-sandalwood-soft">
+            {fmt(commission ? t.commission.confirmText : t.tracker.advancePendingText, { amount: formatINR(b.advance_amount) })}
+          </Caption>
           <Button
-            title={fmt(t.tracker.payAdvance, { amount: formatINR(b.advance_amount) })}
+            title={fmt(commission ? t.commission.payNowBtn : t.tracker.payAdvance, { amount: formatINR(b.advance_amount) })}
             className="mt-3"
             loading={payment.busy}
             onPress={() => void payment.pay({ purpose: 'BOOKING_ADVANCE', bookingId: b.id })}
           />
         </Card>
       ) : null}
+
+      {b.status === 'PRIEST_EN_ROUTE' ? <LiveTracking bookingId={b.id} /> : null}
 
       {showOtp ? (
         <Card className="mb-4">
@@ -379,14 +388,39 @@ export default function BookingTracker() {
         </View>
         <Row label={t.price.dakshina} value={formatINR(b.dakshina_amount)} />
         <Row label={t.price.kit} value={b.samagri_amount ? formatINR(b.samagri_amount) : t.price.arrangedByYou} muted={!b.samagri_amount} />
-        <Row label={t.price.platformFee} value={formatINR(b.platform_fee)} />
+        {b.platform_fee > 0 ? <Row label={t.price.platformFee} value={formatINR(b.platform_fee)} /> : null}
         {b.discount_amount > 0 ? (
           <Row label={b.coupon_code ? `${t.offers.discountLine} (${b.coupon_code})` : t.offers.discountLine} value={`−${formatINR(b.discount_amount)}`} tone="success" />
         ) : null}
         <View className="my-1 h-px bg-line" />
         <Row label={t.price.total} value={formatINR(b.total_amount)} strong />
-        <Row label={t.priest.paidSoFar} value={formatINR(b.amount_paid)} />
-        {due > 0 && b.status !== 'CANCELLED' ? <Row label={t.tracker.balanceDue} value={formatINR(due)} strong /> : null}
+        {commission ? (
+          <>
+            <Row
+              label={b.payment_status === 'UNPAID' ? t.commission.payNow : t.commission.paidOnline}
+              value={formatINR(b.advance_amount)}
+              tone={b.payment_status === 'UNPAID' ? 'accent' : 'success'}
+            />
+            {direct > 0 && b.status !== 'CANCELLED' ? (
+              <Row
+                label={b.payment_status === 'PAID' ? t.commission.paidToPandit : t.commission.payPandit}
+                value={formatINR(direct)}
+                tone={b.payment_status === 'PAID' ? 'success' : undefined}
+                strong={b.payment_status !== 'PAID'}
+              />
+            ) : null}
+            {direct > 0 && b.status !== 'CANCELLED' ? (
+              <Caption className="mt-2">
+                {b.payment_status === 'PAID' ? fmt(t.commission.panditReceived, { amount: formatINR(direct) }) : fmt(t.commission.payPanditNote, { amount: formatINR(direct) })}
+              </Caption>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <Row label={t.priest.paidSoFar} value={formatINR(b.amount_paid)} />
+            {due > 0 && b.status !== 'CANCELLED' ? <Row label={t.tracker.balanceDue} value={formatINR(due)} strong /> : null}
+          </>
+        )}
         {b.tip_amount > 0 ? <Row label={t.tracker.tip} value={formatINR(b.tip_amount)} /> : null}
         {b.poojas?.price_varies && b.status !== 'CANCELLED' && b.status !== 'COMPLETED' ? <Caption className="mt-2">{t.trackerApp.priceVaries}</Caption> : null}
         {canPayBalance ? (
@@ -482,6 +516,7 @@ export default function BookingTracker() {
       ) : null}
 
       {devoteeCanCancel(b.status) ? <Button title={t.tracker.cancelBooking} variant="danger" icon={CircleX} onPress={() => void openCancel()} /> : null}
+      <ContactSupportButton bookingId={b.id} code={b.booking_code} />
       {(b.status === 'COMPLETED' || b.status === 'CANCELLED') && b.poojas ? (
         <Button
           title={t.trackerApp.bookAgain}

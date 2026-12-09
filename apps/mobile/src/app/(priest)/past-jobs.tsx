@@ -150,12 +150,22 @@ export default function PriestPastJobs() {
         </View>
         {r.status === 'COMPLETED' ? (
           <View className="mt-2 flex-row flex-wrap gap-x-3 gap-y-1">
-            <Text className="font-body-bold text-[13px] text-success">{fmt(H.dakshina, { amount: formatINR(r.dakshina_amount) })}</Text>
+            {r.commission_amount != null ? (
+              // Commission booking: the Pandit's share is the balance collected directly from the devotee.
+              <Text className="font-body-bold text-[13px] text-success">
+                {fmt(r.payment_status === 'PAID' ? t.commission.collected : t.commission.toCollect, { amount: formatINR(r.direct_balance ?? 0) })}
+              </Text>
+            ) : (
+              <Text className="font-body-bold text-[13px] text-success">{fmt(H.dakshina, { amount: formatINR(r.dakshina_amount) })}</Text>
+            )}
             {r.tip_amount > 0 ? <Text className="font-body-semibold text-[13px] text-success">{fmt(H.tip, { amount: formatINR(r.tip_amount) })}</Text> : null}
-            {cash > 0 ? <Text className="font-body-semibold text-[13px] text-saffron-dark">{fmt(H.cash, { amount: formatINR(cash) })}</Text> : null}
+            {cash > 0 && r.commission_amount == null ? <Text className="font-body-semibold text-[13px] text-saffron-dark">{fmt(H.cash, { amount: formatINR(cash) })}</Text> : null}
           </View>
         ) : r.cancelled_at ? (
-          <Caption className="mt-1">{fmt(H.cancelledOn, { date: formatDateL(r.cancelled_at, locale) })}</Caption>
+          <Caption className="mt-1">
+            {fmt(H.cancelledOn, { date: formatDateL(r.cancelled_at, locale) })}
+            {r.cancellation_fee > 0 ? ` · ${fmt(t.cancelApp.feeCharged, { amount: formatINR(r.cancellation_fee) })}` : ''}
+          </Caption>
         ) : null}
         {review ? (
           <View className="mt-2 rounded-xl bg-sand px-3 py-2">

@@ -5,8 +5,9 @@ import type { Dictionary } from '@/lib/i18n/dictionaries';
 import { Logo } from '@/components/brand/Logo';
 import { NavMenu, type NavLink } from '@/components/layout/NavMenu';
 
-function linksFor(role: string | null | undefined, n: Dictionary['nav']): NavLink[] {
+function linksFor(role: string | null | undefined, n: Dictionary['nav'], supportUnread: number): NavLink[] {
   const base: NavLink[] = [{ href: '/poojas', label: n.poojas }];
+  const support: NavLink = { href: '/support', label: n.support, badge: supportUnread };
   switch (role) {
     case 'USER':
       return [
@@ -15,6 +16,7 @@ function linksFor(role: string | null | undefined, n: Dictionary['nav']): NavLin
         { href: '/user/history', label: n.history },
         { href: '/user/orders', label: n.myOrders },
         { href: '/user/profile', label: n.profile },
+        support,
       ];
     case 'PRIEST':
       return [
@@ -22,6 +24,7 @@ function linksFor(role: string | null | undefined, n: Dictionary['nav']): NavLin
         { href: '/priest/jobs', label: n.myJobs },
         { href: '/priest/earnings', label: n.earnings },
         { href: '/priest/profile', label: n.profile },
+        support,
       ];
     case 'ADMIN':
       return [...base, { href: '/admin', label: n.admin }, { href: '/user', label: n.bookings }, { href: '/user/orders', label: n.orders }];
@@ -35,11 +38,16 @@ export async function SiteHeader() {
   let signedIn = false;
   let role: string | null = null;
   let name: string | null = null;
+  let supportUnread = 0;
   try {
-    const { user, profile } = await getSession();
+    const { supabase, user, profile } = await getSession();
     signedIn = !!user;
     role = profile?.role ?? null;
     name = profile?.full_name ?? user?.email ?? user?.phone ?? null;
+    if (role === 'USER' || role === 'PRIEST') {
+      const { data } = await supabase.rpc('support_unread_count');
+      supportUnread = typeof data === 'number' ? data : 0;
+    }
   } catch {
     // Supabase unreachable or not configured — render the public header.
   }
@@ -53,7 +61,7 @@ export async function SiteHeader() {
         <Link href="/" aria-label={t.nav.home} className="shrink-0 rounded-lg">
           <Logo size={38} />
         </Link>
-        <NavMenu links={linksFor(role, t.nav)} signedIn={signedIn} name={name} needsRole={signedIn && !role} />
+        <NavMenu links={linksFor(role, t.nav, supportUnread)} signedIn={signedIn} name={name} needsRole={signedIn && !role} />
       </div>
     </header>
   );

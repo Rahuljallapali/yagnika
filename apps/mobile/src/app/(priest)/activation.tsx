@@ -1,6 +1,6 @@
 import { formatINR, VERIFICATION_LABEL_I18N } from '@yagnika/shared';
 import { Redirect, router } from 'expo-router';
-import { BadgeCheck, CircleCheck, FilePenLine, Hourglass, LogOut, ShieldAlert, Wallet } from 'lucide-react-native';
+import { BadgeCheck, CircleCheck, FilePenLine, Hourglass, IdCard, LogOut, ShieldAlert, Wallet } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { IdProofPicker, type PickedFile } from '@/components/IdProofPicker';
 import { DeleteAccountCard, LegalLinks } from '@/components/Legal';
 import { BlockedNotice } from '@/components/Notices';
 import { PaymentSheet } from '@/components/PaymentSheet';
+import { SupportLink } from '@/components/support/Support';
 import { Diya } from '@/components/brand/Diya';
 import { TempleArchCard } from '@/components/brand/TempleArch';
 import { Text } from '@/components/ui/AppText';
@@ -54,7 +55,7 @@ export default function PriestActivation() {
   const G = t.gate;
   const A = t.activationApp;
   const { userId, signOut, profile } = useAuth();
-  const { priest, loading, active, refresh, setPriest } = usePriest();
+  const { priest, loading, active, refresh, setPriest, kyc, refreshKyc } = usePriest();
   const settings = useAsync(fetchSettings, []);
   const payment = usePayment();
   const [awaitingFlip, setAwaitingFlip] = useState(false);
@@ -105,7 +106,7 @@ export default function PriestActivation() {
 
   const onPullRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([refresh(), settings.reload({ silent: true })]);
+    await Promise.all([refresh(), refreshKyc(), settings.reload({ silent: true })]);
     setRefreshing(false);
   };
 
@@ -183,8 +184,17 @@ export default function PriestActivation() {
           <TempleArchCard style={{ marginBottom: 16 }}>
             <Overline className="mb-3">{A.pathTitle}</Overline>
             <Step done active={false} title={A.profileSubmitted} body={`${priest.full_name} · ${priest.base_city}`} />
-            <Step done={paid} active={!paid} title={G.feeTitle} body={paid ? A.feePaid : A.feeCovers} />
+            <Step done={!!kyc} active={!kyc} title={A.kycStep} body={kyc ? t.kyc.checklistDone : t.kyc.checklistTodo} />
+            <Step done={paid} active={!!kyc && !paid} title={G.feeTitle} body={paid ? A.feePaid : A.feeCovers} />
             <Step done={status === 'APPROVED'} active={paid && status !== 'APPROVED'} title={A.adminStep} body={status === 'REJECTED' ? A.actionNeeded : A.adminReview} />
+            <Button
+              title={kyc ? t.kyc.edit : t.kyc.complete}
+              icon={IdCard}
+              variant={kyc ? 'ghost' : 'primary'}
+              size="sm"
+              className="mt-1"
+              onPress={() => router.push('/kyc')}
+            />
           </TempleArchCard>
 
           {message ? (
@@ -214,7 +224,9 @@ export default function PriestActivation() {
                   <Caption className="mt-2 text-danger">{settings.error ?? A.feeUnavailable}</Caption>
                 )}
                 <Caption className="mb-1 text-[13px]">{G.feeText}</Caption>
-                <Caption className="mb-3 text-[13px]">{A.noCommission}</Caption>
+                <Caption className="mb-3 text-[13px]">
+                  {fmt(A.noCommission, { pct: settings.data?.commission_percent ?? 20, rest: 100 - (settings.data?.commission_percent ?? 20) })}
+                </Caption>
                 {A.perks.map((p) => (
                   <View key={p} className="mb-1.5 flex-row items-center gap-2">
                     <BadgeCheck size={15} color={colors.success} />
@@ -275,6 +287,7 @@ export default function PriestActivation() {
         </>
       )}
 
+      <SupportLink className="mt-4" />
       <LegalLinks />
       <DeleteAccountCard />
       <PaymentSheet state={payment.state} onClose={payment.close} />
