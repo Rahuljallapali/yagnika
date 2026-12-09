@@ -180,7 +180,7 @@ export function RefundPanel({
           </button>
         )}
       </div>
-      {due > 0 && online === 0 && <p className="mt-2 text-xs text-muted">Nothing left to refund online (paid in cash or already refunded) — refund by bank transfer / cash and mark it manually.</p>}
+      {due > 0 && online === 0 && <p className="mt-2 text-xs text-muted">Nothing to refund through Razorpay (paid in cash, by UPI, or already refunded). For UPI payments, send the refund by UPI to the customer (the UPI ID / UTR are on the payment); otherwise by bank transfer or cash — then mark it refunded manually.</p>}
       {notice && (
         <Alert tone={notice.tone} className="mt-2">
           {notice.text}

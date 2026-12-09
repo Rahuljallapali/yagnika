@@ -9,7 +9,8 @@ import { useI18n } from '@/lib/i18n/client';
 import { formatDateTimeL } from '@/lib/i18n/format';
 import { createClient } from '@/lib/supabase/client';
 import { priestStage } from '@/lib/roles';
-import { useRazorpay } from '@/components/payments/useRazorpay';
+import { usePayment } from '@/components/payments/usePayment';
+import { UpiStatusNote, useUpiStatus } from '@/components/payments/useUpiStatus';
 import { OnboardingSteps } from '@/components/priest/OnboardingSteps';
 import { Alert } from '@/components/ui/Feedback';
 import { Diya } from '@/components/brand/Diya';
@@ -32,12 +33,15 @@ export function PriestGate({ userId, initialPriest, fee }: { userId: string; ini
     if (data) setPriest(data as Priest);
   }, [supabase, userId]);
 
-  const razorpay = useRazorpay({
+  const [upiKey, setUpiKey] = useState(0);
+  const razorpay = usePayment({
     onCaptured: () => {
       setAwaitingActivation(true);
       void refetch();
     },
+    onUpiSubmitted: () => setUpiKey((k) => k + 1),
   });
+  const upiFee = useUpiStatus({ purpose: 'PRIEST_ONBOARDING', userId }, `${upiKey}-${priest.updated_at}`);
 
   useEffect(() => {
     const channel = supabase
@@ -96,9 +100,17 @@ export function PriestGate({ userId, initialPriest, fee }: { userId: string; ini
               {G.feeText}
             </p>
             <p className="mt-5 font-heading text-4xl font-bold text-vermilion">{formatINR(fee)}</p>
-            <button type="button" className="btn-primary mt-6 min-w-60" disabled={razorpay.busy} onClick={() => razorpay.pay({ purpose: 'PRIEST_ONBOARDING' })}>
-              <IndianRupee className="h-4 w-4" aria-hidden /> {fmt(G.pay, { amount: formatINR(fee) })}
-            </button>
+            {(upiFee.pending || upiFee.rejected) && <UpiStatusNote status={upiFee} kind="fee" className="mx-auto mt-4 max-w-md text-left" />}
+            {!upiFee.pending && (
+              <button
+                type="button"
+                className="btn-primary mt-6 min-w-60"
+                disabled={razorpay.busy}
+                onClick={() => razorpay.pay({ purpose: 'PRIEST_ONBOARDING' }, { amount: fee, note: 'Pandit joining fee' })}
+              >
+                <IndianRupee className="h-4 w-4" aria-hidden /> {fmt(G.pay, { amount: formatINR(fee) })}
+              </button>
+            )}
             <p className="mt-3 text-xs text-muted">{G.razorpay}</p>
             <Link href="/priest/onboarding" className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-sandalwood-soft hover:text-saffron">
               <Pencil className="h-3.5 w-3.5" aria-hidden /> {G.editFirst}

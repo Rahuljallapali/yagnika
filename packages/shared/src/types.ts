@@ -12,7 +12,7 @@ export type PaymentPurpose = 'PRIEST_ONBOARDING' | 'BOOKING_ADVANCE' | 'BOOKING_
 export type SamagriFulfilment = 'WITH_PRIEST' | 'DELIVERY';
 export type SamagriOrderStatus = 'PENDING_PAYMENT' | 'PLACED' | 'PACKED' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
 export type PaymentStatus = 'CREATED' | 'CAPTURED' | 'FAILED' | 'REFUNDED';
-export type PaymentMethod = 'RAZORPAY' | 'CASH';
+export type PaymentMethod = 'RAZORPAY' | 'CASH' | 'UPI_MANUAL';
 
 export interface Profile {
   id: string;
@@ -172,6 +172,10 @@ export interface PlatformSettings {
   free_delivery_min: number;
   /** Yagnika's commission: % of the dakshina paid online at booking */
   commission_percent: number;
+  /** Pay by UPI (manual verification) offered next to Razorpay */
+  upi_enabled: boolean;
+  upi_id: string | null;
+  upi_payee_name: string | null;
   /** Home-page banner text per language */
   announcement: Partial<Record<Locale, string>>;
   announcement_active: boolean;
@@ -371,6 +375,13 @@ export interface Payment {
   razorpay_payment_id: string | null;
   /** Amount refunded so far (paise) */
   refunded_paise: number;
+  /** UPI_MANUAL: transaction reference the customer entered (status CREATED = being verified) */
+  utr: string | null;
+  submitted_at: string | null;
+  verified_by: string | null;
+  verified_at: string | null;
+  /** Admin's note when confirming / reason when rejecting */
+  review_note: string | null;
   created_at: string;
   captured_at: string | null;
 }

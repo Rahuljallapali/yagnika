@@ -394,7 +394,7 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
                 {pays.map((x) => (
                   <li key={x.id} className="flex justify-between gap-2 py-1.5">
                     <span>
-                      {PAYMENT_PURPOSE_LABEL[x.purpose]} · {x.method === 'CASH' ? 'Cash' : 'Razorpay'}
+                      {PAYMENT_PURPOSE_LABEL[x.purpose]} · {x.method === 'CASH' ? 'Cash' : x.method === 'UPI_MANUAL' ? `UPI · UTR ${x.utr ?? '—'}` : 'Razorpay'}
                       <span className="block text-muted">{formatDateTimeIST(x.created_at)}</span>
                     </span>
                     <span className="text-right">

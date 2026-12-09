@@ -30,6 +30,8 @@ export const ACTION_LABEL: Record<string, string> = {
   'user.self_delete': 'User deleted their own account',
   'priest.payout_account_changed': 'Pandit changed their payout account',
   'support.close': 'Closed a support conversation',
+  'payment.upi_confirm': 'Confirmed a UPI payment',
+  'payment.upi_reject': 'Rejected a UPI payment',
   'support.reopen': 'Reopened a support conversation',
   'stock.adjust': 'Adjusted stock',
   'stock.set': 'Stock count',
@@ -126,6 +128,8 @@ export function entityHref(entity: string, id: string | null): string | null {
       return '/admin/offers';
     case 'support':
       return `/admin/support/${id}`;
+    case 'payment':
+      return '/admin/payments/upi';
     default:
       return null;
   }

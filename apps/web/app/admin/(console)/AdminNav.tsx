@@ -15,6 +15,7 @@ import {
   ListChecks,
   MessageSquareWarning,
   Package,
+  QrCode,
   ReceiptIndianRupee,
   Settings,
   ShieldCheck,
@@ -51,6 +52,7 @@ const GROUPS = [
       { href: '/admin/pandits-report', label: 'Pandit report', Icon: ClipboardList },
       { href: '/admin/payouts', label: 'Pandit payouts', Icon: Wallet },
       { href: '/admin/offers', label: 'Offers & coupons', Icon: BadgePercent },
+      { href: '/admin/payments/upi', label: 'UPI to verify', Icon: QrCode },
       { href: '/admin/transactions', label: 'Transactions', Icon: ReceiptIndianRupee },
     ],
   },
@@ -67,7 +69,7 @@ const GROUPS = [
 ];
 
 /** Sidebar; secured = this session passed the authenticator step (aal2). */
-export function AdminNav({ secured, supportUnread = 0 }: { secured: boolean; supportUnread?: number }) {
+export function AdminNav({ secured, supportUnread = 0, upiPending = 0 }: { secured: boolean; supportUnread?: number; upiPending?: number }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Admin" className="lg:sticky lg:top-24 lg:self-start">
@@ -101,6 +103,11 @@ export function AdminNav({ secured, supportUnread = 0 }: { secured: boolean; sup
                       )}
                     >
                       <Icon className="h-4 w-4" aria-hidden /> {label}
+                      {href === '/admin/payments/upi' && upiPending > 0 && (
+                        <span className={cn('ml-auto rounded-full px-1.5 text-[11px] font-bold', active ? 'bg-white text-saffron' : 'bg-vermilion text-white')} aria-label={`(${upiPending} to verify)`}>
+                          {upiPending}
+                        </span>
+                      )}
                       {href === '/admin/support' && supportUnread > 0 && (
                         <span className={cn('ml-auto rounded-full px-1.5 text-[11px] font-bold', active ? 'bg-white text-saffron' : 'bg-vermilion text-white')} aria-label={`(${supportUnread} unread)`}>
                           {supportUnread}

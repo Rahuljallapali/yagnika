@@ -35,7 +35,8 @@ import { PriestAvatar, RatingInline } from '@/components/priest/PriestCard';
 import { PriestProfileModal } from '@/components/priest/PriestProfileModal';
 import { Alert, Spinner, Stars, StatusBadge } from '@/components/ui/Feedback';
 import { Modal } from '@/components/ui/Modal';
-import { useRazorpay } from '@/components/payments/useRazorpay';
+import { usePayment } from '@/components/payments/usePayment';
+import { UpiStatusNote, useUpiStatus } from '@/components/payments/useUpiStatus';
 import { PoojaImage } from '@/components/media/PoojaImage';
 import { LiveDot } from '@/components/brand/Diya';
 
@@ -66,7 +67,9 @@ export function BookingTracker({
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [regenerating, setRegenerating] = useState(false);
 
-  const razorpay = useRazorpay({ onCaptured: () => void refetch() });
+  const razorpay = usePayment({ onCaptured: () => void refetch(), onUpiSubmitted: () => void refetch() });
+  const upiAdvance = useUpiStatus({ purpose: 'BOOKING_ADVANCE', bookingId: booking.id }, booking.updated_at);
+  const upiTip = useUpiStatus({ purpose: 'DAKSHINA_TIP', bookingId: booking.id }, booking.updated_at);
   const status = booking.status;
   const meta = BOOKING_STATUS_META_I18N[locale][status];
   const poojaName = booking.poojas ? localized(booking.poojas, 'name', locale) : t.history.retiredPooja;
@@ -168,7 +171,9 @@ export function BookingTracker({
         <div className="min-w-0 space-y-6">
           <section className="card-arch px-5 pt-7 pb-6" aria-label={t.stepper.progress}>
             <StatusStepper booking={booking} />
-            {needsAdvance && (
+            {needsAdvance && upiAdvance.pending && <UpiStatusNote status={upiAdvance} kind="booking" className="mt-5" />}
+            {needsAdvance && !upiAdvance.pending && upiAdvance.rejected && <UpiStatusNote status={upiAdvance} kind="booking" className="mt-5" />}
+            {needsAdvance && !upiAdvance.pending && (
               <Alert tone="warning" title={split.commission ? t.commission.onlinePending : tr.advancePending} className="mt-5">
                 {fmt(split.commission ? t.commission.onlinePendingText : tr.advancePendingText, { amount: formatINR(booking.advance_amount) })}
                 <div className="mt-3">
@@ -176,7 +181,7 @@ export function BookingTracker({
                     type="button"
                     className="btn-primary btn-sm"
                     disabled={razorpay.busy}
-                    onClick={() => razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: booking.id })}
+                    onClick={() => razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: booking.id }, { amount: booking.advance_amount, note: booking.booking_code })}
                   >
                     <IndianRupee className="h-4 w-4" aria-hidden /> {fmt(split.commission ? t.commission.payBtn : tr.payAdvance, { amount: formatINR(booking.advance_amount) })}
                   </button>
@@ -228,6 +233,7 @@ export function BookingTracker({
 
           {kit}
 
+          {status === 'COMPLETED' && <UpiStatusNote status={upiTip} kind="tip" />}
           {status === 'COMPLETED' && (
             <AfterPooja
               bookingId={booking.id}
@@ -235,7 +241,7 @@ export function BookingTracker({
               review={review}
               onReviewed={setReview}
               tipTotal={booking.tip_amount}
-              onTip={(amount) => razorpay.pay({ purpose: 'DAKSHINA_TIP', booking_id: booking.id, amount })}
+              onTip={(amount) => razorpay.pay({ purpose: 'DAKSHINA_TIP', booking_id: booking.id, amount }, { amount, note: `Tip ${booking.booking_code}` })}
               tipBusy={razorpay.busy}
             />
           )}

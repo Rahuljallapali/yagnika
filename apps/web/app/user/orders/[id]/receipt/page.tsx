@@ -107,7 +107,7 @@ export default async function OrderReceiptPage({ params }: { params: Promise<{ i
                   <tr key={p.id}>
                     <td className="py-1.5 pr-2 whitespace-nowrap">{formatDateTimeL(p.captured_at ?? p.created_at, locale)}</td>
                     <td className="py-1.5 pr-2">
-                      {p.method === 'CASH' ? R.cash : R.online}
+                      {p.method === 'CASH' ? R.cash : p.method === 'UPI_MANUAL' ? `UPI · UTR ${p.utr ?? ''}` : R.online}
                       {p.razorpay_payment_id && (
                         <span className="block font-mono text-[11px] text-muted">
                           {R.reference} {p.razorpay_payment_id}

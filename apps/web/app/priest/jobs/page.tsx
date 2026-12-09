@@ -36,7 +36,7 @@ export default async function PriestJobsPage() {
   const kits = completed.reduce((n, j) => n + j.samagri_amount, 0);
   const tips = jobs.reduce((n, j) => n + j.tip_amount, 0);
   const cash = myPayments.filter((p) => p.method === 'CASH').reduce((n, p) => n + p.amount_paise / 100, 0);
-  const online = myPayments.filter((p) => p.method === 'RAZORPAY').reduce((n, p) => n + p.amount_paise / 100, 0);
+  const online = myPayments.filter((p) => p.method === 'RAZORPAY' || p.method === 'UPI_MANUAL').reduce((n, p) => n + p.amount_paise / 100, 0);
   const startOfMonth = new Date(`${todayIST().slice(0, 7)}-01T00:00:00+05:30`).toISOString();
   const thisMonth = completed.filter((j) => (j.completed_at ?? '') >= startOfMonth).reduce((n, j) => n + j.dakshina_amount + j.samagri_amount + j.tip_amount, 0);
 

@@ -617,10 +617,10 @@ export async function fetchReviewedBookingIds(bookingIds: string[]): Promise<Set
 // ------------------------------------------------------------------------------------------
 export type PaymentRow = Pick<
   Payment,
-  'id' | 'purpose' | 'method' | 'amount_paise' | 'status' | 'razorpay_payment_id' | 'razorpay_payment_link_id' | 'captured_at' | 'created_at'
+  'id' | 'purpose' | 'method' | 'amount_paise' | 'status' | 'razorpay_payment_id' | 'razorpay_payment_link_id' | 'captured_at' | 'created_at' | 'utr'
 >;
 
-const PAYMENT_COLUMNS = 'id, purpose, method, amount_paise, status, razorpay_payment_id, razorpay_payment_link_id, captured_at, created_at';
+const PAYMENT_COLUMNS = 'id, purpose, method, amount_paise, status, razorpay_payment_id, razorpay_payment_link_id, captured_at, created_at, utr';
 
 export interface BookingReceiptData {
   booking: BookingWithPooja;
@@ -1087,4 +1087,47 @@ export async function fetchSupportTopics(userId: string, asPriest: boolean): Pro
     bookings: unwrap(bookings) ?? [],
     orders: unwrap(orders) ?? [],
   };
+}
+
+// ------------------------------------------------------------------------------------------
+// Pay by UPI (manual verification by the Yagnika team)
+// ------------------------------------------------------------------------------------------
+export interface UpiSettings {
+  upiId: string;
+  payeeName: string;
+  /** Pandit joining fee (for the fee's amount) */
+  onboardingFee: number;
+}
+
+/** Fresh read of the UPI switch (never cached, so turning it off in Admin takes effect at once). */
+export async function fetchUpiSettings(): Promise<UpiSettings | null> {
+  const s = unwrap<{ upi_enabled: boolean; upi_id: string | null; upi_payee_name: string | null; priest_onboarding_fee: number } | null>(
+    await supabase.from('platform_settings').select('upi_enabled, upi_id, upi_payee_name, priest_onboarding_fee').eq('id', 1).maybeSingle(),
+  );
+  return s?.upi_enabled && s.upi_id && s.upi_payee_name ? { upiId: s.upi_id, payeeName: s.upi_payee_name, onboardingFee: num(s.priest_onboarding_fee) } : null;
+}
+
+export type UpiPurpose = 'BOOKING_ADVANCE' | 'SAMAGRI_ORDER' | 'PRIEST_ONBOARDING' | 'DAKSHINA_TIP';
+
+/** Submits the UTR; the amount is computed by the server (p_amount only for tips). */
+export async function submitUpiPayment(i: { purpose: UpiPurpose; utr: string; bookingId?: string | null; orderId?: string | null; amount?: number | null }): Promise<Payment> {
+  return unwrap<Payment>(
+    await supabase.rpc('submit_upi_payment', {
+      p_purpose: i.purpose,
+      p_utr: i.utr,
+      p_booking_id: i.bookingId ?? null,
+      p_order_id: i.orderId ?? null,
+      p_amount: i.purpose === 'DAKSHINA_TIP' ? (i.amount ?? null) : null,
+    }),
+  );
+}
+
+/** The latest manual-UPI payment for a booking / order / the Pandit fee. */
+export async function fetchLatestUpiPayment(t: { purpose: UpiPurpose; bookingId?: string; orderId?: string; userId?: string }): Promise<Payment | null> {
+  let q = supabase.from('payments').select('*').eq('method', 'UPI_MANUAL').eq('purpose', t.purpose);
+  if (t.bookingId) q = q.eq('booking_id', t.bookingId);
+  if (t.orderId) q = q.eq('samagri_order_id', t.orderId);
+  if (t.userId) q = q.eq('user_id', t.userId);
+  const rows = unwrap<Payment[]>(await q.order('created_at', { ascending: false }).limit(1));
+  return rows[0] ?? null;
 }

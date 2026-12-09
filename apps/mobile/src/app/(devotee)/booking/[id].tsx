@@ -23,6 +23,7 @@ import { PaymentSheet } from '@/components/PaymentSheet';
 import { PriestCard } from '@/components/PriestCard';
 import { LiveTracking } from '@/components/live/LiveTracking';
 import { ContactSupportButton } from '@/components/support/Support';
+import { UpiStatusNote, useUpiStatus } from '@/components/payments/UpiStatus';
 import { RefundStatus } from '@/components/RefundStatus';
 import { StatusStepper } from '@/components/StatusStepper';
 import { Diya } from '@/components/brand/Diya';
@@ -105,6 +106,10 @@ export default function BookingTracker() {
   const review = useAsync(() => fetchReviewForBooking(id), [id, b?.status], b?.status === 'COMPLETED');
   const kit = useAsync(() => fetchKitOrder(id), [id], !!b && b.samagri_option === 'KIT');
   const refunds = useAsync(() => fetchRefunds({ bookingIds: [id] }), [id, b?.status, b?.refunded_at], b?.status === 'CANCELLED' && (b?.amount_paid ?? 0) > 0);
+
+  // Pay-by-UPI submissions waiting for (or refused by) the Yagnika team.
+  const upiAdvance = useUpiStatus({ purpose: 'BOOKING_ADVANCE', bookingId: id }, b?.payment_status);
+  const upiTip = useUpiStatus({ purpose: 'DAKSHINA_TIP', bookingId: id }, b?.tip_amount);
 
   // Final-dakshina updates (e.g. a "₹… onwards" pooja confirmed by the Pandit) arrive by realtime.
   const lastDakshina = useRef<number | null>(null);
@@ -225,6 +230,8 @@ export default function BookingTracker() {
   const afterPayment = () => {
     payment.close();
     void booking.reload({ silent: true });
+    upiAdvance.reload();
+    upiTip.reload();
   };
 
   const priestName = priest.data?.full_name ?? t.tracker.panditji;
@@ -273,15 +280,22 @@ export default function BookingTracker() {
             <Wallet size={18} color={colors.saffronDark} />
             <Text className="font-body-bold text-[15px] text-sandalwood">{commission ? t.commission.confirmTitle : t.tracker.advancePending}</Text>
           </View>
-          <Caption className="mt-1 text-[13px] text-sandalwood-soft">
-            {fmt(commission ? t.commission.confirmText : t.tracker.advancePendingText, { amount: formatINR(b.advance_amount) })}
-          </Caption>
-          <Button
-            title={fmt(commission ? t.commission.payNowBtn : t.tracker.payAdvance, { amount: formatINR(b.advance_amount) })}
-            className="mt-3"
-            loading={payment.busy}
-            onPress={() => void payment.pay({ purpose: 'BOOKING_ADVANCE', bookingId: b.id })}
-          />
+          {upiAdvance.pending ? (
+            <UpiStatusNote status={upiAdvance} kind="booking" className="mt-3" />
+          ) : (
+            <>
+              <Caption className="mt-1 text-[13px] text-sandalwood-soft">
+                {fmt(commission ? t.commission.confirmText : t.tracker.advancePendingText, { amount: formatINR(b.advance_amount) })}
+              </Caption>
+              {upiAdvance.rejected ? <UpiStatusNote status={upiAdvance} kind="booking" className="mt-3" /> : null}
+              <Button
+                title={fmt(commission ? t.commission.payNowBtn : t.tracker.payAdvance, { amount: formatINR(b.advance_amount) })}
+                className="mt-3"
+                loading={payment.busy}
+                onPress={() => void payment.pay({ purpose: 'BOOKING_ADVANCE', bookingId: b.id })}
+              />
+            </>
+          )}
         </Card>
       ) : null}
 
@@ -483,6 +497,11 @@ export default function BookingTracker() {
             </View>
             <Caption className="mb-3 mt-1 text-[13px] text-sandalwood-soft">{fmt(t.tracker.dakshinaText, { name: priestName })}</Caption>
             {b.tip_amount > 0 ? <Caption className="mb-2">{fmt(t.tracker.dakshinaSoFar, { amount: formatINR(b.tip_amount) })}</Caption> : null}
+            {upiTip.pending || (upiTip.rejected && Date.now() - new Date(upiTip.rejected.verified_at ?? upiTip.rejected.created_at).getTime() < 24 * 3600e3) ? (
+              <UpiStatusNote status={upiTip} kind="tip" />
+            ) : null}
+            {upiTip.pending ? null : (
+            <>
             <View className="flex-row flex-wrap">
               {TIP_PRESETS.map((v) => (
                 <Chip
@@ -511,6 +530,8 @@ export default function BookingTracker() {
               loading={payment.busy}
               onPress={() => void payment.pay({ purpose: 'DAKSHINA_TIP', bookingId: b.id, amount: tipAmount })}
             />
+            </>
+            )}
           </Card>
         </>
       ) : null}
@@ -561,7 +582,7 @@ export default function BookingTracker() {
         <Button title={t.tracker.keepBooking} variant="ghost" className="mt-2" onPress={() => setCancelOpen(false)} />
       </Sheet>
 
-      <PaymentSheet state={payment.state} onClose={afterPayment} successLabel={t.common.done} />
+      <PaymentSheet payment={payment} onClose={afterPayment} successLabel={t.common.done} />
     </Screen>
   );
 }

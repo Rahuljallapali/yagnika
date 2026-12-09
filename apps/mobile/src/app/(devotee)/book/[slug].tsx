@@ -873,7 +873,7 @@ export default function BookPooja() {
         <Button title={fmt(t.booking.doneAmount, { amount: formatINR(cartSubtotal) })} className="mt-4" onPress={() => setEditingCart(false)} />
       </Sheet>
 
-      <PaymentSheet state={payment.state} onClose={closePayment} successLabel={t.bookApp.trackBooking} />
+      <PaymentSheet payment={payment} onClose={closePayment} successLabel={t.bookApp.trackBooking} />
     </Screen>
   );
 }

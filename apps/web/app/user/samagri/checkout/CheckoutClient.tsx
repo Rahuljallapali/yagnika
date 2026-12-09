@@ -18,7 +18,7 @@ import { createClient } from '@/lib/supabase/client';
 import { clearStoredCart, usePoojaCart } from '@/lib/cart';
 import { useAddressPicker } from '@/components/address/useAddressPicker';
 import { CartEditor } from '@/components/samagri/CartEditor';
-import { useRazorpay } from '@/components/payments/useRazorpay';
+import { usePayment } from '@/components/payments/usePayment';
 import { useI18n } from '@/lib/i18n/client';
 import { Alert, Spinner } from '@/components/ui/Feedback';
 import { useOfferPreview } from '@/lib/useOfferPreview';
@@ -68,7 +68,8 @@ export function CheckoutClient({
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<SamagriOrder | null>(null);
 
-  const razorpay = useRazorpay({
+  const razorpay = usePayment({
+    onUpiSubmitted: () => created && router.push(`/user/orders/${created.id}`),
     onCaptured: () => created && window.setTimeout(() => router.push(`/user/orders/${created.id}`), 1200),
     onClosed: () => created && router.push(`/user/orders/${created.id}`),
   });
@@ -76,7 +77,7 @@ export function CheckoutClient({
   async function placeOrder() {
     setError(null);
     if (created) {
-      void razorpay.pay({ purpose: 'SAMAGRI_ORDER', order_id: created.id });
+      void razorpay.pay({ purpose: 'SAMAGRI_ORDER', order_id: created.id }, { amount: created.total_amount, note: created.order_code });
       return;
     }
     if (totals.itemCount === 0) return setError(c.selectItem);
@@ -123,7 +124,7 @@ export function CheckoutClient({
       router.push(`/user/orders/${order.id}`);
       return;
     }
-    void razorpay.pay({ purpose: 'SAMAGRI_ORDER', order_id: order.id });
+    void razorpay.pay({ purpose: 'SAMAGRI_ORDER', order_id: order.id }, { amount: order.total_amount, note: order.order_code });
   }
 
   // Once the order exists, show the server's amounts (the cart itself has been cleared).

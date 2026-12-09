@@ -84,3 +84,25 @@ export function formatINR(amount: number): string {
 export const TIP_PRESETS = [51, 101, 251, 501] as const;
 export const TIP_MIN = 11;
 export const TIP_MAX = 50000;
+
+/**
+ * UPI deep link with the amount and a reference filled in (opens PhonePe / GPay / Paytm / BHIM on a
+ * phone; render it as a QR code on a computer). Amount in ₹.
+ */
+export function upiPayLink(p: { upiId: string; payeeName: string; amount: number; note: string }): string {
+  const params: [string, string][] = [
+    ['pa', p.upiId],
+    ['pn', p.payeeName],
+    ['am', p.amount.toFixed(2)],
+    ['cu', 'INR'],
+    ['tn', p.note.slice(0, 50)],
+  ];
+  return `upi://pay?${params.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
+}
+
+/** UPI transaction reference as entered by a customer: spaces removed, upper-case. */
+export function normalizeUtr(utr: string): string {
+  return utr.replace(/\s+/g, '').toUpperCase();
+}
+
+export const UTR_PATTERN = /^[A-Z0-9]{8,35}$/;

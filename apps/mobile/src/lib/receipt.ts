@@ -92,8 +92,8 @@ function paymentsTable(payments: PaymentRow[], locale: Locale): string {
     .map(
       (p) =>
         `<tr class="line"><td>${esc(formatDateTimeL(p.captured_at ?? p.created_at, locale))}<div class="muted">${esc(PAYMENT_PURPOSE_LABEL_I18N[locale][p.purpose])}</div></td>
-         <td>${esc(p.method === 'CASH' ? t.receipt.cash : t.receipt.online)}${p.status === 'REFUNDED' ? ` <span class="muted">(${esc(t.receipt.refunded)})</span>` : ''}</td>
-         <td class="muted">${esc(p.razorpay_payment_id ?? p.razorpay_payment_link_id ?? '—')}</td>
+         <td>${esc(p.method === 'CASH' ? t.receipt.cash : p.method === 'UPI_MANUAL' ? fmt(t.upiApp.receipt, { utr: p.utr ?? '—' }) : t.receipt.online)}${p.status === 'REFUNDED' ? ` <span class="muted">(${esc(t.receipt.refunded)})</span>` : ''}</td>
+         <td class="muted">${esc(p.razorpay_payment_id ?? p.razorpay_payment_link_id ?? p.utr ?? '—')}</td>
          <td class="num">${esc(formatINR(Math.round(p.amount_paise / 100)))}</td></tr>`,
     )
     .join('');

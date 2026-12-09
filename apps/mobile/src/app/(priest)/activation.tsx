@@ -9,6 +9,7 @@ import { DeleteAccountCard, LegalLinks } from '@/components/Legal';
 import { BlockedNotice } from '@/components/Notices';
 import { PaymentSheet } from '@/components/PaymentSheet';
 import { SupportLink } from '@/components/support/Support';
+import { UpiStatusNote, useUpiStatus } from '@/components/payments/UpiStatus';
 import { Diya } from '@/components/brand/Diya';
 import { TempleArchCard } from '@/components/brand/TempleArch';
 import { Text } from '@/components/ui/AppText';
@@ -58,6 +59,7 @@ export default function PriestActivation() {
   const { priest, loading, active, refresh, setPriest, kyc, refreshKyc } = usePriest();
   const settings = useAsync(fetchSettings, []);
   const payment = usePayment();
+  const upi = useUpiStatus(userId ? { purpose: 'PRIEST_ONBOARDING', userId } : null, priest?.is_verified_paid);
   const [awaitingFlip, setAwaitingFlip] = useState(false);
   const [flipTimedOut, setFlipTimedOut] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -238,14 +240,19 @@ export default function PriestActivation() {
                     <BannerText tone="warn">{A.flipTimeout}</BannerText>
                   </Banner>
                 ) : null}
-                <Button
-                  title={fee ? fmt(G.pay, { amount: formatINR(fee) }) : A.payPlain}
-                  className="mt-3"
-                  disabled={!fee || !!profile?.is_blocked}
-                  loading={payment.busy}
-                  onPress={() => void pay()}
-                />
-                <Caption className="mt-2 text-center">{G.razorpay}</Caption>
+                {upi.pending || upi.rejected ? <UpiStatusNote status={upi} kind="fee" className="mt-3" /> : null}
+                {upi.pending ? null : (
+                  <>
+                    <Button
+                      title={fee ? fmt(G.pay, { amount: formatINR(fee) }) : A.payPlain}
+                      className="mt-3"
+                      disabled={!fee || !!profile?.is_blocked}
+                      loading={payment.busy}
+                      onPress={() => void pay()}
+                    />
+                    <Caption className="mt-2 text-center">{G.razorpay}</Caption>
+                  </>
+                )}
               </Card>
             )
           ) : status === 'PENDING' ? (
@@ -290,7 +297,13 @@ export default function PriestActivation() {
       <SupportLink className="mt-4" />
       <LegalLinks />
       <DeleteAccountCard />
-      <PaymentSheet state={payment.state} onClose={payment.close} />
+      <PaymentSheet
+        payment={payment}
+        onClose={() => {
+          payment.close();
+          upi.reload();
+        }}
+      />
     </Screen>
   );
 }

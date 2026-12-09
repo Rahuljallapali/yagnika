@@ -1,10 +1,11 @@
-import type { CreatePaymentResponse, PaymentPurpose, PaymentStatus } from '@yagnika/shared';
+import type { CreatePaymentResponse, Payment, PaymentPurpose, PaymentStatus } from '@yagnika/shared';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { dictionaries } from '@/i18n';
 import { getRuntimeLocale } from '@/i18n/runtime';
+import { fetchUpiSettings, type UpiSettings } from '@/lib/api';
 import { functionErrorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 import { supabase } from '@/lib/supabase';
@@ -15,9 +16,26 @@ export type PayRequest =
   | { purpose: 'DAKSHINA_TIP'; bookingId: string; amount: number }
   | { purpose: 'SAMAGRI_ORDER'; orderId: string };
 
-export type PaymentOutcome = 'CAPTURED' | 'FAILED' | 'TIMEOUT' | 'CLOSED' | 'ERROR';
+export type PaymentOutcome = 'CAPTURED' | 'FAILED' | 'TIMEOUT' | 'CLOSED' | 'ERROR' | 'UPI_SUBMITTED';
 
-export type PaymentPhase = 'idle' | 'creating' | 'checkout' | 'confirming' | 'captured' | 'failed' | 'timeout' | 'error';
+export type PaymentPhase =
+  | 'idle'
+  | 'creating'
+  | 'choose'
+  | 'upi'
+  | 'upiSubmitted'
+  | 'checkout'
+  | 'confirming'
+  | 'captured'
+  | 'failed'
+  | 'timeout'
+  | 'error';
+
+/** What the UPI screen needs: exact amount and the note (booking / order code). */
+export interface PayMeta {
+  amount: number;
+  note: string;
+}
 
 export interface PaymentState {
   phase: PaymentPhase;
@@ -27,6 +45,11 @@ export interface PaymentState {
   message: string | null;
   /** true when the browser was closed without reaching the return URL */
   browserDismissed: boolean;
+  /** Pay-by-UPI: the request, Yagnika's UPI details and the submitted payment */
+  request: PayRequest | null;
+  upi: UpiSettings | null;
+  meta: PayMeta | null;
+  upiPayment: Payment | null;
 }
 
 const IDLE: PaymentState = {
@@ -36,7 +59,31 @@ const IDLE: PaymentState = {
   paymentId: null,
   message: null,
   browserDismissed: false,
+  request: null,
+  upi: null,
+  meta: null,
+  upiPayment: null,
 };
+
+const UPI_PURPOSES: PaymentPurpose[] = ['BOOKING_ADVANCE', 'SAMAGRI_ORDER', 'PRIEST_ONBOARDING', 'DAKSHINA_TIP'];
+
+/** Amount + note for the UPI screen (the server recomputes the amount on submit). */
+async function resolveMeta(req: PayRequest, upi: UpiSettings): Promise<PayMeta | null> {
+  if (req.purpose === 'PRIEST_ONBOARDING') return { amount: upi.onboardingFee, note: 'Pandit joining fee' };
+  if (req.purpose === 'SAMAGRI_ORDER') {
+    const { data } = await supabase.from('samagri_orders').select('total_amount, order_code').eq('id', req.orderId).maybeSingle();
+    const o = data as { total_amount: number; order_code: string } | null;
+    return o ? { amount: o.total_amount, note: o.order_code } : null;
+  }
+  const { data } = await supabase.from('bookings').select('advance_amount, booking_code').eq('id', req.bookingId).maybeSingle();
+  const b = data as { advance_amount: number; booking_code: string } | null;
+  if (!b) return null;
+  if (req.purpose === 'DAKSHINA_TIP') return { amount: req.amount, note: `Tip ${b.booking_code}` };
+  if (req.purpose === 'BOOKING_ADVANCE') return { amount: b.advance_amount, note: b.booking_code };
+  return null;
+}
+
+type UpiResult = { kind: 'submitted'; payment: Payment } | { kind: 'back' } | { kind: 'closed' };
 
 const POLL_MS = 3000;
 const CONFIRM_TIMEOUT_MS = 3 * 60 * 1000;
@@ -85,21 +132,61 @@ function waitForTerminalStatus(paymentId: string, timeoutMs: number, signal: Abo
 }
 
 /**
- * Mobile payment flow: create-payment (Razorpay Payment Link) → in-app browser → wait for the
- * webhook to mark the payment CAPTURED. The client never marks anything as paid.
+ * Mobile payment flow. With "Pay by UPI" switched on in Admin → Settings the customer first chooses
+ * "Pay online (Razorpay)" (default) or "Pay by UPI" (UPI app / QR + UTR, verified by Yagnika).
+ * Razorpay: create-payment (Payment Link) → in-app browser → wait for the webhook to mark the
+ * payment CAPTURED. The client never marks anything as paid.
  */
 export function usePayment() {
   const [state, setState] = useState<PaymentState>(IDLE);
   const abortRef = useRef<AbortController | null>(null);
+  const choiceRef = useRef<((m: 'RAZORPAY' | 'UPI' | null) => void) | null>(null);
+  const upiRef = useRef<((r: UpiResult) => void) | null>(null);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+      choiceRef.current?.(null);
+      upiRef.current?.({ kind: 'closed' });
+    },
+    [],
+  );
 
   const pay = useCallback(async (req: PayRequest): Promise<PaymentOutcome> => {
     abortRef.current?.abort();
+    choiceRef.current?.(null);
+    upiRef.current?.({ kind: 'closed' });
     const controller = new AbortController();
     abortRef.current = controller;
     haptic.impact();
     setState({ ...IDLE, phase: 'creating', purpose: req.purpose });
+
+    // The UPI switch is always read fresh (and awaited), so the choice is never skipped.
+    if (UPI_PURPOSES.includes(req.purpose)) {
+      const upi = await fetchUpiSettings().catch(() => null);
+      const meta = upi ? await resolveMeta(req, upi).catch(() => null) : null;
+      if (controller.signal.aborted) return 'CLOSED';
+      if (upi && meta && meta.amount > 0) {
+        for (;;) {
+          setState({ ...IDLE, phase: 'choose', purpose: req.purpose, request: req, upi, meta, amountPaise: meta.amount * 100 });
+          const method = await new Promise<'RAZORPAY' | 'UPI' | null>((resolve) => (choiceRef.current = resolve));
+          choiceRef.current = null;
+          if (method === null || controller.signal.aborted) return 'CLOSED';
+          if (method === 'RAZORPAY') break;
+          setState((s) => ({ ...s, phase: 'upi' }));
+          const result = await new Promise<UpiResult>((resolve) => (upiRef.current = resolve));
+          upiRef.current = null;
+          if (result.kind === 'closed' || controller.signal.aborted) return 'CLOSED';
+          if (result.kind === 'submitted') {
+            haptic.success();
+            setState((s) => ({ ...s, phase: 'upiSubmitted', upiPayment: result.payment }));
+            return 'UPI_SUBMITTED';
+          }
+          // 'back' → choose again
+        }
+        setState((s) => ({ ...s, phase: 'creating' }));
+      }
+    }
 
     const returnUrl = Linking.createURL('payment-complete');
     const body: Record<string, unknown> = { purpose: req.purpose, channel: 'mobile', return_url: returnUrl };
@@ -150,8 +237,24 @@ export function usePayment() {
   const close = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
+    choiceRef.current?.(null);
+    upiRef.current?.({ kind: 'closed' });
     setState(IDLE);
   }, []);
 
-  return { state, pay, close, busy: state.phase === 'creating' || state.phase === 'checkout' || state.phase === 'confirming' };
+  /** Choice screen → Razorpay or UPI */
+  const choose = useCallback((m: 'RAZORPAY' | 'UPI') => choiceRef.current?.(m), []);
+  /** UPI screen → back to the choice, or the submitted payment */
+  const upiBack = useCallback(() => upiRef.current?.({ kind: 'back' }), []);
+  const upiSubmitted = useCallback((payment: Payment) => upiRef.current?.({ kind: 'submitted', payment }), []);
+
+  return {
+    state,
+    pay,
+    close,
+    choose,
+    upiBack,
+    upiSubmitted,
+    busy: state.phase === 'creating' || state.phase === 'checkout' || state.phase === 'confirming',
+  };
 }

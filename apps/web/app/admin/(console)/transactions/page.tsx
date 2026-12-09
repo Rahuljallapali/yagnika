@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: 'Transactions' };
 
 const PURPOSES = Object.keys(PAYMENT_PURPOSE_LABEL) as PaymentPurpose[];
 const STATUSES: PaymentStatus[] = ['CREATED', 'CAPTURED', 'FAILED', 'REFUNDED'];
-const METHODS: PaymentMethod[] = ['RAZORPAY', 'CASH'];
+const METHODS: PaymentMethod[] = ['RAZORPAY', 'UPI_MANUAL', 'CASH'];
 const LIMIT = 500;
 
 type PaymentRow = Payment & {
@@ -49,7 +49,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
 
   let q = supabase
     .from('payments')
-    .select('id, user_id, booking_id, purpose, method, amount_paise, currency, status, razorpay_order_id, razorpay_payment_link_id, razorpay_payment_id, created_at, captured_at, profiles!payments_user_id_fkey(full_name, email), bookings!payments_booking_id_fkey(booking_code), samagri_orders!payments_samagri_order_id_fkey(order_code)')
+    .select('id, user_id, booking_id, purpose, method, amount_paise, currency, status, utr, razorpay_order_id, razorpay_payment_link_id, razorpay_payment_id, created_at, captured_at, profiles!payments_user_id_fkey(full_name, email), bookings!payments_booking_id_fkey(booking_code), samagri_orders!payments_samagri_order_id_fkey(order_code)')
     .order('created_at', { ascending: false })
     .limit(LIMIT);
   if (sp.purpose && PURPOSES.includes(sp.purpose as PaymentPurpose)) q = q.eq('purpose', sp.purpose);
@@ -87,6 +87,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     { label: 'Captured', value: formatINR(sum(captured)), sub: `${captured.length} payments` },
     { label: 'Online (Razorpay)', value: formatINR(sum(captured.filter((p) => p.method === 'RAZORPAY'))) },
     { label: 'Cash recorded', value: formatINR(sum(captured.filter((p) => p.method === 'CASH'))) },
+    { label: 'UPI (verified)', value: formatINR(sum(captured.filter((p) => p.method === 'UPI_MANUAL'))) },
     { label: 'Pending / created', value: formatINR(sum(rows.filter((p) => p.status === 'CREATED'))), sub: `${rows.filter((p) => p.status === 'CREATED').length} payments` },
     { label: 'Failed', value: String(rows.filter((p) => p.status === 'FAILED').length) },
     { label: 'Offer discounts', value: formatINR(offerDiscounts), sub: 'All time, borne by Yagnika', href: '/admin/offers' },
@@ -127,7 +128,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         {select(
           'method',
           'Method',
-          METHODS.map((m) => ({ v: m, l: m === 'CASH' ? 'Cash' : 'Razorpay' })),
+          METHODS.map((m) => ({ v: m, l: m === 'CASH' ? 'Cash' : m === 'UPI_MANUAL' ? 'UPI (manual)' : 'Razorpay' })),
         )}
         <div>
           <label htmlFor="t-from" className="label">
@@ -201,7 +202,10 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
                 <td className="px-4 py-2.5">{p.profiles?.full_name ?? p.profiles?.email ?? '—'}</td>
                 <td className="px-4 py-2.5">{PAYMENT_PURPOSE_LABEL[p.purpose]}</td>
                 <td className="px-4 py-2.5 font-mono text-xs">{p.bookings?.booking_code ?? p.samagri_orders?.order_code ?? '—'}</td>
-                <td className="px-4 py-2.5">{p.method === 'CASH' ? 'Cash' : 'Razorpay'}</td>
+                <td className="px-4 py-2.5">
+                  {p.method === 'CASH' ? 'Cash' : p.method === 'UPI_MANUAL' ? 'UPI' : 'Razorpay'}
+                  {p.method === 'UPI_MANUAL' && p.utr && <span className="block font-mono text-[11px] text-muted">UTR {p.utr}</span>}
+                </td>
                 <td className="px-4 py-2.5">
                   <StatusBadge tone={statusTone(p.status)}>{p.status}</StatusBadge>
                 </td>

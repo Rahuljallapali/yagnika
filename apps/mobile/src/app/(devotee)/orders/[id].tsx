@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { PaymentSheet } from '@/components/PaymentSheet';
+import { UpiStatusNote, useUpiStatus } from '@/components/payments/UpiStatus';
 import { RefundStatus } from '@/components/RefundStatus';
 import { OrderItemsList, OrderStatusBadge, OrderStatusStepper, OrderTotals } from '@/components/samagri/OrderParts';
 import { TempleArchCard } from '@/components/brand/TempleArch';
@@ -38,6 +39,7 @@ export default function OrderDetail() {
   const d = order.data ?? null;
   const paidThenCancelled = d?.status === 'CANCELLED' && d.payment_status === 'PAID';
   const refunds = useAsync(() => fetchRefunds({ orderIds: [id] }), [id, d?.status, d?.refunded_at], !!paidThenCancelled);
+  const upi = useUpiStatus({ purpose: 'SAMAGRI_ORDER', orderId: id }, d?.status);
 
   useRealtime(`samagri-order:${id}`, [{ table: 'samagri_orders', event: 'UPDATE', filter: `id=eq.${id}` }], (payload) =>
     order.setData((prev) => (prev ? { ...prev, ...(payload.new as Partial<SamagriOrder>) } : (prev ?? null))),
@@ -91,16 +93,23 @@ export default function OrderDetail() {
         <OrderStatusStepper order={d} />
         {d.status === 'PENDING_PAYMENT' && isDelivery ? (
           <View className="mt-4">
-            <Banner tone="warn">
-              <Text className="font-body-bold text-[13px] text-sandalwood">{o.paymentPending}</Text>
-              <BannerText tone="warn">{fmt(o.paymentPendingText, { amount: formatINR(d.total_amount) })}</BannerText>
-            </Banner>
-            <Button
-              title={fmt(o.payNow, { amount: formatINR(d.total_amount) })}
-              icon={IndianRupee}
-              loading={payment.busy}
-              onPress={() => void payment.pay({ purpose: 'SAMAGRI_ORDER', orderId: d.id })}
-            />
+            {upi.pending ? (
+              <UpiStatusNote status={upi} kind="order" className="" />
+            ) : (
+              <>
+                <Banner tone="warn">
+                  <Text className="font-body-bold text-[13px] text-sandalwood">{o.paymentPending}</Text>
+                  <BannerText tone="warn">{fmt(o.paymentPendingText, { amount: formatINR(d.total_amount) })}</BannerText>
+                </Banner>
+                {upi.rejected ? <UpiStatusNote status={upi} kind="order" /> : null}
+                <Button
+                  title={fmt(o.payNow, { amount: formatINR(d.total_amount) })}
+                  icon={IndianRupee}
+                  loading={payment.busy}
+                  onPress={() => void payment.pay({ purpose: 'SAMAGRI_ORDER', orderId: d.id })}
+                />
+              </>
+            )}
           </View>
         ) : null}
         {paidThenCancelled ? <RefundStatus refunds={refunds.data ?? []} owed={d.total_amount} /> : null}
@@ -176,9 +185,10 @@ export default function OrderDetail() {
       </Sheet>
 
       <PaymentSheet
-        state={payment.state}
+        payment={payment}
         onClose={() => {
           payment.close();
+          upi.reload();
           void order.reload({ silent: true });
         }}
         successLabel={t.common.done}

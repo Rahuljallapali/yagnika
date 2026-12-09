@@ -12,7 +12,7 @@ const OUT = resolve(here, '../src/i18n/web');
 const SECTIONS = [
   'common', 'brand', 'home', 'panchang', 'geo', 'catalog', 'pooja', 'price', 'samagri', 'orders', 'checkout',
   'address', 'auth', 'role', 'dashboard', 'booking', 'tracker', 'stepper', 'chat', 'priestCard', 'payment',
-  'profile', 'priest', 'priestForm', 'gate', 'media', 'privacy', 'stock', 'account', 'earnings', 'map', 'helpline', 'offers',
+  'profile', 'priest', 'priestForm', 'gate', 'media', 'privacy', 'stock', 'account', 'earnings', 'map', 'helpline', 'offers', 'upi',
 ];
 
 // Copy to a temp folder first so a half-saved file in apps/web can't be imported mid-edit twice.

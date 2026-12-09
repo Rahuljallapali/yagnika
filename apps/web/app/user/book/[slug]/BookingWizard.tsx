@@ -52,7 +52,7 @@ import { PriestProfileModal } from '@/components/priest/PriestProfileModal';
 import { SamagriOptionToggle } from '@/components/pooja/SamagriOptionToggle';
 import { PriceBreakdown } from '@/components/pooja/PriceBreakdown';
 import { PoojaImage } from '@/components/media/PoojaImage';
-import { useRazorpay } from '@/components/payments/useRazorpay';
+import { usePayment } from '@/components/payments/usePayment';
 import { Modal } from '@/components/ui/Modal';
 import { CartEditor, CartLinesSummary } from '@/components/samagri/CartEditor';
 import { clearStoredCart, usePoojaCart } from '@/lib/cart';
@@ -212,7 +212,10 @@ export function BookingWizard({
     router.push(`/user/bookings/${id}`);
   };
 
-  const razorpay = useRazorpay({
+  const razorpay = usePayment({
+    onUpiSubmitted: () => {
+      if (created) openBooking(created.id);
+    },
     onCaptured: () => {
       if (created) window.setTimeout(() => openBooking(created.id), 1200);
     },
@@ -305,7 +308,7 @@ export function BookingWizard({
       return setError(b.errKitEmpty);
     }
     if (created) {
-      if (created.advance_amount > 0 && created.payment_status === 'UNPAID') void razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: created.id });
+      if (created.advance_amount > 0 && created.payment_status === 'UNPAID') void razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: created.id }, { amount: created.advance_amount, note: created.booking_code });
       else openBooking(created.id);
       return;
     }
@@ -349,7 +352,7 @@ export function BookingWizard({
     const booking = data as Booking;
     setCreated(booking);
     if (booking.advance_amount > 0 && booking.payment_status === 'UNPAID') {
-      void razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: booking.id });
+      void razorpay.pay({ purpose: 'BOOKING_ADVANCE', booking_id: booking.id }, { amount: booking.advance_amount, note: booking.booking_code });
     } else {
       openBooking(booking.id);
     }

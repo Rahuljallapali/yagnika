@@ -7,7 +7,8 @@ import { devoteeCanCancelOrder, formatINR, localized, type SamagriOrder, type Tr
 import { useI18n } from '@/lib/i18n/client';
 import { formatDateTimeL } from '@/lib/i18n/format';
 import { createClient } from '@/lib/supabase/client';
-import { useRazorpay } from '@/components/payments/useRazorpay';
+import { usePayment } from '@/components/payments/usePayment';
+import { UpiStatusNote, useUpiStatus } from '@/components/payments/useUpiStatus';
 import { OrderItemsTable, OrderStatusBadge, OrderStatusStepper, OrderTotals, type OrderWithItems } from '@/components/samagri/OrderParts';
 import { Alert, Spinner } from '@/components/ui/Feedback';
 import { Modal } from '@/components/ui/Modal';
@@ -46,7 +47,8 @@ export function OrderTracker({ initialOrder }: { initialOrder: Order }) {
     };
   }, [initialOrder.id, refetch, supabase]);
 
-  const razorpay = useRazorpay({ onCaptured: () => void refetch() });
+  const razorpay = usePayment({ onCaptured: () => void refetch(), onUpiSubmitted: () => void refetch() });
+  const upiOrder = useUpiStatus({ purpose: 'SAMAGRI_ORDER', orderId: order.id }, order.updated_at);
   const isDelivery = order.fulfilment === 'DELIVERY';
   const paidThenCancelled = order.status === 'CANCELLED' && order.payment_status === 'PAID';
 
@@ -73,11 +75,12 @@ export function OrderTracker({ initialOrder }: { initialOrder: Order }) {
         <div className="min-w-0 space-y-6">
           <section className="card-arch px-5 pt-7 pb-6" aria-label={o.progress}>
             <OrderStatusStepper order={order} />
-            {order.status === 'PENDING_PAYMENT' && isDelivery && (
+            {order.status === 'PENDING_PAYMENT' && isDelivery && (upiOrder.pending || upiOrder.rejected) && <UpiStatusNote status={upiOrder} kind="order" className="mt-5" />}
+        {order.status === 'PENDING_PAYMENT' && isDelivery && !upiOrder.pending && (
               <Alert tone="warning" title={o.paymentPending} className="mt-5">
                 {fmt(o.paymentPendingText, { amount: formatINR(order.total_amount) })}
                 <div className="mt-3">
-                  <button type="button" className="btn-primary btn-sm" disabled={razorpay.busy} onClick={() => razorpay.pay({ purpose: 'SAMAGRI_ORDER', order_id: order.id })}>
+                  <button type="button" className="btn-primary btn-sm" disabled={razorpay.busy} onClick={() => razorpay.pay({ purpose: 'SAMAGRI_ORDER', order_id: order.id }, { amount: order.total_amount, note: order.order_code })}>
                     <IndianRupee className="h-4 w-4" aria-hidden /> {fmt(o.payNow, { amount: formatINR(order.total_amount) })}
                   </button>
                 </div>

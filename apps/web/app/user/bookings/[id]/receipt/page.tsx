@@ -106,7 +106,7 @@ export default async function BookingReceiptPage({ params }: { params: Promise<{
                   <tr key={p.id}>
                     <td className="py-1.5 pr-2 whitespace-nowrap">{formatDateTimeL(p.captured_at ?? p.created_at, locale)}</td>
                     <td className="py-1.5 pr-2">
-                      {locale === 'en' ? PAYMENT_PURPOSE_LABEL[p.purpose] : p.purpose === 'DAKSHINA_TIP' ? R.tips : t.tracker.payment} · {p.method === 'CASH' ? R.cash : R.online}
+                      {locale === 'en' ? PAYMENT_PURPOSE_LABEL[p.purpose] : p.purpose === 'DAKSHINA_TIP' ? R.tips : t.tracker.payment} · {p.method === 'CASH' ? R.cash : p.method === 'UPI_MANUAL' ? `UPI · UTR ${p.utr ?? ''}` : R.online}
                       {p.razorpay_payment_id && (
                         <span className="block font-mono text-[11px] text-muted">
                           {R.reference} {p.razorpay_payment_id}

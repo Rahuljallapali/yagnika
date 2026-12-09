@@ -327,6 +327,7 @@ export const webEn = {
     "loginIntro": "Sign in to book verified Vedic Pandits, track your pooja live and keep your Samagri lists in one place.",
     "signInTo": "Sign in to Yagnika",
     "sameSignIn": "Devotees and Pandits use the same sign-in.",
+    "staffSignIn": "Yagnika staff? Staff sign-in",
     "google": "Continue with Google",
     "orCode": "or use a one-time code",
     "method": "Sign-in method",
@@ -343,6 +344,7 @@ export const webEn = {
     "changeEmail": "Change email",
     "changeNumber": "Change number",
     "resend": "Resend code",
+    "spamHint": "Didn’t get the code? It can take a minute — check your Spam or Promotions folder, then tap “Resend code”.",
     "emailSent": "We emailed {email}. Tap the sign-in link in that email (open it in this browser), or enter the 6-digit code if the email shows one.",
     "smsSent": "We sent a 6-digit code by SMS to +91 {phone}.",
     "errEmail": "Please enter a valid email address.",
@@ -975,6 +977,42 @@ export const webEn = {
     "placeFree": "Place order (free)",
     "confirmFree": "Confirm booking (free)",
     "savedOn": "You saved {amount} with {code}"
+  },
+  "upi": {
+    "chooseTitle": "How would you like to pay?",
+    "razorpay": "Pay online (Razorpay)",
+    "razorpaySub": "Cards, UPI, net banking or wallets — confirmed instantly.",
+    "upi": "Pay by UPI — PhonePe / GPay / any UPI app",
+    "upiSub": "Pay Yagnika’s UPI ID, then enter the transaction ID. We confirm it within a few hours.",
+    "continue": "Continue",
+    "amount": "Amount",
+    "payTo": "Pay to",
+    "upiId": "UPI ID",
+    "copy": "Copy",
+    "copied": "Copied",
+    "note": "Note",
+    "steps": [
+      "Scan the QR code with any UPI app — or tap “Open UPI app” if you are on your phone.",
+      "Pay exactly {amount} to {name}.",
+      "Enter the 12-digit UTR / transaction ID from your app below."
+    ],
+    "openApp": "Open UPI app",
+    "qrLabel": "UPI QR code to pay {amount}",
+    "utr": "UTR / transaction ID",
+    "utrPlaceholder": "e.g. 412345678901",
+    "utrHelp": "Find it in your UPI app after paying — PhonePe: History → the payment → UTR. Google Pay: the payment → UPI transaction ID. Paytm: Balance & History → the payment → UPI Ref No.",
+    "errUtr": "Enter the UTR / transaction ID exactly as shown in your UPI app (8–35 letters or digits).",
+    "submit": "I have paid — submit",
+    "submitting": "Submitting…",
+    "submittedTitle": "Payment being verified",
+    "submittedText": "Thank you! We’ll confirm your UPI payment within a few hours.",
+    "submittedBooking": "Your Pandit is matched after confirmation.",
+    "verifyingBooking": "Your UPI payment of {amount} is being verified (UTR {utr}). We’ll confirm within a few hours; your Pandit is matched after confirmation.",
+    "verifyingOrder": "Your UPI payment of {amount} is being verified (UTR {utr}). We’ll confirm within a few hours and then pack your order.",
+    "verifyingFee": "Your UPI payment of {amount} is being verified (UTR {utr}). We’ll confirm within a few hours.",
+    "verifyingTip": "Your UPI tip of {amount} is being verified (UTR {utr}).",
+    "rejected": "UPI payment not confirmed: {reason} — please try again or pay online.",
+    "back": "Back"
   }
 };
 

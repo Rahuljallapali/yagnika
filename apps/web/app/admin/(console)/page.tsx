@@ -16,11 +16,12 @@ type RecentBooking = Booking & { poojas: { name: string } | null; profiles: { fu
 
 export default async function AdminDashboard() {
   const { supabase } = await requireRole(['ADMIN'], '/admin');
-  const [{ data: stats, error }, { data: recent, error: recentErr }, { data: offerRows }, { data: offerStats }] = await Promise.all([
+  const [{ data: stats, error }, { data: recent, error: recentErr }, { data: offerRows }, { data: offerStats }, { count: upiPending }] = await Promise.all([
     supabase.rpc('admin_dashboard_stats'),
     supabase.from('bookings').select('*, poojas(name), profiles!bookings_user_id_fkey(full_name, email)').order('created_at', { ascending: false }).limit(12),
     supabase.from('offers').select('id, is_active, starts_at, ends_at, usage_limit'),
     supabase.rpc('admin_offer_stats'),
+    supabase.from('payments').select('id', { count: 'exact', head: true }).eq('method', 'UPI_MANUAL').eq('status', 'CREATED'),
   ]);
   if (error) throw new Error(`Could not load stats: ${error.message}`);
   if (recentErr) throw new Error(`Could not load bookings: ${recentErr.message}`);
@@ -38,6 +39,7 @@ export default async function AdminDashboard() {
     { label: 'Platform fees & commission', value: formatINR(s.platform_fee_revenue), hint: 'Completed bookings' },
     { label: 'Dakshina tips', value: formatINR(s.tips_total), hint: 'Passed to Pandits' },
     { label: 'Samagri sales', value: formatINR(s.samagri_sales ?? 0), hint: 'Paid deliveries + delivered kits', href: '/admin/orders?status=ALL' },
+    { label: 'UPI to verify', value: String(upiPending ?? 0), hint: 'Customers paid by UPI — check and confirm', alert: (upiPending ?? 0) > 0, href: '/admin/payments/upi' },
     { label: 'Refunds due', value: formatINR(s.refunds_due), hint: 'Bookings + Samagri orders', alert: s.refunds_due > 0, href: '/admin/transactions#refunds' },
     { label: 'Offers given', value: formatINR(givenAway), hint: `${liveOffers} live offer${liveOffers === 1 ? '' : 's'} · Yagnika’s cost`, href: '/admin/offers' },
   ];

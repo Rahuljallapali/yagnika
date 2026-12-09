@@ -588,6 +588,22 @@ export const appEn = {
     closedNow: 'This chat has just closed, so your last message was not sent.',
     needHelp: 'Need help? The Yagnika team is here for you.',
   },
+  /** Pay by UPI (manual verification) — phone-specific wording; shared copy is in web `upi` */
+  upiApp: {
+    payWithApp: 'Pay with UPI app',
+    noApp: 'No UPI app opened on this phone. Scan the QR code from another phone, or pay the UPI ID shown with any UPI app.',
+    qrOtherPhone: 'Paying from another phone? Scan this QR code.',
+    steps: [
+      'Tap “Pay with UPI app” and choose PhonePe, Google Pay, Paytm or any UPI app — or scan the QR code from another phone.',
+      'Pay exactly {amount} to {name}.',
+      'Come back here and enter the 12-digit UTR / transaction ID from your UPI app.',
+    ],
+    copiedId: 'UPI ID copied',
+    pending: 'Being verified',
+    rejectedTitle: 'UPI payment not confirmed',
+    receipt: 'UPI · UTR {utr}',
+    payAgain: 'Pay again',
+  },
 };
 
 export type AppDictionary = typeof appEn;

@@ -322,7 +322,7 @@ export default function SamagriCheckout() {
       </Card>
       <LegalNote className="mt-3" />
 
-      <PaymentSheet state={payment.state} onClose={closePayment} successLabel={t.payApp.viewOrder} />
+      <PaymentSheet payment={payment} onClose={closePayment} successLabel={t.payApp.viewOrder} />
     </Screen>
   );
 }

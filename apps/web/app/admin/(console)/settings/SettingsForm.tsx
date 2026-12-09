@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState, type FormEvent } from 'react';
-import { computeQuote, formatDateTimeIST, formatINR, friendlyError, type PlatformSettings } from '@yagnika/shared';
+import { computeQuote, formatDateTimeIST, formatINR, friendlyError, upiPayLink, type PlatformSettings } from '@yagnika/shared';
+import { UpiQr } from '@/components/payments/UpiQr';
 import { createClient } from '@/lib/supabase/client';
 import { Alert, Spinner } from '@/components/ui/Feedback';
 
@@ -69,6 +70,9 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
     : 'Enter whole numbers: free window 1–168 h, last-minute window below it, percentages 0–100.';
   const [helpPhone, setHelpPhone] = useState(initial.helpline_phone ?? '');
   const [helpWa, setHelpWa] = useState(initial.helpline_whatsapp);
+  const [upi, setUpi] = useState({ enabled: initial.upi_enabled, id: initial.upi_id ?? '', name: initial.upi_payee_name ?? '' });
+  const upiIdValid = /^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9.-]{1,64}$/.test(upi.id.trim());
+  const upiNameValid = upi.name.trim().length >= 2 && upi.name.trim().length <= 80;
   const [helpHours, setHelpHours] = useState<Record<'en' | 'te' | 'hi', string>>({
     en: initial.helpline_hours?.en ?? '',
     te: initial.helpline_hours?.te ?? '',
@@ -111,6 +115,9 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
     const phone = helpPhone.replace(/[\s-]/g, '');
     if (phone && !/^(\+91)?[0-9]{10,11}$/.test(phone)) return setMsg({ tone: 'error', text: 'Helpline number: 10 digits (mobile) or 11 digits with the STD code, optionally starting with +91.' });
     if (!policyValid) return setMsg({ tone: 'error', text: `Cancellation policy: ${policySummary}` });
+    if (upi.id.trim() && !upiIdValid) return setMsg({ tone: 'error', text: 'UPI ID should look like name@bank (e.g. 8374939925@ibl).' });
+    if (upi.name.trim() && !upiNameValid) return setMsg({ tone: 'error', text: 'UPI payee name: 2–80 characters, exactly as your UPI app shows it.' });
+    if (upi.enabled && (!upiIdValid || !upiNameValid)) return setMsg({ tone: 'error', text: 'To turn on Pay by UPI, enter the UPI ID and the payee name.' });
     const email = biz.support_email.trim();
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setMsg({ tone: 'error', text: 'Enter a valid support email.' });
     const gstin = biz.gstin.trim().toUpperCase();
@@ -128,6 +135,9 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
         helpline_phone: phone || null,
         helpline_whatsapp: helpWa,
         helpline_hours,
+        upi_enabled: upi.enabled,
+        upi_id: upi.id.trim() || null,
+        upi_payee_name: upi.name.trim() || null,
         free_cancel_hours: pol.free,
         last_minute_hours: pol.last,
         late_cancel_fee_percent: pol.late,
@@ -231,6 +241,39 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
           </div>
         </fieldset>
 
+        <fieldset className="border-t border-dashed border-line pt-5" data-testid="settings-upi">
+          <legend className="sr-only">Pay by UPI</legend>
+          <p className="label !mb-0">Pay by UPI (manual verification)</p>
+          <p className="hint !mt-0 mb-3">
+            Customers can pay this UPI ID by QR / UPI app and enter the UTR; you confirm each payment under Money → UPI to verify. Refunds for UPI payments are manual — send the money back by UPI or bank transfer and use “Mark refunded manually”.
+          </p>
+          <label className="flex items-center gap-2 text-sm font-semibold text-sandalwood">
+            <input type="checkbox" id="upi-enabled" className="h-4 w-4 accent-saffron" checked={upi.enabled} onChange={(e) => setUpi({ ...upi, enabled: e.target.checked })} />
+            Offer “Pay by UPI” to customers
+          </label>
+          <div className="mt-3 grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
+            <div>
+              <label htmlFor="upi-id" className="label">
+                UPI ID
+              </label>
+              <input id="upi-id" className="input font-mono" maxLength={130} value={upi.id} onChange={(e) => setUpi({ ...upi, id: e.target.value.trim() })} placeholder="8374939925@ibl" />
+              {upi.id && !upiIdValid && <p className="hint text-danger">Should look like name@bank.</p>}
+            </div>
+            <div>
+              <label htmlFor="upi-name" className="label">
+                Payee name
+              </label>
+              <input id="upi-name" className="input" maxLength={80} value={upi.name} onChange={(e) => setUpi({ ...upi, name: e.target.value })} placeholder="As shown in your UPI app" />
+              <p className="hint">Shown to customers so they can check they are paying the right account.</p>
+            </div>
+            {upiIdValid && upiNameValid && (
+              <div className="text-center text-xs text-muted">
+                <UpiQr value={upiPayLink({ upiId: upi.id.trim(), payeeName: upi.name.trim(), amount: 1, note: 'Yagnika test' })} label="Preview QR for ₹1" size={128} />
+                <span className="mt-1 block">Preview · ₹1 test</span>
+              </div>
+            )}
+          </div>
+        </fieldset>
         <fieldset className="border-t border-dashed border-line pt-5">
           <legend className="sr-only">Helpline</legend>
           <p className="label !mb-0">Customer helpline</p>
