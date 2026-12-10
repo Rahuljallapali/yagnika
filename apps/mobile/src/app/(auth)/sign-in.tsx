@@ -31,8 +31,12 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export default function SignIn() {
   const { t, fmt } = useI18n();
-  const supportEmail = useSettings().data?.support_email?.trim() || null;
-  const [channel, setChannel] = useState<Channel>('email');
+  const settings = useSettings().data;
+  const supportEmail = settings?.support_email?.trim() || null;
+  // "Mobile number" only once SMS is live (Admin → Settings); until then email / Google only
+  const smsOn = settings?.sms_login_enabled === true;
+  const [picked, setChannel] = useState<Channel>('email');
+  const channel: Channel = smsOn ? picked : 'email';
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [sending, setSending] = useState(false);
@@ -111,17 +115,19 @@ export default function SignIn() {
         <Text className="mb-1 text-center font-heading text-xl text-sandalwood">{t.signin.pranam}</Text>
         <Body className="mb-4 text-center text-sandalwood-soft">{t.signin.intro}</Body>
 
-        <Segmented
-          value={channel}
-          onChange={(c) => {
-            setChannel(c);
-            setError(null);
-          }}
-          options={[
-            { value: 'email', label: t.auth.email },
-            { value: 'phone', label: t.auth.phone },
-          ]}
-        />
+        {smsOn ? (
+          <Segmented
+            value={channel}
+            onChange={(c) => {
+              setChannel(c);
+              setError(null);
+            }}
+            options={[
+              { value: 'email', label: t.auth.email },
+              { value: 'phone', label: t.auth.phone },
+            ]}
+          />
+        ) : null}
 
         <View className="mt-4">
           {channel === 'email' ? (

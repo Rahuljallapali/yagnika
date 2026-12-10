@@ -176,6 +176,10 @@ export interface PlatformSettings {
   upi_enabled: boolean;
   upi_id: string | null;
   upi_payee_name: string | null;
+  /** Razorpay checkout offered (off → Pay by UPI only, e.g. while Razorpay is in test mode) */
+  razorpay_enabled: boolean;
+  /** "Sign in with mobile number" shown (needs the SMS provider live) */
+  sms_login_enabled: boolean;
   /** Home-page banner text per language */
   announcement: Partial<Record<Locale, string>>;
   announcement_active: boolean;

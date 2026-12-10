@@ -83,6 +83,19 @@ enable_confirmations = true
 template = "Your Yagnika code is {{ .Code }}. Valid for 10 minutes."
 max_frequency = "30s"
 
+# Local testing without real SMS: these numbers always get this fixed code and nothing is sent.
+[auth.sms.test_otp]
+919999900001 = "123456"
+919999900002 = "654321"
+
+# Real SMS: Supabase Auth → "Send SMS" hook → supabase/functions/send-sms → MSG91 (DLT template).
+# Hosted: Dashboard → Authentication → Hooks → Send SMS → HTTPS → https://<ref>.supabase.co/functions/v1/send-sms
+# To try it locally, uncomment and put SEND_SMS_HOOK_SECRET (v1,whsec_…) in supabase/.env:
+# [auth.hook.send_sms]
+# enabled = true
+# uri = "http://host.docker.internal:54321/functions/v1/send-sms"
+# secrets = "env(SEND_SMS_HOOK_SECRET)"
+
 # Phone OTP needs an SMS provider. Fill these and set enabled = true to use Twilio locally.
 [auth.sms.twilio]
 enabled = false
@@ -116,3 +129,7 @@ verify_jwt = true
 
 [functions.delete-account]
 verify_jwt = true
+
+# Called by Supabase Auth (Send SMS hook), not by the apps — it checks the hook signature itself
+[functions.send-sms]
+verify_jwt = false

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { brand } from '@yagnika/shared';
 import { getSession } from '@/lib/auth';
+import { createClient } from '@/lib/supabase/server';
 import { homeForRole, safeNext } from '@/lib/roles';
 import { LoginForm } from './LoginForm';
 import { LogoMark } from '@/components/brand/Logo';
@@ -20,6 +21,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const next = safeNext(sp.next, '');
   const [{ user, profile }, { t }] = await Promise.all([getSession(), getI18n()]);
   if (user) redirect(profile?.role ? next || homeForRole(profile.role) : `/onboarding/role${next ? `?next=${encodeURIComponent(next)}` : ''}`);
+  // "Mobile number" tab only once SMS is live (Admin → Settings)
+  const { data: switches } = await (await createClient()).from('platform_settings').select('sms_login_enabled').eq('id', 1).maybeSingle();
+  const smsEnabled = (switches as { sms_login_enabled?: boolean } | null)?.sms_login_enabled === true;
 
   return (
     <div className="relative overflow-hidden">
@@ -45,7 +49,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </div>
           <h2 className="text-center text-2xl font-bold">{t.auth.signInTo}</h2>
           <p className="mt-1 text-center text-sm text-muted">{t.auth.sameSignIn}</p>
-          <LoginForm next={next} initialError={sp.error ?? null} />
+          <LoginForm next={next} initialError={sp.error ?? null} smsEnabled={smsEnabled} />
           <p className="mt-6 border-t border-line pt-4 text-center text-xs text-muted">
             <Link href="/admin/login" className="font-semibold hover:text-saffron hover:underline">
               {t.auth.staffSignIn}

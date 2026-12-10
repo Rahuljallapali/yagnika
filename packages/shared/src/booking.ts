@@ -79,6 +79,8 @@ export const VERIFICATION_LABEL: Record<VerificationStatus, string> = {
 export const RPC_ERROR_MESSAGES: Record<string, string> = {
   NOT_AUTHENTICATED: 'Please sign in to continue.',
   ROLE_ALREADY_SET: 'Your account type is already set.',
+  OPEN_BOOKINGS: 'You still have a pooja booking in progress. Cancel it or wait until it is completed, then switch to Pandit.',
+  OPEN_ORDERS: 'You still have a samagri order in progress. Cancel it or wait until it is delivered, then switch to Pandit.',
   INVALID_ROLE: 'Please choose Devotee or Pandit.',
   NOT_A_PRIEST: 'This action is only available to Pandits.',
   NOT_A_DEVOTEE: 'Only devotee accounts can book poojas.',
@@ -119,6 +121,8 @@ export const RPC_ERROR_MESSAGES: Record<string, string> = {
   INVALID_QUANTITY: 'Please enter a valid quantity.',
   INVALID_PAYOUT: 'Please enter a valid payout amount.',
   UPI_DISABLED: 'UPI payment is not available right now. Please pay online with Razorpay.',
+  RAZORPAY_DISABLED: 'Online card / Razorpay payment is not available right now. Please use “Pay by UPI”.',
+  NO_PAYMENT_METHOD: 'Payments are not available right now. Please contact Yagnika support.',
   INVALID_UTR: 'Please enter the UPI transaction ID (UTR) — usually 12 digits, shown in your UPI app after paying.',
   UTR_ALREADY_USED: 'This UPI transaction ID has already been submitted.',
   UPI_ALREADY_SUBMITTED: 'Your UPI payment is already being verified. We’ll confirm it shortly.',

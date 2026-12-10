@@ -63,6 +63,11 @@ export async function setMyRole(role: Extract<UserRole, 'USER' | 'PRIEST'>): Pro
   return unwrap<Profile>(await supabase.rpc('set_my_role', { p_role: role }));
 }
 
+/** Devotee → Pandit (one-way). Refused with OPEN_BOOKINGS / OPEN_ORDERS while something is still in progress. */
+export async function becomePriest(): Promise<Profile> {
+  return unwrap<Profile>(await supabase.rpc('become_priest'));
+}
+
 /** Only full_name / phone / avatar_url / preferred_language are client-updatable (column grants). */
 export async function updateMyProfile(userId: string, patch: { full_name: string | null; phone: string | null }): Promise<Profile> {
   return unwrap<Profile>(await supabase.from('profiles').update(patch).eq('id', userId).select('*').single());
@@ -1107,7 +1112,15 @@ export async function fetchUpiSettings(): Promise<UpiSettings | null> {
   return s?.upi_enabled && s.upi_id && s.upi_payee_name ? { upiId: s.upi_id, payeeName: s.upi_payee_name, onboardingFee: num(s.priest_onboarding_fee) } : null;
 }
 
-export type UpiPurpose = 'BOOKING_ADVANCE' | 'SAMAGRI_ORDER' | 'PRIEST_ONBOARDING' | 'DAKSHINA_TIP';
+/** Admin → Settings switch: false while Razorpay is off (then only Pay by UPI). Fresh read, like UPI. */
+export async function fetchRazorpayEnabled(): Promise<boolean> {
+  const s = unwrap<{ razorpay_enabled?: boolean } | null>(
+    await supabase.from('platform_settings').select('razorpay_enabled').eq('id', 1).maybeSingle(),
+  );
+  return s?.razorpay_enabled !== false;
+}
+
+export type UpiPurpose ='BOOKING_ADVANCE' | 'SAMAGRI_ORDER' | 'PRIEST_ONBOARDING' | 'DAKSHINA_TIP';
 
 /** Submits the UTR; the amount is computed by the server (p_amount only for tips). */
 export async function submitUpiPayment(i: { purpose: UpiPurpose; utr: string; bookingId?: string | null; orderId?: string | null; amount?: number | null }): Promise<Payment> {

@@ -63,7 +63,7 @@ export function PaymentSheet({ payment, onClose, successLabel }: { payment: Paym
           <View className="flex-row items-center px-3 py-2">
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={U.back}
+              accessibilityLabel={state.upiOnly ? t.common.cancel : U.back}
               onPress={payment.upiBack}
               hitSlop={10}
               style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.sand }}>
@@ -77,7 +77,7 @@ export function PaymentSheet({ payment, onClose, successLabel }: { payment: Paym
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, paddingBottom: Math.max(insets.bottom, 16) + 24 }}>
               <Text className="mb-3 text-center font-body-bold text-[11px] uppercase tracking-[2px] text-vermilion">{purpose}</Text>
               <UpiPanel upi={state.upi} request={state.request} meta={state.meta} onSubmitted={payment.upiSubmitted} />
-              <Button title={U.back} variant="ghost" className="mt-2" onPress={payment.upiBack} />
+              <Button title={state.upiOnly ? t.common.cancel : U.back} variant="ghost" className="mt-2" onPress={payment.upiBack} />
             </ScrollView>
           </KeyboardAvoidingView>
         </View>

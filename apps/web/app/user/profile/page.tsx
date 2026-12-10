@@ -6,6 +6,7 @@ import { SectionHeading } from '@/components/brand/Ornament';
 import { ProfileForm } from '@/components/profile/ProfileForm';
 import { AddressBook } from './AddressBook';
 import { DeleteAccount } from '@/components/account/DeleteAccount';
+import { BecomePandit } from '@/components/account/BecomePandit';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -23,6 +24,7 @@ export default async function UserProfilePage() {
       <div className="mt-8 space-y-10">
         <ProfileForm userId={user.id} initial={{ full_name: profile.full_name ?? '', phone: profile.phone ?? '' }} email={profile.email ?? user.email ?? null} avatarUrl={profile.avatar_url} />
         <AddressBook userId={user.id} initial={(data ?? []) as Address[]} />
+        {profile.role === 'USER' && <BecomePandit />}
         {profile.role === 'USER' && <DeleteAccount role="USER" />}
       </div>
     </div>

@@ -411,7 +411,7 @@ export const en = {
   role: {
     eyebrow: 'Welcome',
     title: 'How will you use Yagnika?',
-    subtitle: 'Choose once — your account type decides which tools you see. You can’t switch later, so pick the one that fits you.',
+    subtitle: 'Your account type decides which tools you see. A Devotee account can become a Pandit account later from Profile, but a Pandit account can’t switch back.',
     accountType: 'Account type',
     devoteeTitle: 'I am a Devotee',
     devoteeSub: 'Book a Pandit for a pooja at home',
@@ -422,6 +422,14 @@ export const en = {
     asPandit: 'Continue as Pandit',
     asDevotee: 'Continue as Devotee',
     choose: 'Choose an option',
+    becomeEyebrow: 'For Pandits',
+    becomeTitle: 'Become a Pandit',
+    becomeText: 'Perform poojas for families nearby with this same account. After switching you complete your Pandit profile and KYC, and the app shows Pandit tools instead of devotee bookings.',
+    becomeCta: 'Switch to Pandit account',
+    becomeConfirmTitle: 'Switch to a Pandit account?',
+    becomeConfirmText: 'This can’t be undone — you won’t be able to book poojas or order samagri with this account any more. Your past bookings and receipts are kept.',
+    becomeConfirm: 'Yes, switch',
+    becoming: 'Switching…',
   },
   dashboard: {
     eyebrow: 'Devotee',

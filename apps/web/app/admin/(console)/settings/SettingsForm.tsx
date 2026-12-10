@@ -73,6 +73,8 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
   const [upi, setUpi] = useState({ enabled: initial.upi_enabled, id: initial.upi_id ?? '', name: initial.upi_payee_name ?? '' });
   const upiIdValid = /^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9.-]{1,64}$/.test(upi.id.trim());
   const upiNameValid = upi.name.trim().length >= 2 && upi.name.trim().length <= 80;
+  const [razorpayOn, setRazorpayOn] = useState(initial.razorpay_enabled !== false);
+  const [smsOn, setSmsOn] = useState(initial.sms_login_enabled === true);
   const [helpHours, setHelpHours] = useState<Record<'en' | 'te' | 'hi', string>>({
     en: initial.helpline_hours?.en ?? '',
     te: initial.helpline_hours?.te ?? '',
@@ -118,6 +120,7 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
     if (upi.id.trim() && !upiIdValid) return setMsg({ tone: 'error', text: 'UPI ID should look like name@bank (e.g. 8374939925@ibl).' });
     if (upi.name.trim() && !upiNameValid) return setMsg({ tone: 'error', text: 'UPI payee name: 2–80 characters, exactly as your UPI app shows it.' });
     if (upi.enabled && (!upiIdValid || !upiNameValid)) return setMsg({ tone: 'error', text: 'To turn on Pay by UPI, enter the UPI ID and the payee name.' });
+    if (!razorpayOn && !upi.enabled) return setMsg({ tone: 'error', text: 'Keep at least one payment method on: turn on Pay by UPI before switching Razorpay off.' });
     const email = biz.support_email.trim();
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setMsg({ tone: 'error', text: 'Enter a valid support email.' });
     const gstin = biz.gstin.trim().toUpperCase();
@@ -138,6 +141,8 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
         upi_enabled: upi.enabled,
         upi_id: upi.id.trim() || null,
         upi_payee_name: upi.name.trim() || null,
+        razorpay_enabled: razorpayOn,
+        sms_login_enabled: smsOn,
         free_cancel_hours: pol.free,
         last_minute_hours: pol.last,
         late_cancel_fee_percent: pol.late,
@@ -273,6 +278,28 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
               </div>
             )}
           </div>
+        </fieldset>
+        <fieldset className="border-t border-dashed border-line pt-5" data-testid="settings-switches">
+          <legend className="sr-only">Razorpay and sign-in</legend>
+          <p className="label !mb-0">Razorpay and mobile sign-in</p>
+          <label className="mt-2 flex items-start gap-2 text-sm font-semibold text-sandalwood">
+            <input type="checkbox" id="razorpay-enabled" className="mt-0.5 h-4 w-4 accent-saffron" checked={razorpayOn} onChange={(e) => setRazorpayOn(e.target.checked)} />
+            <span>
+              Offer online payment with Razorpay
+              <span className="hint !mt-0 block font-normal">
+                Keep this <strong>off while Razorpay is in test mode</strong> — test payments are fake money but would confirm real bookings. When off, customers see only “Pay by UPI” (turn that on above). Switch on after Razorpay KYC and Live keys.
+              </span>
+            </span>
+          </label>
+          <label className="mt-3 flex items-start gap-2 text-sm font-semibold text-sandalwood">
+            <input type="checkbox" id="sms-login-enabled" className="mt-0.5 h-4 w-4 accent-saffron" checked={smsOn} onChange={(e) => setSmsOn(e.target.checked)} />
+            <span>
+              Show “Sign in with mobile number” (SMS code)
+              <span className="hint !mt-0 block font-normal">
+                Turn on only after the SMS provider (MSG91 + DLT) and the Supabase “Send SMS” hook are set up — otherwise customers get “SMS unavailable”. Email and Google sign-in always stay available.
+              </span>
+            </span>
+          </label>
         </fieldset>
         <fieldset className="border-t border-dashed border-line pt-5">
           <legend className="sr-only">Helpline</legend>

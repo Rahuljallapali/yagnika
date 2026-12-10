@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { AvatarUpload } from '@/components/AvatarUpload';
+import { BecomePanditCard } from '@/components/BecomePandit';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { DeleteAccountCard, LegalLinks } from '@/components/Legal';
 import { BlockedNotice } from '@/components/Notices';
@@ -148,6 +149,8 @@ export default function DevoteeProfile() {
       <LinkRow icon={Package} title={t.orders.title} hint={t.profileApp.ordersHint} href="/orders" />
       <LinkRow icon={MapPinned} title={t.address.book.title} hint={t.profileApp.addressesHint} href="/addresses" />
       <SupportLink />
+
+      <BecomePanditCard />
 
       <LegalLinks />
 

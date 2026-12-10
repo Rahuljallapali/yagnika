@@ -54,6 +54,11 @@ Deno.serve(async (req) => {
     const { data: profile } = await db.from('profiles').select('id, role, full_name, email, phone').eq('id', user.id).single();
     if (!profile) throw new HttpError(403, 'FORBIDDEN');
 
+    // Admin → Settings can switch Razorpay off (e.g. while the account is in TEST mode); customers
+    // then pay by UPI only. Checked here too so an old app version can't start a Razorpay payment.
+    const { data: switches } = await db.from('platform_settings').select('razorpay_enabled').eq('id', 1).single();
+    if (switches && switches.razorpay_enabled === false) throw new HttpError(409, 'RAZORPAY_DISABLED');
+
     let amountRupees: number;
     let bookingId: string | null = null;
     let samagriOrderId: string | null = null;

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { dictionaries } from '@/i18n';
 import { getRuntimeLocale } from '@/i18n/runtime';
-import { fetchUpiSettings, type UpiSettings } from '@/lib/api';
+import { fetchRazorpayEnabled, fetchUpiSettings, type UpiSettings } from '@/lib/api';
 import { functionErrorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 import { supabase } from '@/lib/supabase';
@@ -50,6 +50,8 @@ export interface PaymentState {
   upi: UpiSettings | null;
   meta: PayMeta | null;
   upiPayment: Payment | null;
+  /** Razorpay is switched off in Admin → Settings: UPI is the only method (no choice screen) */
+  upiOnly: boolean;
 }
 
 const IDLE: PaymentState = {
@@ -63,6 +65,7 @@ const IDLE: PaymentState = {
   upi: null,
   meta: null,
   upiPayment: null,
+  upiOnly: false,
 };
 
 const UPI_PURPOSES: PaymentPurpose[] = ['BOOKING_ADVANCE', 'SAMAGRI_ORDER', 'PRIEST_ONBOARDING', 'DAKSHINA_TIP'];
@@ -162,15 +165,20 @@ export function usePayment() {
     setState({ ...IDLE, phase: 'creating', purpose: req.purpose });
 
     // The UPI switch is always read fresh (and awaited), so the choice is never skipped.
+    // With Razorpay switched off the UPI screen opens directly (create-payment refuses Razorpay too).
     if (UPI_PURPOSES.includes(req.purpose)) {
-      const upi = await fetchUpiSettings().catch(() => null);
+      const [upi, razorpayOn] = await Promise.all([fetchUpiSettings().catch(() => null), fetchRazorpayEnabled().catch(() => true)]);
       const meta = upi ? await resolveMeta(req, upi).catch(() => null) : null;
       if (controller.signal.aborted) return 'CLOSED';
       if (upi && meta && meta.amount > 0) {
         for (;;) {
-          setState({ ...IDLE, phase: 'choose', purpose: req.purpose, request: req, upi, meta, amountPaise: meta.amount * 100 });
-          const method = await new Promise<'RAZORPAY' | 'UPI' | null>((resolve) => (choiceRef.current = resolve));
-          choiceRef.current = null;
+          const base = { ...IDLE, purpose: req.purpose, request: req, upi, meta, amountPaise: meta.amount * 100, upiOnly: !razorpayOn };
+          let method: 'RAZORPAY' | 'UPI' | null = 'UPI';
+          if (razorpayOn) {
+            setState({ ...base, phase: 'choose' });
+            method = await new Promise<'RAZORPAY' | 'UPI' | null>((resolve) => (choiceRef.current = resolve));
+            choiceRef.current = null;
+          } else setState({ ...base, phase: 'upi' });
           if (method === null || controller.signal.aborted) return 'CLOSED';
           if (method === 'RAZORPAY') break;
           setState((s) => ({ ...s, phase: 'upi' }));
@@ -181,6 +189,11 @@ export function usePayment() {
             haptic.success();
             setState((s) => ({ ...s, phase: 'upiSubmitted', upiPayment: result.payment }));
             return 'UPI_SUBMITTED';
+          }
+          if (!razorpayOn) {
+            // nothing to go back to
+            setState(IDLE);
+            return 'CLOSED';
           }
           // 'back' → choose again
         }

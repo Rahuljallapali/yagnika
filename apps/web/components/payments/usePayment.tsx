@@ -13,7 +13,9 @@ import { useRazorpay, type PayPhase, type PayRequest } from './useRazorpay';
 /** What the UPI panel needs to show: the exact amount and a note (booking / order code). */
 export type PayMeta = { amount: number; note: string };
 
-type Step = { req: PayRequest; meta: PayMeta; view: 'choose' | 'upi' | 'done'; method: 'RAZORPAY' | 'UPI'; payment?: Payment };
+/** `upiOnly`: Razorpay is switched off in Admin → Settings, so there is no choice screen to go back to. */
+type Step = { req: PayRequest; meta: PayMeta; view: 'choose' | 'upi' | 'done'; method: 'RAZORPAY' | 'UPI'; upiOnly?: boolean; payment?: Payment };
+type PaySettings = { upi: UpiSettings | null; razorpay: boolean };
 
 /** Purposes that can be paid by UPI (balances are paid to the Pandit directly). */
 const UPI_PURPOSES: PaymentPurpose[] = ['BOOKING_ADVANCE', 'SAMAGRI_ORDER', 'PRIEST_ONBOARDING', 'DAKSHINA_TIP'];
@@ -21,7 +23,8 @@ const UPI_PURPOSES: PaymentPurpose[] = ['BOOKING_ADVANCE', 'SAMAGRI_ORDER', 'PRI
 /**
  * Starts a payment. With UPI enabled in Admin → Settings the customer first chooses
  * "Pay online (Razorpay)" (default) or "Pay by UPI" (QR / UPI app + UTR, verified by Yagnika);
- * otherwise it goes straight to Razorpay. `dialog` must be rendered once by the caller.
+ * otherwise it goes straight to Razorpay. With Razorpay switched off it goes straight to UPI
+ * (create-payment also refuses Razorpay then). `dialog` must be rendered once by the caller.
  */
 export function usePayment(
   opts: {
@@ -41,38 +44,44 @@ export function usePayment(
     onUpiRef.current = opts.onUpiSubmitted;
   });
 
-  // UPI settings, loaded once; pay() waits for them so a quick first tap still gets the choice.
-  const settingsRef = useRef<Promise<UpiSettings | null> | null>(null);
-  const loadUpi = useCallback(() => {
+  // Payment switches, loaded once; pay() waits for them so a quick first tap still gets the choice.
+  const settingsRef = useRef<Promise<PaySettings> | null>(null);
+  const loadSettings = useCallback(() => {
     settingsRef.current ??= Promise.resolve(
-      createClient().from('platform_settings').select('upi_enabled, upi_id, upi_payee_name').eq('id', 1).maybeSingle(),
+      createClient().from('platform_settings').select('upi_enabled, upi_id, upi_payee_name, razorpay_enabled').eq('id', 1).maybeSingle(),
     )
-      .then(({ data }) => {
-        const s = data as { upi_enabled: boolean; upi_id: string | null; upi_payee_name: string | null } | null;
-        return s?.upi_enabled && s.upi_id && s.upi_payee_name ? { upiId: s.upi_id, payeeName: s.upi_payee_name } : null;
+      .then(({ data }): PaySettings => {
+        const s = data as { upi_enabled: boolean; upi_id: string | null; upi_payee_name: string | null; razorpay_enabled?: boolean } | null;
+        return {
+          upi: s?.upi_enabled && s.upi_id && s.upi_payee_name ? { upiId: s.upi_id, payeeName: s.upi_payee_name } : null,
+          razorpay: s?.razorpay_enabled !== false,
+        };
       })
-      .catch(() => null);
+      .catch((): PaySettings => ({ upi: null, razorpay: true }));
     return settingsRef.current;
   }, []);
 
   useEffect(() => {
     let live = true;
-    void loadUpi().then((s) => {
-      if (live) setUpi(s);
+    void loadSettings().then((s) => {
+      if (live) setUpi(s.upi);
     });
     return () => {
       live = false;
     };
-  }, [loadUpi]);
+  }, [loadSettings]);
 
   const pay = useCallback(
     async (req: PayRequest, meta?: PayMeta) => {
-      const settings = upi ?? (await loadUpi());
-      if (!settings || !meta || !UPI_PURPOSES.includes(req.purpose)) return razorpay.pay(req);
-      setUpi(settings);
-      setStep({ req, meta, view: 'choose', method: 'RAZORPAY' });
+      const settings = await loadSettings();
+      // Without UPI (or for a purpose UPI can't pay) → Razorpay; if that is switched off too, the
+      // server answers RAZORPAY_DISABLED and the Razorpay dialog shows that message.
+      if (!settings.upi || !meta || !UPI_PURPOSES.includes(req.purpose)) return razorpay.pay(req);
+      setUpi(settings.upi);
+      if (!settings.razorpay) setStep({ req, meta, view: 'upi', method: 'UPI', upiOnly: true });
+      else setStep({ req, meta, view: 'choose', method: 'RAZORPAY' });
     },
-    [upi, razorpay, loadUpi],
+    [razorpay, loadSettings],
   );
 
   const close = () => {
@@ -126,9 +135,15 @@ export function usePayment(
               </button>
             </>
           ) : step?.view === 'upi' ? (
-            <button type="button" className="btn-ghost" onClick={() => setStep({ ...step, view: 'choose' })}>
-              {U.back}
-            </button>
+            step.upiOnly ? (
+              <button type="button" className="btn-ghost" onClick={close}>
+                {t.common.cancel}
+              </button>
+            ) : (
+              <button type="button" className="btn-ghost" onClick={() => setStep({ ...step, view: 'choose' })}>
+                {U.back}
+              </button>
+            )
           ) : step?.view === 'done' ? (
             <button type="button" className="btn-primary" onClick={close}>
               {t.payment.done}

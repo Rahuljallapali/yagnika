@@ -39,9 +39,11 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
 
   const redirectTo = (path: string) => {
     const target = request.nextUrl.clone();
-    const [p, q] = path.split('?');
+    const [rest, hash] = path.split('#');
+    const [p, q] = rest.split('?');
     target.pathname = p;
     target.search = q ? `?${q}` : '';
+    target.hash = hash ? `#${hash}` : '';
     const res = NextResponse.redirect(target);
     // carry refreshed auth cookies across the redirect
     for (const c of response.cookies.getAll()) res.cookies.set(c);
@@ -56,6 +58,8 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
 
   if (needsRoleChoice) return role ? redirectTo(homeForRole(role)) : response;
   if (!role) return redirectTo(`/onboarding/role?next=${encodeURIComponent(pathname + search)}`);
+  // "Become a Pandit" links open Pandit onboarding; a signed-in devotee first switches the account on Profile.
+  if (role === 'USER' && pathname.startsWith('/priest/onboarding')) return redirectTo('/user/profile#become-pandit');
   if (allowed && !allowed.includes(role)) return redirectTo(homeForRole(role));
 
   // Admin console: password / email code alone (aal1) isn't enough while the authenticator step is

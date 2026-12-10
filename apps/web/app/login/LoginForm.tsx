@@ -29,10 +29,12 @@ function isSmsUnavailable(err: { message?: string; code?: string } | null): bool
   return /phone_provider_disabled|sms_send_failed|unsupported phone provider|sms provider|twilio|messagebird|vonage|textlocal|phone.*(disabled|not enabled)/.test(text);
 }
 
-export function LoginForm({ next, initialError }: { next: string; initialError: string | null }) {
+export function LoginForm({ next, initialError, smsEnabled = false }: { next: string; initialError: string | null; smsEnabled?: boolean }) {
   const supabase = createClient();
   const { t, fmt, err: errText } = useI18n();
-  const [method, setMethod] = useState<Method>('email');
+  const [picked, setMethod] = useState<Method>('email');
+  // "Mobile number" only once SMS is live (Admin → Settings); until then email / Google only
+  const method: Method = smsEnabled ? picked : 'email';
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
@@ -152,6 +154,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
 
       {!sentTo ? (
         <form onSubmit={sendCode} className="space-y-4" noValidate>
+          {smsEnabled && (
           <div role="tablist" aria-label={t.auth.method} className="grid grid-cols-2 gap-1 rounded-full bg-sand p-1">
             {(['email', 'phone'] as const).map((m) => (
               <button
@@ -173,6 +176,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
               </button>
             ))}
           </div>
+          )}
 
           {method === 'email' ? (
             <div>
