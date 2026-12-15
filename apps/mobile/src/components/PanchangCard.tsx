@@ -171,6 +171,16 @@ export function PanchangCard({ coords, place, locationStatus, onRequestLocation,
         ))
       )}
       {!coords && locationStatus === 'denied' ? <Text className="mt-1 font-body text-[11px] text-muted">{t.panchangApp.deniedNote}</Text> : null}
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => {
+          haptic.tap();
+          router.push({ pathname: '/bhakti', params: { section: 'panchangam' } });
+        }}
+        className="mt-2 flex-row items-center justify-center gap-1 rounded-full border border-gold/60 bg-parchment py-2 active:opacity-80">
+        <Text className="font-body-bold text-[13px] text-saffron-dark">{t.calendar.eyebrow}</Text>
+        <ChevronRight size={15} color={colors.saffronDark} />
+      </Pressable>
     </TempleArchCard>
   );
 }

@@ -17,6 +17,7 @@ import {
   Package,
   QrCode,
   ReceiptIndianRupee,
+  ScrollText,
   Settings,
   ShieldCheck,
   ShieldAlert,
@@ -61,6 +62,7 @@ const GROUPS = [
     links: [
       { href: '/admin/poojas', label: 'Poojas & categories', Icon: BookOpenCheck },
       { href: '/admin/samagri', label: 'Samagri', Icon: ListChecks },
+      { href: '/admin/stotras', label: 'Stotras & mantras', Icon: ScrollText },
       { href: '/admin/settings', label: 'Platform settings', Icon: Settings },
       { href: '/admin/activity', label: 'Activity log', Icon: History },
       { href: '/admin/security', label: 'Security', Icon: ShieldCheck },

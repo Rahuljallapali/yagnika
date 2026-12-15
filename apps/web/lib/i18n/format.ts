@@ -18,6 +18,9 @@ const DAYS_SHORT: Record<Locale, readonly string[]> = {
 /** Short month name, 0-based month. */
 export const monthNameL = (m: number, locale: Locale) => MONTHS_SHORT[locale][m];
 
+/** Short weekday name, 0 = Sunday. */
+export const dayShortL = (dow: number, locale: Locale) => DAYS_SHORT[locale][dow];
+
 /** "Dec 2026" / "డిసెం 2026" for a "YYYY-MM" key. */
 export const monthYearL = (ym: string, locale: Locale) => `${MONTHS_SHORT[locale][Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 

@@ -6,7 +6,7 @@ import { Logo } from '@/components/brand/Logo';
 import { NavMenu, type NavLink } from '@/components/layout/NavMenu';
 
 function linksFor(role: string | null | undefined, n: Dictionary['nav'], supportUnread: number): NavLink[] {
-  const base: NavLink[] = [{ href: '/poojas', label: n.poojas }];
+  const base: NavLink[] = [{ href: '/poojas', label: n.poojas }, { href: '/panchangam', label: n.panchangam }, { href: '/stotras', label: n.stotras }];
   const support: NavLink = { href: '/support', label: n.support, badge: supportUnread };
   switch (role) {
     case 'USER':

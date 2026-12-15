@@ -42,12 +42,15 @@ export function PanchangWidget({
   initialLocation,
   poojas,
   compact = false,
+  heading,
 }: {
   isoDate: string;
   initialLocation: PanchangLocation;
   /** Active poojas, names already localised */
   poojas: { slug: string; name: string }[];
   compact?: boolean;
+  /** Overrides the "Today's Panchangam" eyebrow (e.g. for another date) */
+  heading?: string;
 }) {
   const { locale, t, fmt } = useI18n();
   const L = PANCHANG_LABELS[locale];
@@ -105,7 +108,7 @@ export function PanchangWidget({
       <div className="bg-linear-to-br from-saffron via-saffron-dark to-vermilion px-5 pt-7 pb-5 text-white sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="font-heading text-xs tracking-[0.25em] text-sand-deep uppercase">{t.panchang.aajKa}</p>
+            <p className="font-heading text-xs tracking-[0.25em] text-sand-deep uppercase">{heading ?? t.panchang.aajKa}</p>
             <h2 id="panchang-title" className="mt-1 text-2xl font-bold text-white">
               {n.vara} · {formatDateL(`${isoDate}T12:00:00+05:30`, locale)}
             </h2>

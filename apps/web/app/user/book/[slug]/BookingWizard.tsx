@@ -8,6 +8,7 @@ import {
   BadgePercent,
   CalendarDays,
   Check,
+  Clock,
   Home,
   MapPin,
   Search,
@@ -19,9 +20,13 @@ import {
   Pencil,
 } from 'lucide-react';
 import {
+  addDaysISO,
   computeQuote,
-  dateStrip,
+  customMuhurat,
+  inBookingWindow,
+  isHHMM,
   localizePanchang,
+  MAX_BOOKING_DAYS_AHEAD,
   MUHURAT_QUALITY_LABELS,
   MUHURAT_REASON_LABELS,
   PANCHANG_LABELS,
@@ -54,6 +59,7 @@ import { PriceBreakdown } from '@/components/pooja/PriceBreakdown';
 import { PoojaImage } from '@/components/media/PoojaImage';
 import { usePayment } from '@/components/payments/usePayment';
 import { Modal } from '@/components/ui/Modal';
+import { MonthCalendar } from '@/components/ui/MonthCalendar';
 import { CartEditor, CartLinesSummary } from '@/components/samagri/CartEditor';
 import { clearStoredCart, usePoojaCart } from '@/lib/cart';
 import { useOfferPreview } from '@/lib/useOfferPreview';
@@ -61,14 +67,13 @@ import { LegalAgree } from '@/components/legal/LegalAgree';
 import { OfferCodeBox } from '@/components/offers/OfferCodeBox';
 import { OfferCards, type PublicOffer } from '@/components/offers/OfferCards';
 import { useI18n } from '@/lib/i18n/client';
-import { dayLabels, formatDateL, formatPoojaDurationL } from '@/lib/i18n/format';
+import { formatDateL, formatPoojaDurationL } from '@/lib/i18n/format';
 import { validateAddress as validateAddressL } from '@/components/address/useAddressPicker';
 
 type PoojaInfo = Pick<Pooja, 'id' | 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'duration_minutes' | 'duration_max_minutes' | 'base_dakshina' | 'price_varies' | 'image_url'>;
 type Settings = Pick<PlatformSettings, 'platform_fee' | 'commission_percent'>;
 
 const STEP_COUNT = 5;
-const DAYS_AHEAD = 30;
 
 interface AddressForm {
   label: string;
@@ -160,12 +165,23 @@ export function BookingWizard({
   const [priestQuery, setPriestQuery] = useState('');
 
   // ---- Step 3: muhurat
-  const strip = useMemo(() => dateStrip(todayIST(), DAYS_AHEAD), []);
-  const [date, setDate] = useState<string>(strip[0].iso);
+  // Any date from today to ~12 months ahead (calendar), then a suggested slot or an exact time.
+  const today = useMemo(() => todayIST(), []);
+  const lastDate = useMemo(() => addDaysISO(today, MAX_BOOKING_DAYS_AHEAD), [today]);
+  const [date, setDate] = useState<string>(today);
   const [slot, setSlot] = useState<MuhuratSlot | null>(null);
+  /** "HH:MM" typed by the devotee (e.g. fixed by their family purohit); '' = not used */
+  const [ownTime, setOwnTime] = useState('');
+  /** The selected slot is the devotee's own time (not a suggested slot) */
+  const [slotIsOwn, setSlotIsOwn] = useState(false);
   // Slots must fit the longest the pooja can take — the Pandit is reserved for that.
   const duration = Math.max(pooja.duration_minutes, pooja.duration_max_minutes ?? 0);
   const muhurat = useMemo(() => (lat != null && lng != null ? muhuratSlots(date, duration, lat, lng) : null), [date, duration, lat, lng]);
+  const own = useMemo(() => (lat != null && lng != null && isHHMM(ownTime) ? customMuhurat(date, ownTime, duration, lat, lng).slot : null), [date, ownTime, duration, lat, lng]);
+  const pickSlot = (s: MuhuratSlot | null, isOwn = false) => {
+    setSlot(s);
+    setSlotIsOwn(isOwn);
+  };
   const pn = useMemo(() => (muhurat ? localizePanchang(muhurat.panchang, locale) : null), [muhurat, locale]);
   /** Slot reason in the active language (Rahu Kaal also shows its window). */
   const reasonText = (s: MuhuratSlot) => {
@@ -277,9 +293,9 @@ export function BookingWizard({
     if (step === 1) {
       if (mode === 'MANUAL' && !priestId) return setError(b.errPandit);
       // Entering the muhurat step: if today has no bookable slot left, start on tomorrow.
-      if (!slot && date === strip[0].iso && address?.lat != null && address?.lng != null) {
-        const today = muhuratSlots(strip[0].iso, duration, address.lat, address.lng);
-        if (!today.slots.some((s) => s.selectable)) setDate(strip[1].iso);
+      if (!slot && date === today && address?.lat != null && address?.lng != null) {
+        const todays = muhuratSlots(today, duration, address.lat, address.lng);
+        if (!todays.slots.some((s) => s.selectable)) setDate(addDaysISO(today, 1));
       }
     }
     if (step === 3 && samagri === 'KIT' && cartCount === 0) {
@@ -287,8 +303,8 @@ export function BookingWizard({
     }
     if (step === 2) {
       if (!slot) return setError(b.errMuhurat);
-      if (slot.start.getTime() < Date.now() + 2 * 3600 * 1000) {
-        setSlot(null);
+      if (!inBookingWindow(slot.start)) {
+        pickSlot(null);
         return setError(b.errTooSoon);
       }
     }
@@ -317,7 +333,7 @@ export function BookingWizard({
     const { data, error: err } = await supabase.rpc('create_booking', {
       p_pooja_id: pooja.id,
       p_scheduled_start: slot.start.toISOString(),
-      p_muhurat_label: `${slot.label} · ${slot.quality === 'AUSPICIOUS' ? slot.reason : 'Shubha samay'}`,
+      p_muhurat_label: `${slot.label} · ${slotIsOwn ? 'Time chosen by devotee' : slot.quality === 'AUSPICIOUS' ? slot.reason : 'Shubha samay'}`,
       p_samagri_option: samagri,
       p_payment_option: 'ADVANCE', // ignored by the server (commission model)
       p_assignment_mode: mode,
@@ -611,31 +627,21 @@ export function BookingWizard({
               <h2 id="s3" className="text-xl font-bold">
                 {b.muhuratTitle}
               </h2>
-              <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-2" role="listbox" aria-label={b.date}>
-                {strip.map((d) => {
-                  const lab = dayLabels(d.iso, locale);
-                  return (
-                  <button
-                    key={d.iso}
-                    type="button"
-                    role="option"
-                    aria-selected={date === d.iso}
-                    onClick={() => {
-                      setDate(d.iso);
-                      setSlot(null);
-                    }}
-                    className={cn(
-                      'flex w-16 shrink-0 flex-col items-center rounded-t-3xl rounded-b-xl border py-2 transition',
-                      date === d.iso ? 'border-saffron bg-saffron text-white shadow-md' : 'border-line bg-white/80 text-sandalwood hover:border-gold',
-                    )}
-                  >
-                    <span className="text-xs font-semibold uppercase">{lab.day}</span>
-                    <span className="font-heading text-xl font-bold">{lab.date}</span>
-                    <span className="text-xs">{lab.month}</span>
-                  </button>
-                  );
-                })}
-              </div>
+              <p className="text-sm text-sandalwood-soft">{b.pickDateHint}</p>
+              <MonthCalendar
+                value={date}
+                min={today}
+                max={lastDate}
+                locale={locale}
+                labels={{ prev: b.prevMonth, next: b.nextMonth, calendar: b.date }}
+                onChange={(iso) => {
+                  setDate(iso);
+                  pickSlot(null);
+                }}
+              />
+              <p className="flex items-center gap-2 font-heading text-lg font-bold text-sandalwood">
+                <CalendarDays className="h-5 w-5 text-saffron" aria-hidden /> {formatDateL(`${date}T12:00:00+05:30`, locale)}
+              </p>
 
               <div className="surface grid gap-2 p-4 text-sm sm:grid-cols-2">
                 <p>
@@ -652,9 +658,10 @@ export function BookingWizard({
                 </p>
               </div>
 
+              <h3 className="font-heading text-base font-bold text-sandalwood">{b.suggestedTimes}</h3>
               <div role="radiogroup" aria-label={b.slots} className="grid gap-3 sm:grid-cols-2">
                 {muhurat.slots.map((s) => {
-                  const selected = slot?.time === s.time;
+                  const selected = !slotIsOwn && slot?.time === s.time;
                   const tooSoon = s.quality !== 'AVOID' && !s.selectable;
                   return (
                     <button
@@ -663,7 +670,7 @@ export function BookingWizard({
                       role="radio"
                       aria-checked={selected}
                       disabled={!s.selectable}
-                      onClick={() => setSlot(s)}
+                      onClick={() => pickSlot(s)}
                       className={cn(
                         'flex items-start justify-between gap-3 rounded-2xl border-2 p-3.5 text-left transition',
                         selected && 'border-saffron bg-orange-50',
@@ -686,6 +693,36 @@ export function BookingWizard({
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Exact time, e.g. fixed by the family purohit */}
+              <div className={cn('rounded-2xl border-2 p-4', slotIsOwn ? 'border-saffron bg-orange-50' : 'border-line bg-white/80')}>
+                <label htmlFor="own-time" className="flex items-center gap-2 font-heading text-base font-bold text-sandalwood">
+                  <Clock className="h-5 w-5 text-saffron" aria-hidden /> {b.ownTime}
+                </label>
+                <p className="mt-1 text-sm text-sandalwood-soft">{b.ownTimeHint}</p>
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <input
+                    id="own-time"
+                    type="time"
+                    step={300}
+                    className="input w-40"
+                    value={ownTime}
+                    onChange={(e) => {
+                      setOwnTime(e.target.value);
+                      if (slotIsOwn) pickSlot(null);
+                    }}
+                  />
+                  <button type="button" className="btn-primary" disabled={!own || !own.selectable} onClick={() => own && pickSlot(own, true)}>
+                    {slotIsOwn ? <Check className="h-4 w-4" aria-hidden /> : null} {slotIsOwn ? b.ownTimeChosen : b.useThisTime}
+                  </button>
+                </div>
+                {own && (
+                  <p className={cn('mt-2 text-sm', !own.selectable || own.quality === 'AVOID' ? 'text-danger' : 'text-success')} role="status">
+                    {own.label} ·{' '}
+                    {!own.selectable ? b.ownTimeOutside : own.quality === 'AVOID' ? fmt(b.ownTimeWarn, { reason: reasonText(own) }) : reasonText(own)}
+                  </p>
+                )}
               </div>
             </section>
           )}

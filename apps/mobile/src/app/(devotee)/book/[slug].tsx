@@ -1,9 +1,12 @@
 import {
   cartFromPooja,
   cartToInput,
+  addDaysISO,
   computeQuote,
-  dateStrip,
+  customMuhurat,
   formatINR,
+  inBookingWindow,
+  MAX_BOOKING_DAYS_AHEAD,
   formatTimeIST,
   localized,
   localizePanchang,
@@ -27,6 +30,7 @@ import {
   CalendarClock,
   Check,
   CircleAlert,
+  Clock,
   MapPin,
   PackageCheck,
   Pencil,
@@ -38,7 +42,7 @@ import {
   Wallet,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import { Pressable, Switch, TextInput, View } from 'react-native';
 
 import { AddressForm, emptyAddress, validateAddress, type AddressDraft, type AddressErrors } from '@/components/AddressForm';
 import { LegalNote } from '@/components/Legal';
@@ -52,6 +56,8 @@ import { Text } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, Row, Segmented } from '@/components/ui/Card';
 import { Field, useInputFont } from '@/components/ui/Field';
+import { MonthCalendar } from '@/components/ui/MonthCalendar';
+import { TimeStepper } from '@/components/ui/TimeStepper';
 import { AppHeader, Screen } from '@/components/ui/Screen';
 import { Sheet } from '@/components/ui/Sheet';
 import { Banner, BannerText, EmptyState, ErrorView, InlineLoader, LoadingView } from '@/components/ui/States';
@@ -61,7 +67,7 @@ import { useOffers, useSamagriCatalog } from '@/hooks/useCatalog';
 import { useOfferPreview } from '@/hooks/useOfferPreview';
 import { usePayment } from '@/hooks/usePayment';
 import { clearStoredCart, usePoojaCart } from '@/hooks/usePoojaCart';
-import { dayLabels, formatDateL, formatPoojaDurationL } from '@/i18n/format';
+import { formatDateL, formatPoojaDurationL } from '@/i18n/format';
 import { createAddress, createBooking, fetchAddresses, fetchPoojaBySlug, fetchSamagri, fetchSettings, nearbyPriests, previewBookingOffer } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
@@ -70,7 +76,6 @@ import { cardShadow, colors } from '@/lib/theme';
 import { useSignedInUser } from '@/providers/AuthProvider';
 import { useI18n } from '@/providers/I18nProvider';
 
-const DAYS_AHEAD = 30;
 
 interface Place {
   contactName: string;
@@ -214,9 +219,18 @@ export default function BookPooja() {
   const [priest, setPriest] = useState<NearbyPriest | null>(null);
   const [priestQuery, setPriestQuery] = useState('');
 
-  const strip = useMemo(() => dateStrip(todayIST(), DAYS_AHEAD), []);
-  const [date, setDate] = useState(todayIST());
-  const [slot, setSlot] = useState<MuhuratSlot | null>(null);
+  // Any date from today to ~12 months ahead (calendar), then a suggested slot or an exact time.
+  const today = useMemo(() => todayIST(), []);
+  const lastDate = useMemo(() => addDaysISO(today, MAX_BOOKING_DAYS_AHEAD), [today]);
+  const [date, setDate] = useState(today);
+  const [slot, setSlotState] = useState<MuhuratSlot | null>(null);
+  /** The selected slot is the devotee's own exact time (e.g. fixed by their purohit) */
+  const [slotIsOwn, setSlotIsOwn] = useState(false);
+  const [ownTime, setOwnTime] = useState('09:00');
+  const setSlot = (s: MuhuratSlot | null, isOwn = false) => {
+    setSlotState(s);
+    setSlotIsOwn(isOwn);
+  };
 
   const [samagri, setSamagri] = useState<SamagriOption>(params.samagri === 'KIT' ? 'KIT' : 'SELF');
   // Commission model: every booking is confirmed by paying the online part (no pay-after choice).
@@ -276,6 +290,7 @@ export default function BookPooja() {
   const duration = pooja ? Math.max(pooja.duration_minutes, pooja.duration_max_minutes ?? 0) : 0;
   const muhurat = useMemo(() => (pooja ? muhuratSlots(date, duration, place?.lat, place?.lng) : null), [date, pooja, duration, place?.lat, place?.lng]);
   const pn = useMemo(() => (muhurat ? localizePanchang(muhurat.panchang, locale) : null), [muhurat, locale]);
+  const own = useMemo(() => (pooja ? customMuhurat(date, ownTime, duration, place?.lat, place?.lng).slot : null), [date, ownTime, pooja, duration, place?.lat, place?.lng]);
   const reasonText = (s: MuhuratSlot) => {
     const label = MUHURAT_REASON_LABELS[locale][s.reasonCode];
     if (s.reasonCode === 'RAHU' && muhurat) return `${label} (${formatTimeIST(muhurat.panchang.rahuKaal.start)} – ${formatTimeIST(muhurat.panchang.rahuKaal.end)})`;
@@ -367,9 +382,9 @@ export default function BookPooja() {
         return;
       }
       // Entering the muhurat step: if today has no bookable slot left, start on tomorrow.
-      if (!slot && date === strip[0].iso && place) {
-        const today = muhuratSlots(strip[0].iso, duration, place.lat, place.lng);
-        if (!today.slots.some((s) => s.selectable)) setDate(strip[1].iso);
+      if (!slot && date === today && place) {
+        const todays = muhuratSlots(today, duration, place.lat, place.lng);
+        if (!todays.slots.some((s) => s.selectable)) setDate(addDaysISO(today, 1));
       }
     }
     if (step === 2) {
@@ -378,7 +393,7 @@ export default function BookPooja() {
         haptic.warning();
         return;
       }
-      if (slot.start.getTime() < Date.now() + 2 * 3600 * 1000) {
+      if (!inBookingWindow(slot.start)) {
         setSlot(null);
         setStepError(t.booking.errTooSoon);
         return;
@@ -413,7 +428,7 @@ export default function BookPooja() {
       return;
     }
     if (!place || !slot || !quote) return;
-    if (slot.start.getTime() < Date.now() + 2 * 60 * 60 * 1000) {
+    if (!inBookingWindow(slot.start)) {
       setStepError(t.booking.errTooSoon);
       setStep(2);
       setSlot(null);
@@ -431,7 +446,7 @@ export default function BookPooja() {
       const booking = await createBooking({
         poojaId: pooja.id,
         scheduledStart: slot.start,
-        muhuratLabel: `${slot.label} · ${slot.quality === 'AUSPICIOUS' ? slot.reason : 'Shubha samay'}`.slice(0, 120),
+        muhuratLabel: `${slot.label} · ${slotIsOwn ? 'Time chosen by devotee' : slot.quality === 'AUSPICIOUS' ? slot.reason : 'Shubha samay'}`.slice(0, 120),
         samagriOption: samagri,
         paymentOption,
         assignmentMode: mode,
@@ -636,33 +651,22 @@ export default function BookPooja() {
       {step === 2 && muhurat && pn ? (
         <View>
           <H2 className="mb-3">{t.booking.muhuratTitle}</H2>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-[18px] mb-3" contentContainerStyle={{ paddingHorizontal: 18 }}>
-            {strip.map((d) => {
-              const selected = d.iso === date;
-              const lab = dayLabels(d.iso, locale);
-              return (
-                <Pressable
-                  key={d.iso}
-                  onPress={() => {
-                    haptic.tap();
-                    setDate(d.iso);
-                    setSlot(null);
-                  }}
-                  className="mr-2 w-[60px] items-center rounded-2xl border py-2.5"
-                  style={{ borderColor: selected ? colors.saffron : colors.line, backgroundColor: selected ? colors.saffron : colors.white }}>
-                  <Text className="font-body-semibold text-[11px]" style={{ color: selected ? colors.sand : colors.muted }}>
-                    {lab.day}
-                  </Text>
-                  <Text className="font-heading text-lg" style={{ color: selected ? colors.white : colors.sandalwood }}>
-                    {lab.date}
-                  </Text>
-                  <Text className="font-body text-[10px]" style={{ color: selected ? colors.sand : colors.muted }}>
-                    {lab.month}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <Caption className="mb-2">{t.booking.pickDateHint}</Caption>
+          <MonthCalendar
+            value={date}
+            min={today}
+            max={lastDate}
+            locale={locale}
+            labels={{ prev: t.booking.prevMonth, next: t.booking.nextMonth }}
+            onChange={(iso) => {
+              setDate(iso);
+              setSlot(null);
+            }}
+          />
+          <View className="mb-2 mt-3 flex-row items-center">
+            <CalendarClock size={18} color={colors.saffron} />
+            <Text className="ml-2 font-heading text-[16px] text-sandalwood">{formatDateL(`${date}T12:00:00+05:30`, locale)}</Text>
+          </View>
           <Card tone="sand" className="mb-3">
             <Text className="font-body-bold text-[13px] text-sandalwood">
               {PL.tithi}: {pn.tithiLabel} · {PL.nakshatra}: {pn.nakshatra}
@@ -675,12 +679,13 @@ export default function BookPooja() {
               {PL.rahuKaal} {formatTimeIST(muhurat.panchang.rahuKaal.start)}–{formatTimeIST(muhurat.panchang.rahuKaal.end)}
             </Caption>
           </Card>
+          <Overline className="mb-2">{t.booking.suggestedTimes}</Overline>
           <View className="flex-row flex-wrap justify-between">
             {muhurat.slots.map((s) => {
               const avoid = s.quality === 'AVOID';
               const disabled = !s.selectable;
               const tooSoon = !avoid && disabled;
-              const selected = slot?.time === s.time;
+              const selected = !slotIsOwn && slot?.time === s.time;
               return (
                 <Pressable
                   key={s.time}
@@ -724,6 +729,40 @@ export default function BookPooja() {
               <BannerText tone="warn">{t.bookApp.noSlots}</BannerText>
             </Banner>
           ) : null}
+
+          {/* Exact time, e.g. fixed by the family purohit */}
+          <Card className="mt-2" style={slotIsOwn ? { borderColor: colors.saffron, borderWidth: 2, backgroundColor: colors.sand } : undefined}>
+            <View className="flex-row items-center">
+              <Clock size={18} color={colors.saffron} />
+              <Text className="ml-2 font-body-bold text-[15px] text-sandalwood">{t.booking.ownTime}</Text>
+            </View>
+            <Caption className="mb-3 mt-1">{t.booking.ownTimeHint}</Caption>
+            <TimeStepper
+              value={ownTime}
+              onChange={(v) => {
+                setOwnTime(v);
+                if (slotIsOwn) setSlot(null);
+              }}
+              labels={{ hour: t.bookApp.hour, minute: t.bookApp.minute, am: t.bookApp.am, pm: t.bookApp.pm, more: t.bookApp.increase, less: t.bookApp.decrease }}
+            />
+            {own ? (
+              <Text className="mt-3 text-center font-body text-[13px]" style={{ color: !own.selectable || own.quality === 'AVOID' ? colors.danger : colors.success }}>
+                {own.label} · {!own.selectable ? t.booking.ownTimeOutside : own.quality === 'AVOID' ? fmt(t.booking.ownTimeWarn, { reason: reasonText(own) }) : reasonText(own)}
+              </Text>
+            ) : null}
+            <View className="mt-3">
+              <Button
+                title={slotIsOwn ? t.booking.ownTimeChosen : t.booking.useThisTime}
+                variant={slotIsOwn ? 'outline' : 'primary'}
+                disabled={!own || !own.selectable}
+                onPress={() => {
+                  if (!own) return;
+                  haptic.tap();
+                  setSlot(own, true);
+                }}
+              />
+            </View>
+          </Card>
         </View>
       ) : null}
 

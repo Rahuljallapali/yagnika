@@ -80,6 +80,28 @@ export function dateStrip(startIso: string, count: number) {
   });
 }
 
+/**
+ * Calendar month grid (Sunday-first) for a year + month (1-12): weeks of YYYY-MM-DD, with null
+ * for the blank cells before the 1st and after the last day.
+ */
+export function monthGrid(year: number, month: number): (string | null)[][] {
+  const first = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+  const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const cells: (string | null)[] = [...Array.from({ length: first }, () => null), ...Array.from({ length: days }, (_, i) => `${year}-${pad(month)}-${pad(i + 1)}`)];
+  while (cells.length % 7) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
+}
+
+/** { year, month (1-12) } of a YYYY-MM-DD, shifted by `delta` months. */
+export function shiftMonth(isoDate: string, delta: number): { year: number; month: number } {
+  const [y, m] = isoDate.split('-').map(Number);
+  const idx = y * 12 + (m - 1) + delta;
+  return { year: Math.floor(idx / 12), month: (idx % 12) + 1 };
+}
+
+/** "HH:MM" (24-hour) is a valid wall-clock time. */
+export const isHHMM = (v: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+
 export function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;

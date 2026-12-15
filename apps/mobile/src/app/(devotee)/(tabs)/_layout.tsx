@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { CalendarCheck, Home, Sparkles, UserRound } from 'lucide-react-native';
+import { CalendarCheck, Flower2, Home, Sparkles, UserRound } from 'lucide-react-native';
 
 import { TabBarIcon, useTabScreenOptions } from '@/components/TabBarIcon';
 import { useSupportUnread } from '@/hooks/useSupportUnread';
@@ -15,6 +15,7 @@ export default function DevoteeTabs() {
     <Tabs screenOptions={options}>
       <Tabs.Screen name="home" options={{ title: t.tabs.home, tabBarIcon: ({ focused, color }) => <TabBarIcon icon={Home} focused={focused} color={color} /> }} />
       <Tabs.Screen name="poojas" options={{ title: t.tabs.poojas, tabBarIcon: ({ focused, color }) => <TabBarIcon icon={Sparkles} focused={focused} color={color} /> }} />
+      <Tabs.Screen name="bhakti" options={{ title: t.tabs.bhakti, tabBarIcon: ({ focused, color }) => <TabBarIcon icon={Flower2} focused={focused} color={color} /> }} />
       <Tabs.Screen
         name="bookings"
         options={{ title: t.tabs.bookings, tabBarIcon: ({ focused, color }) => <TabBarIcon icon={CalendarCheck} focused={focused} color={color} /> }}

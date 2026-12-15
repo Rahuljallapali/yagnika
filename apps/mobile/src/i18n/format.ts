@@ -63,6 +63,9 @@ export const monthNameL = (month0: number, locale: Locale) => MONTHS_LONG[locale
 /** Month name (0-based month), short form. */
 export const monthShortL = (month0: number, locale: Locale) => MONTHS_SHORT[locale][month0];
 
+/** Short weekday name, 0 = Sunday. */
+export const dayShortL = (dow: number, locale: Locale) => DAYS_SHORT[locale][dow];
+
 /** "December 2026" for a "YYYY-MM" key. */
 export function monthKeyLabelL(key: string, locale: Locale): string {
   const [y, m] = key.split('-').map(Number);

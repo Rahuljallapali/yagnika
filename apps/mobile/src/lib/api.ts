@@ -37,11 +37,14 @@ import type {
   SamagriOrder,
   SamagriOrderItem,
   StartRitualResult,
+  Stotra,
+  StotraListItem,
   SupportMessage,
   SupportThread,
   Translations,
   UserRole,
 } from '@yagnika/shared';
+import { STOTRA_LIST_COLUMNS } from '@yagnika/shared';
 
 import { supabase } from './supabase';
 
@@ -1143,4 +1146,16 @@ export async function fetchLatestUpiPayment(t: { purpose: UpiPurpose; bookingId?
   if (t.userId) q = q.eq('user_id', t.userId);
   const rows = unwrap<Payment[]>(await q.order('created_at', { ascending: false }).limit(1));
   return rows[0] ?? null;
+}
+// ------------------------------------------------------------------------------------------
+// Stotras (published texts only; admins edit them on the website)
+// ------------------------------------------------------------------------------------------
+export async function fetchStotraList(): Promise<StotraListItem[]> {
+  return unwrap<StotraListItem[]>(
+    await supabase.from('stotras').select(STOTRA_LIST_COLUMNS).eq('is_published', true).order('category').order('sort_order').order('title'),
+  );
+}
+
+export async function fetchStotra(slug: string): Promise<Stotra | null> {
+  return unwrap<Stotra | null>(await supabase.from('stotras').select('*').eq('slug', slug).eq('is_published', true).maybeSingle());
 }

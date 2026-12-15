@@ -46,7 +46,9 @@ export async function SiteFooter() {
             ['/poojas', t.footer.browse],
             ['/user', t.footer.bookings],
             ['/user/orders', t.footer.orders],
-            ['/#panchang', t.footer.panchang],
+            ['/panchangam', t.footer.panchang],
+            ['/stotras', t.footer.stotras],
+            ['/panchangam/jathakam', t.footer.jathakam],
           ])}
         </div>
         <div>
