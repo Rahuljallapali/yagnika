@@ -5,6 +5,7 @@ import { AArrowDown, AArrowUp, BadgeCheck, BookOpenText, Check, Copy, Heart, Inf
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { ChantPlayer } from '@/components/bhakti/ChantPlayer';
 import { TempleArchCard } from '@/components/brand/TempleArch';
 import { Text } from '@/components/ui/AppText';
 import { Card, Chip } from '@/components/ui/Card';
@@ -12,6 +13,7 @@ import { AppHeader, Screen } from '@/components/ui/Screen';
 import { Banner, BannerText, EmptyState, ErrorView, LoadingView } from '@/components/ui/States';
 import { Overline } from '@/components/ui/Text';
 import { useAsync } from '@/hooks/useAsync';
+import { useChant } from '@/hooks/useChant';
 import { useStotraPrefs } from '@/hooks/useStotraPrefs';
 import { fetchStotra } from '@/lib/api';
 import { haptic } from '@/lib/haptics';
@@ -44,10 +46,8 @@ function Reader({ stotra }: { stotra: NonNullable<Awaited<ReturnType<typeof fetc
   const [copied, setCopied] = useState(false);
   const fav = favourites.has(stotra.slug);
   const text = stotra[`text_${script}`] ?? '';
-  const verses = text
-    .split(/\n\s*\n/)
-    .map((v) => v.trim())
-    .filter(Boolean);
+  const chant = useChant(text, script, stotra.category);
+  const current = chant.state.line;
   const meaning = stotraMeaning(stotra, locale);
   const title = stotraTitle(stotra, locale);
 
@@ -118,12 +118,22 @@ function Reader({ stotra }: { stotra: NonNullable<Awaited<ReturnType<typeof fetc
         </Banner>
       )}
 
+      <ChantPlayer chant={chant} script={script} />
+
       <TempleArchCard>
         <View className="gap-5 py-2">
-          {verses.map((v, i) => (
-            <Text key={i} selectable className="text-center font-body-medium text-sandalwood" style={{ fontSize: textSize, lineHeight: Math.round(textSize * 1.85) }}>
-              {v}
-            </Text>
+          {chant.verses.map((lines, i) => (
+            <View key={i}>
+              {lines.map((l) => (
+                <Text
+                  key={l.index}
+                  selectable
+                  className={l.index === current ? 'rounded-lg bg-saffron/15 text-center font-body-semibold text-saffron' : 'text-center font-body-medium text-sandalwood'}
+                  style={{ fontSize: textSize, lineHeight: Math.round(textSize * 1.85) }}>
+                  {l.text}
+                </Text>
+              ))}
+            </View>
           ))}
         </View>
       </TempleArchCard>

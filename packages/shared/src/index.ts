@@ -6,6 +6,7 @@ export * from './muhurat';
 export * from './telugu-calendar';
 export * from './jathakam';
 export * from './stotras';
+export * from './chant';
 export * from './pricing';
 export * from './booking';
 export * from './contact';

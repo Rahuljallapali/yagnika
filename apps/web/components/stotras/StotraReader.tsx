@@ -1,16 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AArrowDown, AArrowUp, BadgeCheck, Check, Copy, Heart, Info } from 'lucide-react';
 import { STOTRA_SCRIPT_LABELS, defaultStotraScript, stotraMeaning, stotraScripts, type Stotra, type StotraScript } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
 import { Alert } from '@/components/ui/Feedback';
 import { cn } from '@/lib/utils';
 import { useStotraFavourites, useStotraTextSize } from './useStotraPrefs';
+import { ChantPlayer } from './ChantPlayer';
+import { useChant } from './useChant';
 
 const SCRIPT_LANG: Record<StotraScript, string> = { te: 'te', sa: 'sa', en: 'en' };
 
-/** Reader: script switch, text size, favourite, copy, meaning. */
+/** Reader: script switch, text size, favourite, copy, listen & chant, meaning. */
 export function StotraReader({ stotra }: { stotra: Stotra }) {
   const { locale, t } = useI18n();
   const s = t.stotras;
@@ -22,7 +24,17 @@ export function StotraReader({ stotra }: { stotra: Stotra }) {
   const text = stotra[`text_${script}`] ?? '';
   const meaning = stotraMeaning(stotra, locale);
   const fav = favourites.has(stotra.slug);
-  const verses = text.split(/\n\s*\n/).map((v) => v.trim()).filter(Boolean);
+  const chant = useChant(text, script, stotra.category);
+  const current = chant.state.line;
+
+  // Keep the line being chanted on screen.
+  useEffect(() => {
+    if (current < 0) return;
+    const el = document.querySelector<HTMLElement>(`[data-chant-line="${current}"]`);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.top < 80 || r.bottom > window.innerHeight - 40) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [current]);
 
   async function copy() {
     try {
@@ -78,14 +90,25 @@ export function StotraReader({ stotra }: { stotra: Stotra }) {
         </Alert>
       )}
 
+      <ChantPlayer chant={chant} script={script} />
+
       <article
         lang={SCRIPT_LANG[script]}
         className={cn('card-arch space-y-6 px-6 py-8 text-center text-sandalwood sm:px-10', script !== 'en' && 'font-deva')}
         style={{ fontSize: size.px, lineHeight: 1.85 }}
       >
-        {verses.map((v, i) => (
-          <p key={i} className="whitespace-pre-line">
-            {v}
+        {chant.verses.map((lines, i) => (
+          <p key={i}>
+            {lines.map((l) => (
+              <span
+                key={l.index}
+                data-chant-line={l.index}
+                aria-current={l.index === current ? 'true' : undefined}
+                className={cn('block rounded-lg px-2 transition-colors duration-300', l.index === current && 'bg-saffron/15 text-saffron-dark')}
+              >
+                {l.text}
+              </span>
+            ))}
           </p>
         ))}
       </article>

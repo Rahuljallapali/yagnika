@@ -82,7 +82,16 @@
       "expo-sharing",
       "expo-localization",
       "expo-status-bar",
-      "./plugins/withUploadSigning"
+      "./plugins/withUploadSigning",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
