@@ -15,7 +15,7 @@ const isSection = (v: unknown): v is Section => v === 'panchangam' || v === 'sto
 /** Bhakti tab: Telugu calendar & Panchangam, stotra library, and a basic Jathakam. */
 export default function BhaktiTab() {
   const { t } = useI18n();
-  const params = useLocalSearchParams<{ section?: string }>();
+  const params = useLocalSearchParams<{ section?: string; view?: string }>();
   const [section, setSection] = useState<Section>(isSection(params.section) ? params.section : 'panchangam');
 
   // a link such as /bhakti?section=stotras switches the section (adjusting state during render, no effect)
@@ -38,7 +38,7 @@ export default function BhaktiTab() {
           onChange={setSection}
         />
       </View>
-      {section === 'panchangam' ? <CalendarSection /> : section === 'stotras' ? <StotraSection /> : <JathakamSection />}
+      {section === 'panchangam' ? <CalendarSection key={params.view ?? 'month'} initialMode={params.view === 'year' ? 'year' : 'month'} /> : section === 'stotras' ? <StotraSection /> : <JathakamSection />}
     </Screen>
   );
 }

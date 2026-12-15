@@ -1039,7 +1039,18 @@ export const webEn = {
     "festivalsThisMonth": "Festivals & vratams this month",
     "noFestivals": "No major festivals this month.",
     "dayPanchang": "Panchangam for the day",
-    "disclaimer": "Calculated for {place}. Local panchangams can differ by a day — confirm important muhurats with your pandit."
+    "disclaimer": "Calculated for {place}. Local panchangams can differ by a day — confirm important muhurats with your pandit.",
+    "yearTitle": "Panchangam {year} — full year",
+    "yearSubtitle": "Every month at a glance — festivals, Pournami, Amavasya and Ekadashi. Tap any day for its full Panchangam.",
+    "prevYear": "Previous year",
+    "nextYear": "Next year",
+    "festivalsOfYear": "Festivals & vratams in {year}",
+    "legendFestival": "Festival",
+    "legendPurnima": "Pournami",
+    "legendAmavasya": "Amavasya",
+    "legendEkadashi": "Ekadashi",
+    "upcoming": "Upcoming festivals",
+    "fullYear": "Full year Panchangam"
   },
   "stotras": {
     "eyebrow": "Bhakti",

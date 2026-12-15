@@ -7,13 +7,16 @@ import { defaultLocation } from '@/lib/location';
 import { getI18n } from '@/lib/i18n/server';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { TeluguCalendar } from '@/components/panchang/TeluguCalendar';
+import { YearPanchangam } from '@/components/panchang/YearPanchangam';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
   return { title: t.meta.calendar, description: t.meta.calendarDescription };
 }
 
-export default async function PanchangamPage() {
+export default async function PanchangamPage({ searchParams }: { searchParams: Promise<{ date?: string | string[] }> }) {
+  const raw = (await searchParams).date;
+  const date = typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw) && !Number.isNaN(Date.parse(raw)) ? raw : undefined;
   const { locale, t } = await getI18n();
   const [loc, poojas] = await Promise.all([
     // The Telugu calendar defaults to Hyderabad when the visitor's location is unknown.
@@ -34,7 +37,10 @@ export default async function PanchangamPage() {
         </Link>
       </div>
       <div className="mt-8">
-        <TeluguCalendar initialLocation={initial} poojas={poojas.map((p) => ({ slug: p.slug, name: localized(p, 'name', locale) }))} />
+        <TeluguCalendar key={date ?? 'today'} initialDate={date} initialLocation={initial} poojas={poojas.map((p) => ({ slug: p.slug, name: localized(p, 'name', locale) }))} />
+      </div>
+      <div id="year" className="mt-14 scroll-mt-24">
+        <YearPanchangam lat={initial.lat} lng={initial.lng} initialYear={date ? Number(date.slice(0, 4)) : undefined} />
       </div>
     </div>
   );

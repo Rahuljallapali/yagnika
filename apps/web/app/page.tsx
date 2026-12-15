@@ -10,6 +10,7 @@ import { LogoMark } from '@/components/brand/Logo';
 import { Mandala, Ornament, SectionHeading } from '@/components/brand/Ornament';
 import { Diya } from '@/components/brand/Diya';
 import { PanchangWidget } from '@/components/panchang/PanchangWidget';
+import { YearPanchangam } from '@/components/panchang/YearPanchangam';
 import { PoojaCard } from '@/components/pooja/PoojaCard';
 
 const nowMs = () => Date.now();
@@ -90,6 +91,9 @@ export default async function HomePage() {
         <SectionHeading eyebrow={t.home.panchangEyebrow} title={t.home.panchangTitle} subtitle={t.home.panchangSubtitle} />
         <div className="mt-6">
           <PanchangWidget isoDate={todayIST()} initialLocation={loc} poojas={poojas.map((p) => ({ slug: p.slug, name: localized(p, 'name', locale) }))} />
+        </div>
+        <div id="year" className="mt-12 scroll-mt-20">
+          <YearPanchangam lat={loc.lat} lng={loc.lng} />
         </div>
       </section>
 

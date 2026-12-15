@@ -24,12 +24,21 @@ import { formatDateL } from '@/lib/i18n/format';
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Telugu month calendar: tithi on every day, festivals highlighted, full Panchangam for the chosen day. */
-export function TeluguCalendar({ initialLocation, poojas }: { initialLocation: PanchangLocation; poojas: { slug: string; name: string }[] }) {
+export function TeluguCalendar({
+  initialLocation,
+  poojas,
+  initialDate,
+}: {
+  initialLocation: PanchangLocation;
+  poojas: { slug: string; name: string }[];
+  /** Day to open first (e.g. from the full-year view); defaults to today */
+  initialDate?: string;
+}) {
   const { locale, t, fmt } = useI18n();
   const c = t.calendar;
   const today = useMemo(() => todayIST(), []);
-  const [selected, setSelected] = useState(today);
-  const [view, setView] = useState(() => shiftMonth(today, 0));
+  const [selected, setSelected] = useState(initialDate ?? today);
+  const [view, setView] = useState(() => shiftMonth(initialDate ?? today, 0));
   const { lat, lng } = initialLocation;
 
   const days = useMemo(() => {
@@ -46,7 +55,7 @@ export function TeluguCalendar({ initialLocation, poojas }: { initialLocation: P
   const events = days.filter((d) => d.festivals.length > 0 || d.markers.length > 0);
 
   return (
-    <div className="space-y-6">
+    <div id="month" className="scroll-mt-24 space-y-6">
       <div className="text-center">
         <p className="font-heading text-lg font-bold text-vermilion">{heads.samvatsara.join(' / ')}</p>
         <p className="text-sm text-sandalwood-soft">

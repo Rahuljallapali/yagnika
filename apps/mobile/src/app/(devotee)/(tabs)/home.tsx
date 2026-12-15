@@ -8,6 +8,7 @@ import { BookingCard } from '@/components/BookingCard';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { BlockedNotice } from '@/components/Notices';
 import { PanchangCard } from '@/components/PanchangCard';
+import { UpcomingFestivals } from '@/components/bhakti/UpcomingFestivals';
 import { PoojaTile } from '@/components/PoojaCard';
 import { OrnateDivider } from '@/components/brand/Divider';
 import { Logo } from '@/components/brand/Logo';
@@ -99,6 +100,7 @@ export default function DevoteeHome() {
         onRequestLocation={() => void location.request(true)}
         poojas={catalog.data?.poojas ?? []}
       />
+      <UpcomingFestivals coords={location.coords} />
 
       {active.length ? (
         <View className="mt-6">

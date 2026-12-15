@@ -22,7 +22,8 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Text } from '@/components/ui/AppText';
-import { Card } from '@/components/ui/Card';
+import { YearView } from './YearView';
+import { Card, Segmented } from '@/components/ui/Card';
 import { MonthCalendar } from '@/components/ui/MonthCalendar';
 import { Caption, Overline } from '@/components/ui/Text';
 import { useDeviceLocation } from '@/hooks/useDeviceLocation';
@@ -36,7 +37,7 @@ const HYDERABAD = { lat: 17.385, lng: 78.4867 };
 const noon = (iso: string) => new Date(`${iso}T12:00:00+05:30`);
 
 /** Telugu month calendar with tithi per day, festivals, and the Panchangam of the chosen day. */
-export function CalendarSection() {
+export function CalendarSection({ initialMode = 'month' }: { initialMode?: 'month' | 'year' }) {
   const { t, fmt, locale } = useI18n();
   const location = useDeviceLocation(false);
   const { lat, lng } = location.coords ?? HYDERABAD;
@@ -44,6 +45,16 @@ export function CalendarSection() {
   const today = useMemo(() => todayIST(), []);
   const [selected, setSelected] = useState(today);
   const [view, setView] = useState(() => shiftMonth(today, 0));
+  const [mode, setMode] = useState<'month' | 'year'>(initialMode);
+  const [year, setYear] = useState(() => Number(today.slice(0, 4)));
+  // remounts the month calendar so it opens on a day picked in the year view
+  const [calKey, setCalKey] = useState(0);
+  const openDay = (iso: string) => {
+    setSelected(iso);
+    setView(shiftMonth(iso, 0));
+    setCalKey((k) => k + 1);
+    setMode('month');
+  };
 
   const days = useMemo(() => {
     const first = `${view.year}-${pad(view.month)}-01`;
@@ -61,8 +72,31 @@ export function CalendarSection() {
   const p = useMemo(() => getPanchang(selected, lat, lng), [selected, lat, lng]);
   const n = useMemo(() => localizePanchang(p, locale), [p, locale]);
 
+  const modeSwitch = (
+    <View className="mb-4">
+      <Segmented
+        options={[
+          { value: 'month', label: t.bhaktiApp.month },
+          { value: 'year', label: t.calendar.fullYear },
+        ]}
+        value={mode}
+        onChange={setMode}
+      />
+    </View>
+  );
+
+  if (mode === 'year') {
+    return (
+      <View>
+        {modeSwitch}
+        <YearView year={year} onYearChange={setYear} lat={lat} lng={lng} onPickDay={openDay} />
+      </View>
+    );
+  }
+
   return (
     <View>
+      {modeSwitch}
       <View className="mb-3 items-center">
         <Text className="text-center font-heading text-lg text-vermilion">{heads.samvatsara.join(' / ')}</Text>
         <Text className="text-center font-body text-sm text-sandalwood-soft">
@@ -71,6 +105,7 @@ export function CalendarSection() {
       </View>
 
       <MonthCalendar
+        key={calKey}
         value={selected}
         onChange={setSelected}
         onViewChange={setView}
