@@ -1,7 +1,7 @@
 import { formatINR, PAYMENT_PURPOSE_LABEL_I18N } from '@yagnika/shared';
 import { BadgeCheck, CircleCheck, CircleX, Clock3, CreditCard, QrCode, ShieldCheck, X } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Diya } from './brand/Diya';
@@ -85,7 +85,7 @@ export function PaymentSheet({ payment, onClose, successLabel }: { payment: Paym
     );
   }
 
-  let icon = <ActivityIndicator size="large" color={colors.saffron} />;
+  let icon = <Diya size={40} igniting />;
   let title = t.payment.preparing;
   let body: string | null = t.payApp.connecting;
   let action: { label: string; variant: 'primary' | 'outline' } | null = null;

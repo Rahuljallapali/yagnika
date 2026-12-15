@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, useTransition, type FormEvent } from 'react';
 import { BadgeCheck, Eye, EyeOff, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { friendlyError, STOTRA_CATEGORIES, STOTRA_CATEGORY_LABELS, type Stotra, type StotraCategory } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
@@ -80,6 +80,15 @@ export function StotraAdmin({ stotras }: { stotras: Stotra[] }) {
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<{ id: string | null; draft: Draft } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // After a change the list reloads from the server; keep the clicked button's diya lit until it has.
+  const [refreshing, startRefresh] = useTransition();
+  const [lastAction, setLastAction] = useState<string | null>(null);
+  const isBusy = (key: string) => busy === key || (refreshing && lastAction === key);
+  const rowBusy = (id: string) => ['publish', 'verify', 'delete'].some((k) => isBusy(`${id}:${k}`));
+  const reload = (key: string) => {
+    setLastAction(key);
+    startRefresh(() => router.refresh());
+  };
   const [error, setError] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
 
@@ -130,16 +139,17 @@ export function StotraAdmin({ stotras }: { stotras: Stotra[] }) {
     setBusy(null);
     if (err) return setError(err.code === '23505' ? 'A text with this slug already exists.' : friendlyError(err));
     setEditing(null);
-    router.refresh();
+    reload('save');
   }
 
   async function patch(s: Stotra, change: Partial<Pick<Stotra, 'is_published' | 'reviewed'>>) {
-    setBusy(s.id);
+    const key = `${s.id}:${'reviewed' in change ? 'verify' : 'publish'}`;
+    setBusy(key);
     setListError(null);
     const { error: err } = await supabase.from('stotras').update(change).eq('id', s.id);
     setBusy(null);
     if (err) return setListError(friendlyError(err));
-    router.refresh();
+    reload(key);
   }
 
   /** Publish or unpublish every text currently shown (respects the category filter and search). */
@@ -153,7 +163,8 @@ export function StotraAdmin({ stotras }: { stotras: Stotra[] }) {
         (unverified ? `\n\n${unverified} of them are not yet verified by a Pandit — devotees will see a “Being reviewed” note on those.` : '')
       : `Unpublish ${targets.length} of ${scope}? Devotees will no longer see them.`;
     if (!window.confirm(message)) return;
-    setBusy('bulk');
+    const key = publish ? 'bulk:publish' : 'bulk:unpublish';
+    setBusy(key);
     setListError(null);
     const { error: err } = await supabase
       .from('stotras')
@@ -164,7 +175,7 @@ export function StotraAdmin({ stotras }: { stotras: Stotra[] }) {
       );
     setBusy(null);
     if (err) return setListError(friendlyError(err));
-    router.refresh();
+    reload(key);
   }
 
   const toPublish = shown.filter((s) => !s.is_published).length;
@@ -172,12 +183,13 @@ export function StotraAdmin({ stotras }: { stotras: Stotra[] }) {
 
   async function remove(s: Stotra) {
     if (!window.confirm(`Delete “${s.title}”? This cannot be undone.`)) return;
-    setBusy(s.id);
+    const key = `${s.id}:delete`;
+    setBusy(key);
     setListError(null);
     const { error: err } = await supabase.from('stotras').delete().eq('id', s.id);
     setBusy(null);
     if (err) return setListError(friendlyError(err));
-    router.refresh();
+    reload(key);
   }
 
   const textArea = (k: 'text_te' | 'text_sa' | 'text_en', label: string, lang: string) => (
@@ -208,11 +220,11 @@ export function StotraAdmin({ stotras }: { stotras: Stotra[] }) {
           <input className="input pl-9" placeholder="Search title, deity or slug" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="btn-outline btn-sm" disabled={busy === 'bulk' || toPublish === 0} onClick={() => publishShown(true)}>
-            {busy === 'bulk' ? <Spinner /> : <Eye className="h-3.5 w-3.5" aria-hidden />} Publish all{filter !== 'ALL' || query.trim() ? ' shown' : ''} ({toPublish})
+          <button type="button" className="btn-outline btn-sm" disabled={(isBusy('bulk:publish') || isBusy('bulk:unpublish')) || toPublish === 0} onClick={() => publishShown(true)}>
+            {isBusy('bulk:publish') ? <Spinner /> : <Eye className="h-3.5 w-3.5" aria-hidden />} Publish all{filter !== 'ALL' || query.trim() ? ' shown' : ''} ({toPublish})
           </button>
-          <button type="button" className="btn-ghost btn-sm" disabled={busy === 'bulk' || toUnpublish === 0} onClick={() => publishShown(false)}>
-            <EyeOff className="h-3.5 w-3.5" aria-hidden /> Unpublish all{filter !== 'ALL' || query.trim() ? ' shown' : ''} ({toUnpublish})
+          <button type="button" className="btn-ghost btn-sm" disabled={(isBusy('bulk:publish') || isBusy('bulk:unpublish')) || toUnpublish === 0} onClick={() => publishShown(false)}>
+            {isBusy('bulk:unpublish') ? <Spinner /> : <EyeOff className="h-3.5 w-3.5" aria-hidden />} Unpublish all{filter !== 'ALL' || query.trim() ? ' shown' : ''} ({toUnpublish})
           </button>
           <button
             type="button"
@@ -262,14 +274,14 @@ export function StotraAdmin({ stotras }: { stotras: Stotra[] }) {
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
                 </button>
-                <button type="button" className="btn-ghost btn-sm" disabled={busy === s.id} onClick={() => patch(s, { is_published: !s.is_published })}>
-                  {s.is_published ? <EyeOff className="h-3.5 w-3.5" aria-hidden /> : <Eye className="h-3.5 w-3.5" aria-hidden />} {s.is_published ? 'Unpublish' : 'Publish'}
+                <button type="button" className="btn-ghost btn-sm" disabled={rowBusy(s.id)} onClick={() => patch(s, { is_published: !s.is_published })}>
+                  {isBusy(`${s.id}:publish`) ? <Spinner /> : s.is_published ? <EyeOff className="h-3.5 w-3.5" aria-hidden /> : <Eye className="h-3.5 w-3.5" aria-hidden />} {s.is_published ? 'Unpublish' : 'Publish'}
                 </button>
-                <button type="button" className="btn-ghost btn-sm" disabled={busy === s.id} onClick={() => patch(s, { reviewed: !s.reviewed })}>
-                  <BadgeCheck className="h-3.5 w-3.5" aria-hidden /> {s.reviewed ? 'Mark not verified' : 'Mark verified'}
+                <button type="button" className="btn-ghost btn-sm" disabled={rowBusy(s.id)} onClick={() => patch(s, { reviewed: !s.reviewed })}>
+                  {isBusy(`${s.id}:verify`) ? <Spinner /> : <BadgeCheck className="h-3.5 w-3.5" aria-hidden />} {s.reviewed ? 'Mark not verified' : 'Mark verified'}
                 </button>
-                <button type="button" className="btn-ghost btn-sm text-danger" disabled={busy === s.id} onClick={() => remove(s)}>
-                  {busy === s.id ? <Spinner /> : <Trash2 className="h-3.5 w-3.5" aria-hidden />} Delete
+                <button type="button" className="btn-ghost btn-sm text-danger" disabled={rowBusy(s.id)} onClick={() => remove(s)}>
+                  {isBusy(`${s.id}:delete`) ? <Spinner /> : <Trash2 className="h-3.5 w-3.5" aria-hidden />} Delete
                 </button>
               </div>
             </li>

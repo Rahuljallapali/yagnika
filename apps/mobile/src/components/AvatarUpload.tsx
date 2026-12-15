@@ -2,7 +2,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, ImageUp, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
 import { PriestAvatar } from './PriestCard';
 import { Text } from './ui/AppText';
@@ -14,6 +14,7 @@ import { haptic } from '@/lib/haptics';
 import { colors } from '@/lib/theme';
 import { useAuth } from '@/providers/AuthProvider';
 import { useI18n } from '@/providers/I18nProvider';
+import { DiyaSpinner } from '@/components/brand/Diya';
 
 const MAX_DIM = 640;
 
@@ -105,7 +106,7 @@ export function AvatarUpload({ name, hint }: { name: string; hint?: string }) {
           <PriestAvatar name={name} url={url} size={76} />
           {busy ? (
             <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 38, backgroundColor: 'rgba(255,251,235,0.7)' }}>
-              <ActivityIndicator color={colors.saffron} />
+              <DiyaSpinner />
             </View>
           ) : null}
         </View>

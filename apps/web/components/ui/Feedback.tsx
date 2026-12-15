@@ -1,15 +1,22 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { AlertTriangle, CheckCircle2, Info, Loader2, Star } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, Star } from 'lucide-react';
+import { Diya } from '@/components/brand/Diya';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/client';
 
+/**
+ * Busy indicator for buttons and inline waits: a tiny diya being lit. It sits on a light disc so it
+ * stays visible on saffron buttons as well as on white.
+ */
 export function Spinner({ className, label }: { className?: string; label?: string }) {
   const { t } = useI18n();
   return (
     <span className="inline-flex items-center gap-2" role="status">
-      <Loader2 className={cn('h-4 w-4 animate-spin', className)} aria-hidden />
+      <span className={cn('inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/90 ring-1 ring-gold/40', className)} aria-hidden>
+        <Diya size={16} igniting />
+      </span>
       {label ? <span>{label}</span> : <span className="sr-only">{t.common.loading}</span>}
     </span>
   );

@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { AlertTriangle } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Diya } from '../brand/Diya';
 import { Text } from './AppText';
@@ -13,7 +13,7 @@ export function LoadingView({ label }: { label?: string }) {
   const { t } = useI18n();
   return (
     <View className="flex-1 items-center justify-center py-16">
-      <Diya size={36} />
+      <Diya size={36} igniting />
       <Text className="mt-3 font-body-medium text-sm text-sandalwood-soft">{label ?? t.app.lamp}</Text>
     </View>
   );
@@ -22,7 +22,7 @@ export function LoadingView({ label }: { label?: string }) {
 export function InlineLoader() {
   return (
     <View className="items-center py-6">
-      <ActivityIndicator color={colors.saffron} />
+      <Diya size={26} igniting />
     </View>
   );
 }

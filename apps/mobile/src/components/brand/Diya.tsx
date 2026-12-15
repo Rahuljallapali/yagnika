@@ -10,16 +10,30 @@ interface DiyaProps {
   size?: number;
   /** when false the flame is steady and dimmed (e.g. a completed / cancelled state) */
   lit?: boolean;
+  /** loading indicator: the flame first catches from the wick, then keeps flickering */
+  igniting?: boolean;
 }
 
 /**
  * Glowing, flickering diya used as the "live" status indicator. Pure Animated + SVG so it runs
  * on the native driver without Reanimated worklets.
  */
-export function Diya({ size = 28, lit = true }: DiyaProps) {
+export function Diya({ size = 28, lit = true, igniting = false }: DiyaProps) {
   const uid = svgId(useId());
   const glow = useRef(new Animated.Value(0)).current;
   const flicker = useRef(new Animated.Value(0)).current;
+  const ignite = useRef(new Animated.Value(igniting ? 0 : 1)).current;
+
+  useEffect(() => {
+    if (!igniting) return;
+    ignite.setValue(0);
+    const anim = Animated.sequence([
+      Animated.delay(120),
+      Animated.spring(ignite, { toValue: 1, friction: 4, tension: 60, useNativeDriver: true }),
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [igniting, ignite]);
 
   useEffect(() => {
     if (!lit) {
@@ -51,7 +65,8 @@ export function Diya({ size = 28, lit = true }: DiyaProps) {
 
   const haloScale = glow.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1.25] });
   const haloOpacity = glow.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.8] });
-  const flameScale = flicker.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.08] });
+  const flameScale = Animated.multiply(flicker.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.08] }), ignite);
+  const flameWidth = ignite.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] });
   const flameSkew = flicker.interpolate({ inputRange: [0, 1], outputRange: ['-3deg', '3deg'] });
 
   const box = size * 1.6;
@@ -86,7 +101,13 @@ export function Diya({ size = 28, lit = true }: DiyaProps) {
             height: size * 0.62,
             alignItems: 'center',
             opacity: lit ? 1 : 0.35,
-            transform: [{ translateY: size * 0.31 }, { scaleY: lit ? flameScale : 1 }, { skewX: lit ? flameSkew : '0deg' }, { translateY: -size * 0.31 }],
+            transform: [
+              { translateY: size * 0.31 },
+              { scaleY: lit ? flameScale : 1 },
+              { scaleX: lit ? flameWidth : 1 },
+              { skewX: lit ? flameSkew : '0deg' },
+              { translateY: -size * 0.31 },
+            ],
           }}>
           <Svg width={size} height={size * 0.62} viewBox="0 0 40 25">
             <Defs>
@@ -111,6 +132,18 @@ export function Diya({ size = 28, lit = true }: DiyaProps) {
           <Path d="M2 2 H38" stroke={colors.sandalwood} strokeWidth={1.8} strokeLinecap="round" />
         </Svg>
       </View>
+    </View>
+  );
+}
+
+/** Small busy indicator (buttons, inline waits): a diya being lit, on a light disc so it shows on any background. */
+export function DiyaSpinner({ size = 16 }: { size?: number }) {
+  const box = size * 1.7;
+  return (
+    <View
+      accessibilityRole="progressbar"
+      style={{ width: box, height: box, borderRadius: box / 2, backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      <Diya size={size} igniting />
     </View>
   );
 }

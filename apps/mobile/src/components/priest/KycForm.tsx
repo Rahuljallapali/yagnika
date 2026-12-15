@@ -2,7 +2,7 @@ import type { PriestKyc } from '@yagnika/shared';
 import * as WebBrowser from 'expo-web-browser';
 import { Building2, ExternalLink, FilePenLine, IdCard, Landmark, ShieldCheck, Smartphone } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
 import { IdProofPicker, type PickedFile } from '../IdProofPicker';
 import { Text } from '../ui/AppText';
@@ -17,6 +17,7 @@ import { errorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 import { colors } from '@/lib/theme';
 import { useI18n } from '@/providers/I18nProvider';
+import { DiyaSpinner } from '@/components/brand/Diya';
 
 const UIDAI_URL = 'https://myaadhaar.uidai.gov.in/';
 const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
@@ -231,7 +232,7 @@ export function KycForm({
         />
         {bank.state === 'checking' ? (
           <View className="-mt-2 mb-3 flex-row items-center gap-2">
-            <ActivityIndicator size="small" color={colors.saffron} />
+            <DiyaSpinner size={14} />
             <Caption>{K.ifscChecking}</Caption>
           </View>
         ) : bank.state === 'found' && bank.info ? (

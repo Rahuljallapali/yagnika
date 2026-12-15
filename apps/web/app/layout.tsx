@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { Suspense } from 'react';
 import {
   Cinzel,
   Noto_Sans_Devanagari,
@@ -15,6 +16,7 @@ import { I18nProvider } from '@/lib/i18n/client';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteBanners } from '@/components/layout/SiteBanners';
+import { NavigationDiya } from '@/components/layout/NavigationDiya';
 import './globals.css';
 
 const cinzel = Cinzel({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-cinzel', display: 'swap' });
@@ -65,6 +67,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={LOCALE_TAGS[locale]} data-scroll-behavior="smooth" className={fonts}>
       <body className="flex min-h-dvh flex-col">
         <I18nProvider locale={locale} dict={t}>
+          <Suspense fallback={null}>
+            <NavigationDiya />
+          </Suspense>
           <SiteHeader />
           <SiteBanners />
           <main id="main" className="flex-1">

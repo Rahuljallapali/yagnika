@@ -1,6 +1,6 @@
 import { LocateFixed, MapPin, Search, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type Ref } from 'react';
-import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
@@ -15,6 +15,7 @@ import { INDIA_BOUNDS, inIndia, OSM_REFERER, reversePlace, searchPlaces, type Pl
 import { haptic } from '@/lib/haptics';
 import { colors } from '@/lib/theme';
 import { useI18n } from '@/providers/I18nProvider';
+import { DiyaSpinner } from '@/components/brand/Diya';
 
 export interface PinResult {
   lat: number;
@@ -278,7 +279,7 @@ export function MapPicker({
           )}
           {mapState === 'loading' ? (
             <View pointerEvents="none" style={{ position: 'absolute', top: 12, alignSelf: 'center' }} className="flex-row items-center gap-2 rounded-full bg-white px-3 py-1.5">
-              <ActivityIndicator size="small" color={colors.saffron} />
+              <DiyaSpinner size={14} />
               <Text className="font-body-medium text-xs text-sandalwood">{t.map.loading}</Text>
             </View>
           ) : null}

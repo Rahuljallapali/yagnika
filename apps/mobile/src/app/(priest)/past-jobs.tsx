@@ -2,7 +2,7 @@ import { BOOKING_STATUS_META_I18N, formatINR, localized, type BookingStatus } fr
 import { router } from 'expo-router';
 import { BriefcaseBusiness, MapPin, MessageSquareQuote } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { toneBadge } from '@/components/BookingCard';
@@ -31,6 +31,7 @@ import {
 import { colors } from '@/lib/theme';
 import { useSignedInUser } from '@/providers/AuthProvider';
 import { useI18n } from '@/providers/I18nProvider';
+import { DiyaSpinner } from '@/components/brand/Diya';
 
 type Tab = 'completed' | 'cancelled' | 'all' | 'reviews';
 const STATUSES: Record<Exclude<Tab, 'reviews'>, BookingStatus[]> = {
@@ -198,7 +199,7 @@ export default function PriestPastJobs() {
   const footer = list.rows.length ? (
     list.loadingMore ? (
       <View className="items-center py-4">
-        <ActivityIndicator color={colors.saffron} />
+        <DiyaSpinner />
         <Caption>{t.app.loadingMore}</Caption>
       </View>
     ) : !list.hasMore ? (

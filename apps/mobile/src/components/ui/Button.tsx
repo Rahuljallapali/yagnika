@@ -1,11 +1,12 @@
 import type { LucideIcon } from 'lucide-react-native';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Text } from './AppText';
 
 import { cn } from './Text';
 import { haptic } from '@/lib/haptics';
 import { colors } from '@/lib/theme';
+import { DiyaSpinner } from '@/components/brand/Diya';
 
 type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'success';
 
@@ -83,7 +84,7 @@ export function Button({
         className,
       )}>
       {loading ? (
-        <ActivityIndicator color={iconColors[variant]} />
+        <DiyaSpinner size={size === 'md' ? 18 : 14} />
       ) : (
         <View className="flex-row items-center gap-2">
           {Icon ? <Icon size={size === 'md' ? 18 : 15} color={iconColors[variant]} /> : null}

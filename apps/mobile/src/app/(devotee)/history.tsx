@@ -2,7 +2,7 @@ import { formatINR, type BookingStatus, type Refund } from '@yagnika/shared';
 import { router } from 'expo-router';
 import { FileText, History as HistoryIcon, PenLine, RotateCcw } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BookingCard } from '@/components/BookingCard';
@@ -33,6 +33,7 @@ import {
 import { colors } from '@/lib/theme';
 import { useSignedInUser } from '@/providers/AuthProvider';
 import { useI18n } from '@/providers/I18nProvider';
+import { DiyaSpinner } from '@/components/brand/Diya';
 
 type Tab = 'completed' | 'cancelled' | 'orders';
 const STATUSES: Record<Exclude<Tab, 'orders'>, BookingStatus[]> = { completed: ['COMPLETED'], cancelled: ['CANCELLED'] };
@@ -194,7 +195,7 @@ export default function DevoteeHistory() {
           list.rows.length ? (
             list.loadingMore ? (
               <View className="items-center py-4">
-                <ActivityIndicator color={colors.saffron} />
+                <DiyaSpinner />
                 <Caption>{t.app.loadingMore}</Caption>
               </View>
             ) : !list.hasMore ? (
