@@ -45,9 +45,10 @@ export async function functionErrorMessage(err: unknown): Promise<string> {
 }
 
 /** Supabase Auth errors (sign-in screens), localised. */
-export function authErrorMessage(err: unknown, channel: 'email' | 'phone' | 'google'): string {
+export function authErrorMessage(err: unknown, channel: 'email' | 'phone' | 'google' | 'password'): string {
   const t = dictionaries[getRuntimeLocale()];
   const raw = rawMessage(err) || String(err ?? '');
+  if (channel === 'password' && /invalid login credentials|invalid_credentials|email not confirmed/i.test(raw)) return t.authErrors.badPassword;
   if (channel === 'phone' && /sms|provider|phone.*(disabled|not enabled|unsupported)|twilio|messagebird|vonage|textlocal/i.test(raw)) {
     return t.auth.errSms;
   }

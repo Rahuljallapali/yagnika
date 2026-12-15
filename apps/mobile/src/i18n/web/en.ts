@@ -335,7 +335,7 @@ export const webEn = {
     "phone": "Phone",
     "emailLabel": "Email address",
     "phoneLabel": "Mobile number",
-    "smsHint": "Requires SMS to be configured for this deployment.",
+    "smsHint": "The code comes on WhatsApp, so use a number that has WhatsApp.",
     "sendCode": "Send code",
     "sending": "Sending…",
     "codeLabel": "6-digit code",
@@ -346,13 +346,13 @@ export const webEn = {
     "resend": "Resend code",
     "spamHint": "Didn’t get the code? It can take a minute — check your Spam or Promotions folder, then tap “Resend code”.",
     "emailSent": "We emailed {email}. Tap the sign-in link in that email (open it in this browser), or enter the 6-digit code if the email shows one.",
-    "smsSent": "We sent a 6-digit code by SMS to +91 {phone}.",
+    "smsSent": "We sent a 6-digit code on WhatsApp to +91 {phone}. Open WhatsApp to see it.",
     "errEmail": "Please enter a valid email address.",
     "errPhone": "Please enter a valid 10-digit Indian mobile number.",
     "errCode": "Enter the 6-digit code.",
     "errCodeInvalid": "That code is invalid or has expired. Please request a new one.",
     "errIncomplete": "Sign-in did not complete. Please try again.",
-    "errSms": "SMS sign-in is not available right now — the SMS provider has not been configured for this deployment. Please use Email or Google instead."
+    "errSms": "Mobile number sign-in is not available right now. Please use Email or Google instead."
   },
   "role": {
     "eyebrow": "Welcome",

@@ -51,11 +51,7 @@ export function IdProofPicker({
   };
 
   const fromLibrary = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      setPickError(t.idProof.photoDenied);
-      return;
-    }
+    // System photo picker: no permission needed (see AvatarUpload).
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, allowsEditing: false });
     if (res.canceled || !res.assets[0]) return;
     const a = res.assets[0];

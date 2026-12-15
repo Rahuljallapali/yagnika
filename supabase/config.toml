@@ -88,7 +88,7 @@ max_frequency = "30s"
 919999900001 = "123456"
 919999900002 = "654321"
 
-# Real SMS: Supabase Auth → "Send SMS" hook → supabase/functions/send-sms → MSG91 (DLT template).
+# Phone codes: Supabase Auth → "Send SMS" hook → supabase/functions/send-sms → WhatsApp Cloud API (or MSG91 SMS + DLT).
 # Hosted: Dashboard → Authentication → Hooks → Send SMS → HTTPS → https://<ref>.supabase.co/functions/v1/send-sms
 # To try it locally, uncomment and put SEND_SMS_HOOK_SECRET (v1,whsec_…) in supabase/.env:
 # [auth.hook.send_sms]

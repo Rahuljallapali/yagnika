@@ -1,6 +1,6 @@
 import { brand, normalizeIndianMobile } from '@yagnika/shared';
 import { router } from 'expo-router';
-import { ArrowRight, Mail, Smartphone } from 'lucide-react-native';
+import { ArrowRight, LogIn, Mail, Smartphone } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -19,7 +19,7 @@ import { Screen } from '@/components/ui/Screen';
 import { Banner, BannerText } from '@/components/ui/States';
 import { Body, Caption, Mantra } from '@/components/ui/Text';
 import { useSettings } from '@/hooks/useCatalog';
-import { sendEmailOtp, sendPhoneOtp, signInWithGoogle } from '@/lib/auth';
+import { sendEmailOtp, sendPhoneOtp, signInWithGoogle, signInWithPassword } from '@/lib/auth';
 import { authErrorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 import { colors } from '@/lib/theme';
@@ -39,6 +39,9 @@ export default function SignIn() {
   const channel: Channel = smsOn ? picked : 'email';
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  // Password sign-in: only for accounts given a password in Supabase (the Play Store review account)
+  const [passwordMode, setPasswordMode] = useState(false);
+  const [password, setPassword] = useState('');
   const [sending, setSending] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +85,36 @@ export default function SignIn() {
     }
   };
 
+  const passwordSignIn = async () => {
+    setError(null);
+    const value = email.trim().toLowerCase();
+    if (!EMAIL_RE.test(value)) {
+      setError(t.auth.errEmail);
+      return;
+    }
+    if (!password) {
+      setError(t.authErrors.badPassword);
+      return;
+    }
+    setSending(true);
+    try {
+      await signInWithPassword(value, password);
+      haptic.success();
+      router.replace('/');
+    } catch (e) {
+      haptic.error();
+      setError(authErrorMessage(e, 'password'));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const togglePasswordMode = () => {
+    setPasswordMode((on) => !on);
+    setPassword('');
+    setError(null);
+  };
+
   const google = async () => {
     setError(null);
     setGoogleBusy(true);
@@ -115,7 +148,7 @@ export default function SignIn() {
         <Text className="mb-1 text-center font-heading text-xl text-sandalwood">{t.signin.pranam}</Text>
         <Body className="mb-4 text-center text-sandalwood-soft">{t.signin.intro}</Body>
 
-        {smsOn ? (
+        {smsOn && !passwordMode ? (
           <Segmented
             value={channel}
             onChange={(c) => {
@@ -130,7 +163,31 @@ export default function SignIn() {
         ) : null}
 
         <View className="mt-4">
-          {channel === 'email' ? (
+          {passwordMode ? (
+            <>
+              <Field
+                label={t.auth.emailLabel}
+                placeholder={t.signin.emailPlaceholder}
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                textContentType="emailAddress"
+              />
+              <Field
+                label={t.signin.passwordLabel}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                autoCapitalize="none"
+                autoComplete="current-password"
+                textContentType="password"
+                returnKeyType="go"
+                onSubmitEditing={() => void passwordSignIn()}
+              />
+            </>
+          ) : channel === 'email' ? (
             <Field
               label={t.auth.emailLabel}
               placeholder={t.signin.emailPlaceholder}
@@ -166,12 +223,16 @@ export default function SignIn() {
           </Banner>
         ) : null}
 
-        <Button
-          title={channel === 'email' ? t.signin.emailMe : t.signin.textMe}
-          icon={channel === 'email' ? Mail : Smartphone}
-          loading={sending}
-          onPress={() => void sendCode()}
-        />
+        {passwordMode ? (
+          <Button title={t.signin.signInPassword} icon={LogIn} loading={sending} onPress={() => void passwordSignIn()} />
+        ) : (
+          <Button
+            title={channel === 'email' ? t.signin.emailMe : t.signin.textMe}
+            icon={channel === 'email' ? Mail : Smartphone}
+            loading={sending}
+            onPress={() => void sendCode()}
+          />
+        )}
 
         <OrnateDivider style={{ marginVertical: 18 }} />
 
@@ -185,6 +246,10 @@ export default function SignIn() {
           <GoogleGlyph />
           <Text className="font-body-bold text-[15px] text-ink">{googleBusy ? t.signin.openingGoogle : t.auth.google}</Text>
           {!googleBusy ? <ArrowRight size={16} color={colors.muted} /> : null}
+        </Pressable>
+
+        <Pressable accessibilityRole="button" onPress={togglePasswordMode} className="mt-4 items-center py-1 active:opacity-70">
+          <Text className="font-body-semibold text-[13px] text-saffron-dark">{passwordMode ? t.signin.useCode : t.signin.passwordLink}</Text>
         </Pressable>
       </TempleArchCard>
 

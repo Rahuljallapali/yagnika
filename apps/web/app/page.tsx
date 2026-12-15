@@ -16,7 +16,18 @@ const nowMs = () => Date.now();
 
 export default async function HomePage() {
   const { locale, t, plural } = await getI18n();
-  const [poojas, categories, loc, allOffers] = await Promise.all([getActivePoojas(), getCategories(), defaultLocation(t.panchang.newDelhi), getPublicOffers()]);
+  // The landing page must always render: if the catalogue can't load, show the page with an empty
+  // catalogue ("being prepared") instead of the error screen. The failure is still logged.
+  const orEmpty = (what: string) => (e: unknown): never[] => {
+    console.error(`Home: could not load ${what}`, e);
+    return [];
+  };
+  const [poojas, categories, loc, allOffers] = await Promise.all([
+    getActivePoojas().catch(orEmpty('poojas')),
+    getCategories().catch(orEmpty('categories')),
+    defaultLocation(t.panchang.newDelhi),
+    getPublicOffers(),
+  ]);
   const offers = offersFor(allOffers, null, null, nowMs()).slice(0, 6);
   const featured = poojas.slice(0, 6);
   const countByCategory = new Map<string, number>();

@@ -294,9 +294,9 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
           <label className="mt-3 flex items-start gap-2 text-sm font-semibold text-sandalwood">
             <input type="checkbox" id="sms-login-enabled" className="mt-0.5 h-4 w-4 accent-saffron" checked={smsOn} onChange={(e) => setSmsOn(e.target.checked)} />
             <span>
-              Show “Sign in with mobile number” (SMS code)
+              Show “Sign in with mobile number” (code on WhatsApp)
               <span className="hint !mt-0 block font-normal">
-                Turn on only after the SMS provider (MSG91 + DLT) and the Supabase “Send SMS” hook are set up — otherwise customers get “SMS unavailable”. Email and Google sign-in always stay available.
+                Turn on only after the WhatsApp Cloud API secrets and the Supabase “Send SMS” hook are set up and a test code has arrived — otherwise customers get “Mobile sign-in unavailable”. Email and Google sign-in always stay available.
               </span>
             </span>
           </label>

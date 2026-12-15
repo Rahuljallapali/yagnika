@@ -71,6 +71,15 @@ export async function verifyEmailOtp(email: string, token: string) {
   if (error) throw error;
 }
 
+/**
+ * Email + password. Only accounts given a password in the Supabase dashboard can use this (e.g. the
+ * Play Store review account); normal accounts sign in with a code or Google and have no password.
+ */
+export async function signInWithPassword(email: string, password: string) {
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+}
+
 /** `phone` is the 10-digit national number; Supabase expects E.164. */
 export async function sendPhoneOtp(phone10: string) {
   const { error } = await supabase.auth.signInWithOtp({ phone: `+91${phone10}` });

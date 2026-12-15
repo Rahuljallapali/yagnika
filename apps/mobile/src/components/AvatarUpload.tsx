@@ -54,9 +54,10 @@ export function AvatarUpload({ name, hint }: { name: string; hint?: string }) {
 
   const pick = async (source: 'library' | 'camera') => {
     setNotice(null);
-    const perm = source === 'library' ? await ImagePicker.requestMediaLibraryPermissionsAsync() : await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) {
-      setNotice({ tone: 'error', text: source === 'library' ? t.profileApp.photoDenied : t.profileApp.cameraDenied });
+    // The library opens the system photo picker, which needs no permission
+    // (and Play refuses READ_MEDIA_IMAGES for one-off uploads). Only the camera asks.
+    if (source === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+      setNotice({ tone: 'error', text: t.profileApp.cameraDenied });
       return;
     }
     const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.9 };

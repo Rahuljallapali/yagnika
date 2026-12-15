@@ -10,7 +10,12 @@ import { getHelpline, getPlatformSettings } from '@/lib/data';
 export async function SiteFooter() {
   const { locale, t } = await getI18n();
   const helpline = await getHelpline(locale);
-  const email = supportEmail(await getPlatformSettings().catch(() => null));
+  const settings = await getPlatformSettings().catch(() => null);
+  const email = supportEmail(settings);
+  // Registered business identity (admin → Settings → Business details), shown so visitors and
+  // verifiers (e.g. Meta business verification) can match the site to the registered business.
+  const legalName = settings?.legal_name?.trim() || null;
+  const address = settings?.business_address?.trim().replace(/\s*\n+\s*/g, ', ') || null;
   const links = (items: [string, string][]) => (
     <ul className="mt-3 space-y-2 text-sm">
       {items.map(([href, label]) => (
@@ -64,8 +69,13 @@ export async function SiteFooter() {
           {links(POLICY_LINKS.map((l) => [l.href, t.legal[l.key]] as [string, string]))}
         </div>
       </div>
-      <div className="border-t border-line/70 py-4 text-center text-xs text-muted">
-        © {new Date().getFullYear()} {BRAND_NAME[locale]} · {t.brand.tagline}
+      <div className="border-t border-line/70 px-4 py-4 text-center text-xs text-muted">
+        <p>
+          © {new Date().getFullYear()} {BRAND_NAME[locale]} · {t.brand.tagline}
+        </p>
+        {(legalName || address) && (
+          <p className="mt-1">{[legalName, address].filter(Boolean).join(' · ')}</p>
+        )}
       </div>
     </footer>
   );

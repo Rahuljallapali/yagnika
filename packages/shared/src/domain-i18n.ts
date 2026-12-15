@@ -275,7 +275,7 @@ const AUTH_ERRORS: Array<{ match: RegExp; text: Record<Locale, string> }> = [
   },
   {
     match: /sms_send_failed|phone provider|unsupported phone provider/i,
-    text: { en: 'SMS sign-in is not available right now. Please use Email or Google.', te: 'ప్రస్తుతం SMS సైన్ ఇన్ అందుబాటులో లేదు. ఈమెయిల్ లేదా Google ఉపయోగించండి.', hi: 'अभी SMS साइन-इन उपलब्ध नहीं है। कृपया ईमेल या Google का उपयोग करें।' },
+    text: { en: 'Mobile number sign-in is not available right now. Please use Email or Google.', te: 'ప్రస్తుతం మొబైల్ నంబర్‌తో సైన్ ఇన్ అందుబాటులో లేదు. ఈమెయిల్ లేదా Google ఉపయోగించండి.', hi: 'अभी मोबाइल नंबर से साइन-इन उपलब्ध नहीं है। कृपया ईमेल या Google का उपयोग करें।' },
   },
 ];
 
