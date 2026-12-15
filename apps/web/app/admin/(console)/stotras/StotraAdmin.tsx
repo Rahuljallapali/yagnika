@@ -142,6 +142,34 @@ export function StotraAdmin({ stotras }: { stotras: Stotra[] }) {
     router.refresh();
   }
 
+  /** Publish or unpublish every text currently shown (respects the category filter and search). */
+  async function publishShown(publish: boolean) {
+    const targets = shown.filter((s) => s.is_published !== publish);
+    if (targets.length === 0) return;
+    const unverified = targets.filter((s) => !s.reviewed).length;
+    const scope = filter === 'ALL' && !query.trim() ? 'all texts' : 'the texts shown';
+    const message = publish
+      ? `Publish ${targets.length} of ${scope}? They will appear on the website and in the app.` +
+        (unverified ? `\n\n${unverified} of them are not yet verified by a Pandit — devotees will see a “Being reviewed” note on those.` : '')
+      : `Unpublish ${targets.length} of ${scope}? Devotees will no longer see them.`;
+    if (!window.confirm(message)) return;
+    setBusy('bulk');
+    setListError(null);
+    const { error: err } = await supabase
+      .from('stotras')
+      .update({ is_published: publish })
+      .in(
+        'id',
+        targets.map((s) => s.id),
+      );
+    setBusy(null);
+    if (err) return setListError(friendlyError(err));
+    router.refresh();
+  }
+
+  const toPublish = shown.filter((s) => !s.is_published).length;
+  const toUnpublish = shown.length - toPublish;
+
   async function remove(s: Stotra) {
     if (!window.confirm(`Delete “${s.title}”? This cannot be undone.`)) return;
     setBusy(s.id);
@@ -179,16 +207,24 @@ export function StotraAdmin({ stotras }: { stotras: Stotra[] }) {
           <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
           <input className="input pl-9" placeholder="Search title, deity or slug" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => {
-            setError(null);
-            setEditing({ id: null, draft: emptyDraft(filter === 'ALL' ? 'SLOKA' : filter) });
-          }}
-        >
-          <Plus className="h-4 w-4" aria-hidden /> New text
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn-outline btn-sm" disabled={busy === 'bulk' || toPublish === 0} onClick={() => publishShown(true)}>
+            {busy === 'bulk' ? <Spinner /> : <Eye className="h-3.5 w-3.5" aria-hidden />} Publish all{filter !== 'ALL' || query.trim() ? ' shown' : ''} ({toPublish})
+          </button>
+          <button type="button" className="btn-ghost btn-sm" disabled={busy === 'bulk' || toUnpublish === 0} onClick={() => publishShown(false)}>
+            <EyeOff className="h-3.5 w-3.5" aria-hidden /> Unpublish all{filter !== 'ALL' || query.trim() ? ' shown' : ''} ({toUnpublish})
+          </button>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => {
+              setError(null);
+              setEditing({ id: null, draft: emptyDraft(filter === 'ALL' ? 'SLOKA' : filter) });
+            }}
+          >
+            <Plus className="h-4 w-4" aria-hidden /> New text
+          </button>
+        </div>
       </div>
       {listError && <Alert tone="error">{listError}</Alert>}
 
