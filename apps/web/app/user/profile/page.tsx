@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import type { Address } from '@yagnika/shared';
+import { DEVOTIONAL_ALERTS_DEFAULT, type Address } from '@yagnika/shared';
 import { requireRole } from '@/lib/auth';
 import { getI18n } from '@/lib/i18n/server';
 import { SectionHeading } from '@/components/brand/Ornament';
@@ -25,7 +25,7 @@ export default async function UserProfilePage() {
       <div className="mt-8 space-y-10">
         <ProfileForm userId={user.id} initial={{ full_name: profile.full_name ?? '', phone: profile.phone ?? '' }} email={profile.email ?? user.email ?? null} avatarUrl={profile.avatar_url} />
         <AddressBook userId={user.id} initial={(data ?? []) as Address[]} />
-        <NotificationSettings userId={user.id} initial={{ reminder_emails: profile.reminder_emails ?? true, festival_push: profile.festival_push ?? true }} showEmails={!!process.env.BREVO_API_KEY} />
+        <NotificationSettings userId={user.id} initial={{ reminder_emails: profile.reminder_emails ?? true, festival_push: profile.festival_push ?? true, devotional_alerts: profile.devotional_alerts ?? DEVOTIONAL_ALERTS_DEFAULT }} showEmails={!!process.env.BREVO_API_KEY} />
         {profile.role === 'USER' && <BecomePandit />}
         {profile.role === 'USER' && <DeleteAccount role="USER" />}
       </div>

@@ -1,3 +1,4 @@
+import { DAY_MARKER_NAMES, DEVOTIONAL_ALERTS, DEVOTIONAL_ALERTS_DEFAULT, DEVOTIONAL_DAY_NAMES, type DayMarker, type DevotionalAlert } from '@yagnika/shared';
 import { BellOff, BellRing, Settings } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, Switch, View } from 'react-native';
@@ -20,9 +21,9 @@ type Pref = 'reminder_emails' | 'festival_push';
 /** Reminder emails are not switched on yet (no Brevo key); the switch returns with them. */
 const EMAIL_REMINDERS = false;
 
-/** Profile card: this phone's notifications, reminder emails and festival notifications. */
+/** Profile card: this phone's notifications, reminder emails, festival and vratam / tithi notifications. */
 export function NotifySettingsCard() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const U = t.notifyUi;
   const { userId, profile, setProfile } = useAuth();
   const [permission, setPermission] = useState<PushPermission | null>(null);
@@ -35,7 +36,7 @@ export function NotifySettingsCard() {
       .catch(() => setPermission('undetermined'));
   }, []);
 
-  async function setPref(key: Pref, value: boolean) {
+  async function setPref(key: Pref | 'devotional_alerts', value: boolean | string[]) {
     if (!userId) return;
     setBusy(key);
     setError(null);
@@ -48,6 +49,12 @@ export function NotifySettingsCard() {
       setBusy(null);
     }
   }
+
+  const alerts: readonly string[] = profile?.devotional_alerts ?? DEVOTIONAL_ALERTS_DEFAULT;
+  const alertLabel = (a: DevotionalAlert) =>
+    a === 'MAHALAYA' ? U.mahalaya : a === 'SPECIAL' ? U.special : a === 'SHIVARATRI' ? DEVOTIONAL_DAY_NAMES.SHIVARATRI[locale] : DAY_MARKER_NAMES[a as DayMarker][locale];
+  const setAlert = (a: DevotionalAlert, on: boolean) =>
+    void setPref('devotional_alerts', DEVOTIONAL_ALERTS.filter((x) => (x === a ? on : alerts.includes(x))));
 
   const row = (key: Pref, label: string, hint: string) => (
     <View className="mt-3 flex-row items-center gap-3">
@@ -104,6 +111,23 @@ export function NotifySettingsCard() {
       ) : null}
       {EMAIL_REMINDERS ? row('reminder_emails', U.emails, U.emailsHint) : null}
       {row('festival_push', U.festivals, U.festivalsHint)}
+      <View className="mt-4">
+        <Text className="font-body-semibold text-[14px] text-sandalwood">{U.devotionalTitle}</Text>
+        <Caption>{U.devotionalHint}</Caption>
+        {DEVOTIONAL_ALERTS.map((a) => (
+          <View key={a} className="mt-2 flex-row items-center gap-3">
+            <Text className="flex-1 text-[14px] text-sandalwood">{alertLabel(a)}</Text>
+            <Switch
+              accessibilityLabel={alertLabel(a)}
+              value={alerts.includes(a)}
+              disabled={busy === 'devotional_alerts'}
+              onValueChange={(v) => setAlert(a, v)}
+              trackColor={{ true: colors.saffron, false: colors.line }}
+              thumbColor={colors.white}
+            />
+          </View>
+        ))}
+      </View>
       {error ? (
         <View className="mt-3">
           <Banner tone="error">

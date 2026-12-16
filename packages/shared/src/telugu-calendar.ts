@@ -401,6 +401,16 @@ function calendarDayLite(iso: string, lat: number, lng: number, monthAt: (jd: nu
 }
 
 /** When a yearly lunar date is kept: by the tithi at sunrise, or at aparahna (for shraddha). */
+/**
+ * Masa Shivaratri: Krishna Chaturdashi in force at nishita (midnight), on the first such day. Magha's is
+ * Maha Shivaratri (a festival of its own), so it is left out here.
+ */
+export function isMasaShivaratri(iso: string, lat = DEFAULT_LAT, lng = DEFAULT_LNG): boolean {
+  const hit = (d: string) => tithiInWindow(observanceWindow(d, lat, lng, 'nishita'), 28);
+  if (!hit(iso) || hit(addDaysISO(iso, -1))) return false;
+  return lunarMonthAt(observanceJd(iso, lat, lng, 'nishita')).index !== 10;
+}
+
 export type LunarObservance = Extract<Observance, 'sunrise' | 'aparahna'>;
 
 /**

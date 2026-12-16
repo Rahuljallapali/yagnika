@@ -2,17 +2,22 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   addDaysISO,
+  DAY_MARKER_NAMES,
   daysBetweenISO,
+  DEVOTIONAL_ALERTS_DEFAULT,
+  DEVOTIONAL_DAY_NAMES,
+  devotionalDay,
   FAMILY_DATE_POOJA,
   familyLunarLabel,
   familyObservance,
   FESTIVAL_NAMES,
   isLocale,
   localized,
+  mahalayaTithi,
   nextFamilyDate,
-  teluguCalendarDays,
   todayIST,
   validBookingDate,
+  type DevotionalDay,
   type FamilyDate,
   type Locale,
   type Translations,
@@ -211,53 +216,124 @@ async function bookingReminders(db: SupabaseClient, s: Sender, tomorrow: string)
 }
 
 // -------------------------------------------------------------------------------------
-// Festivals tomorrow (app + browser only)
+// Tomorrow's festivals, vratams and tithis: one message per person (app + browser only)
 // -------------------------------------------------------------------------------------
-async function festivalReminders(db: SupabaseClient, s: Sender, tomorrow: string) {
-  const festivals = teluguCalendarDays(tomorrow, tomorrow)[0]?.festivals ?? [];
-  if (!festivals.length) return 0;
-  const { data: claimed } = await db.rpc('claim_notification_keys', { p_keys: [`FESTIVAL:${tomorrow}`] });
-  if (!(claimed as string[] | null)?.length) return 0;
+interface DigestPerson {
+  tokens: PushTarget[];
+  locale: Locale;
+  festivals: boolean;
+  alerts: Set<string>;
+}
 
-  const byLocale = new Map<Locale, PushTarget[]>();
+/** Everyone with a push token, with their choices (defaults before the devotional_alerts migration). */
+async function digestPeople(db: SupabaseClient): Promise<Map<string, DigestPerson>> {
+  const out = new Map<string, DigestPerson>();
+  let cols = 'token, platform, user_id, profiles!inner(preferred_language, festival_push, devotional_alerts, is_blocked)';
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from('push_tokens').select(cols).eq('profiles.is_blocked', false).order('token').range(from, from + 999);
+    if (error?.code === '42703' && cols.includes('devotional_alerts')) {
+      cols = cols.replace(', devotional_alerts', '');
+      from -= 1000;
+      continue;
+    }
+    if (error) throw new Error(`push_tokens: ${error.message}`);
+    const rows = (data ?? []) as unknown as {
+      token: string;
+      platform: string;
+      user_id: string;
+      profiles: { preferred_language: string; festival_push: boolean | null; devotional_alerts?: string[] | null };
+    }[];
+    for (const t of rows) {
+      let p = out.get(t.user_id);
+      if (!p) {
+        p = {
+          tokens: [],
+          locale: loc(t.profiles.preferred_language),
+          festivals: t.profiles.festival_push !== false,
+          alerts: new Set(t.profiles.devotional_alerts ?? DEVOTIONAL_ALERTS_DEFAULT),
+        };
+        out.set(t.user_id, p);
+      }
+      p.tokens.push({ token: t.token, platform: t.platform });
+    }
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+
+/** Taddinam names whose Mahalaya Paksha shraddha falls on `day` (only looked up in Bhadrapada). */
+async function mahalayaNames(db: SupabaseClient, today: string, day: DevotionalDay): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (day.adhika || (day.month !== 5 && day.month !== 6)) return out;
+  const due = new Map<number, boolean>();
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db
-      .from('push_tokens')
-      .select('token, platform, profiles!inner(preferred_language, festival_push, is_blocked)')
-      .eq('profiles.festival_push', true)
-      .eq('profiles.is_blocked', false)
-      .order('token')
+      .from('family_dates')
+      .select('id, user_id, name, tithi')
+      .eq('kind', 'TADDINAM')
+      .eq('reminders_on', true)
+      .order('id')
       .range(from, from + 999);
-    if (error) throw new Error(`push_tokens: ${error.message}`);
-    for (const t of (data ?? []) as unknown as { token: string; platform: string; profiles: { preferred_language: string } }[]) {
-      const l = loc(t.profiles.preferred_language);
-      byLocale.set(l, [...(byLocale.get(l) ?? []), { token: t.token, platform: t.platform }]);
+    if (error) throw new Error(`family_dates: ${error.message}`);
+    for (const r of data ?? []) {
+      const t = mahalayaTithi(r.tithi);
+      if (!due.has(t)) due.set(t, nextFamilyDate({ kind: 'TADDINAM', lunar_month: 5, tithi: t }, today) === day.iso);
+      if (due.get(t)) out.set(r.user_id, [...(out.get(r.user_id) ?? []), r.name]);
     }
     if (!data || data.length < 1000) break;
   }
-  const year = Number(tomorrow.slice(0, 4));
-  for (const [l, targets] of byLocale) {
-    const N = dictionaries[l].notify;
-    const names = festivals.map((f) => FESTIVAL_NAMES[f][l]).join(' · ');
-    await s.push(targets, {
-      title: fmt(N.festivalTitle, { festival: names }),
-      body: N.festivalBody,
-      url: localizedPath(festivalsPath(year, festivals[0]), l),
-      appRoute: '/bhakti',
-      tag: `festival-${tomorrow}`,
-    });
-  }
-  return festivals.length;
+  return out;
 }
 
-/** Daily run (08:00 IST): family dates, tomorrow's bookings, tomorrow's festivals. */
+async function devotionalDigest(db: SupabaseClient, s: Sender, today: string, tomorrow: string) {
+  const day = devotionalDay(tomorrow);
+  const mahalaya = await mahalayaNames(db, today, day);
+  if (!day.festivals.length && !day.markers.length && !day.shivaratri && !day.special.length && !mahalaya.size) return 0;
+  const { data: claimed } = await db.rpc('claim_notification_keys', { p_keys: [`DIGEST:${tomorrow}`] });
+  if (!(claimed as string[] | null)?.length) return 0;
+
+  const people = await digestPeople(db);
+  const year = Number(tomorrow.slice(0, 4));
+  let sent = 0;
+  for (const [userId, p] of people) {
+    const l = p.locale;
+    const N = dictionaries[l].notify;
+    const festival = p.festivals ? day.festivals[0] : undefined;
+    const names = p.alerts.has('MAHALAYA') ? (mahalaya.get(userId) ?? []) : [];
+    const festivals = p.festivals ? day.festivals.map((f) => FESTIVAL_NAMES[f][l]) : [];
+    const items = [
+      ...festivals,
+      ...names.map((name) => fmt(N.mahalayaItem, { name })),
+      // "Vaikuntha Ekadashi" already says Ekadashi, "Mahalaya Amavasya" Amavasya
+      ...day.markers
+        .filter((m) => p.alerts.has(m))
+        .map((m) => DAY_MARKER_NAMES[m][l])
+        .filter((name) => !festivals.some((f) => f.includes(name))),
+      ...(day.shivaratri && p.alerts.has('SHIVARATRI') ? [DEVOTIONAL_DAY_NAMES.SHIVARATRI[l]] : []),
+      ...(p.alerts.has('SPECIAL') ? day.special.map((x) => DEVOTIONAL_DAY_NAMES[x][l]) : []),
+    ];
+    if (!items.length) continue;
+    const panchangam = `/panchangam?date=${tomorrow}${l === 'en' ? '' : `&lang=${l}`}`;
+    await s.push(p.tokens, {
+      title: fmt(N.digestTitle, { items: [...new Set(items)].join(' · ') }),
+      body: festival ? N.festivalBody : names.length ? N.mahalayaBody : N.digestBody,
+      url: festival ? localizedPath(festivalsPath(year, festival), l) : names.length ? '/user/family' : panchangam,
+      appRoute: !festival && names.length ? '/family' : '/bhakti',
+      tag: `digest-${tomorrow}`,
+    });
+    sent++;
+  }
+  return sent;
+}
+
+/** Daily run (08:00 IST): family dates, tomorrow's bookings, and tomorrow's festivals / vratams / tithis. */
 export async function runDaily(db: SupabaseClient, origin: string): Promise<RunSummary> {
   const s = new Sender(db, origin);
   const today = todayIST();
   const tomorrow = addDaysISO(today, 1);
   s.summary.family = await familyReminders(db, s, today);
   s.summary.bookings = await bookingReminders(db, s, tomorrow);
-  s.summary.festivals = await festivalReminders(db, s, tomorrow);
+  s.summary.digest = await devotionalDigest(db, s, today, tomorrow);
   // Keys only need to outlive their dates.
   await db.from('notification_events').delete().lt('created_at', new Date(Date.now() - 30 * 86_400_000).toISOString());
   await db.from('notification_log').delete().lt('created_at', new Date(Date.now() - 400 * 86_400_000).toISOString());

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { BellOff, BellRing, Check } from 'lucide-react';
+import { DAY_MARKER_NAMES, DEVOTIONAL_ALERTS, DEVOTIONAL_DAY_NAMES, type DayMarker, type DevotionalAlert } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
 import { createClient } from '@/lib/supabase/client';
 import { browserPermission, browserPushSupport, disableBrowserPush, enableBrowserPush, storedPushToken, type PushSupport } from '@/lib/push/browser';
@@ -9,7 +10,7 @@ import { Alert, Spinner } from '@/components/ui/Feedback';
 
 type BrowserState = PushSupport | 'loading';
 
-/** Profile section: this browser's push on/off, reminder emails and festival notifications. */
+/** Profile section: this browser's push on/off, reminder emails, festival and vratam / tithi notifications. */
 export function NotificationSettings({
   userId,
   initial,
@@ -17,13 +18,13 @@ export function NotificationSettings({
   showEmails = false,
 }: {
   userId: string;
-  initial: { reminder_emails: boolean; festival_push: boolean };
+  initial: { reminder_emails: boolean; festival_push: boolean; devotional_alerts: readonly string[] };
   showFestivals?: boolean;
   /** Only once reminder emails are set up (BREVO_API_KEY) */
   showEmails?: boolean;
 }) {
   const supabase = createClient();
-  const { t, err } = useI18n();
+  const { locale, t, err } = useI18n();
   const U = t.notifyUi;
   const [support, setSupport] = useState<BrowserState>('loading');
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('default');
@@ -60,7 +61,7 @@ export function NotificationSettings({
     }
   }
 
-  async function setPref(key: 'reminder_emails' | 'festival_push', value: boolean) {
+  async function setPref(key: 'reminder_emails' | 'festival_push' | 'devotional_alerts', value: boolean | string[]) {
     setBusy(key);
     setError(null);
     setSaved(false);
@@ -70,6 +71,11 @@ export function NotificationSettings({
     setPrefs((p) => ({ ...p, [key]: value }));
     setSaved(true);
   }
+
+  const alertLabel = (a: DevotionalAlert) =>
+    a === 'MAHALAYA' ? U.mahalaya : a === 'SPECIAL' ? U.special : a === 'SHIVARATRI' ? DEVOTIONAL_DAY_NAMES.SHIVARATRI[locale] : DAY_MARKER_NAMES[a as DayMarker][locale];
+  const setAlert = (a: DevotionalAlert, on: boolean) =>
+    setPref('devotional_alerts', DEVOTIONAL_ALERTS.filter((x) => (x === a ? on : prefs.devotional_alerts.includes(x))));
 
   const toggle = (key: 'reminder_emails' | 'festival_push', label: string, hint: string) => (
     <label className="flex cursor-pointer items-start gap-3 py-2">
@@ -110,6 +116,26 @@ export function NotificationSettings({
         </div>
         {showEmails && toggle('reminder_emails', U.emails, U.emailsHint)}
         {showFestivals && toggle('festival_push', U.festivals, U.festivalsHint)}
+        {showFestivals && (
+          <fieldset className="py-2">
+            <legend className="font-semibold text-sandalwood">{U.devotionalTitle}</legend>
+            <p className="text-sm text-muted">{U.devotionalHint}</p>
+            <div className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+              {DEVOTIONAL_ALERTS.map((a) => (
+                <label key={a} className="flex cursor-pointer items-start gap-2 py-1 text-sm text-sandalwood">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4 accent-saffron"
+                    checked={prefs.devotional_alerts.includes(a)}
+                    disabled={busy === 'devotional_alerts'}
+                    onChange={(e) => setAlert(a, e.target.checked)}
+                  />
+                  <span>{alertLabel(a)}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
       </div>
       {saved && (
         <p className="mt-2 flex items-center gap-1 text-sm text-success" role="status">

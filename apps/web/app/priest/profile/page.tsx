@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { BadgeCheck, Star } from 'lucide-react';
-import { localized, VERIFICATION_LABEL_I18N, type PriestKyc } from '@yagnika/shared';
+import { DEVOTIONAL_ALERTS_DEFAULT, localized, VERIFICATION_LABEL_I18N, type PriestKyc } from '@yagnika/shared';
 import { getI18n } from '@/lib/i18n/server';
 import { requireActivePriest } from '@/lib/auth';
 import { getActivePoojas } from '@/lib/data';
@@ -46,7 +46,7 @@ export default async function PriestProfilePage() {
         <KycForm userId={user.id} initial={(kycRow as PriestKyc | null) ?? null} />
       </div>
       <div className="mt-10">
-        <NotificationSettings userId={user.id} initial={{ reminder_emails: profile.reminder_emails ?? true, festival_push: profile.festival_push ?? true }} showEmails={!!process.env.BREVO_API_KEY} />
+        <NotificationSettings userId={user.id} initial={{ reminder_emails: profile.reminder_emails ?? true, festival_push: profile.festival_push ?? true, devotional_alerts: profile.devotional_alerts ?? DEVOTIONAL_ALERTS_DEFAULT }} showEmails={!!process.env.BREVO_API_KEY} />
       </div>
       <div className="mt-12">
         <DeleteAccount role="PRIEST" />

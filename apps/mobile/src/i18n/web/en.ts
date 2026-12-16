@@ -1369,6 +1369,10 @@ export const webEn = {
     "emailsHint": "Family dates and the day before a pooja.",
     "festivals": "Festival notifications",
     "festivalsHint": "A note the day before major festivals.",
+    "devotionalTitle": "Vratam and tithi reminders",
+    "devotionalHint": "One note the morning before, for the days you pick.",
+    "mahalaya": "Mahalaya Paksha (for your Taddinam dates)",
+    "special": "Special days: Kartika Mondays, Shravana Fridays, Margashira Thursdays",
     "saved": "Saved"
   }
 };

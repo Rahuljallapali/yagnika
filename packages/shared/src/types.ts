@@ -31,6 +31,8 @@ export interface Profile {
   reminder_emails?: boolean;
   /** Push notification the day before major festivals */
   festival_push?: boolean;
+  /** Vratam / tithi reminders chosen (DEVOTIONAL_ALERTS); absent before that migration */
+  devotional_alerts?: string[];
   blocked_at: string | null;
   created_at: string;
   updated_at: string;

@@ -17,6 +17,7 @@ export * from './porutham';
 export * from './birth-report';
 export * from './muhurat-finder';
 export * from './family-dates';
+export * from './devotional-alerts';
 export * from './pricing';
 export * from './booking';
 export * from './contact';

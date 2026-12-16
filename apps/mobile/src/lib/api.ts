@@ -78,7 +78,7 @@ export async function updateMyProfile(userId: string, patch: { full_name: string
   return unwrap<Profile>(await supabase.from('profiles').update(patch).eq('id', userId).select('*').single());
 }
 
-export async function updateMyNotificationPrefs(userId: string, patch: { reminder_emails?: boolean; festival_push?: boolean }): Promise<Profile> {
+export async function updateMyNotificationPrefs(userId: string, patch: { reminder_emails?: boolean; festival_push?: boolean; devotional_alerts?: string[] }): Promise<Profile> {
   return unwrap<Profile>(await supabase.from('profiles').update(patch).eq('id', userId).select('*').single());
 }
 
