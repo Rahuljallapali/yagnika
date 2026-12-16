@@ -2,7 +2,18 @@
 
 import { useEffect, useState } from 'react';
 import { BellOff, BellRing, Check } from 'lucide-react';
-import { DAY_MARKER_NAMES, DEVOTIONAL_ALERTS, DEVOTIONAL_DAY_NAMES, type DayMarker, type DevotionalAlert } from '@yagnika/shared';
+import {
+  DAY_MARKER_NAMES,
+  DEVOTIONAL_ALERTS,
+  DEVOTIONAL_DAY_NAMES,
+  hourLabel,
+  JAPA_HOURS,
+  PANCHANG_NAMES,
+  REMINDER_HOURS,
+  type DayMarker,
+  type DevotionalAlert,
+  type NotifyPrefs,
+} from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
 import { createClient } from '@/lib/supabase/client';
 import { browserPermission, browserPushSupport, disableBrowserPush, enableBrowserPush, storedPushToken, type PushSupport } from '@/lib/push/browser';
@@ -10,7 +21,7 @@ import { Alert, Spinner } from '@/components/ui/Feedback';
 
 type BrowserState = PushSupport | 'loading';
 
-/** Profile section: this browser's push on/off, reminder emails, festival and vratam / tithi notifications. */
+/** Profile section: this browser's push on/off, reminder time, emails, festivals, vratams / tithis and personal reminders. */
 export function NotificationSettings({
   userId,
   initial,
@@ -18,7 +29,7 @@ export function NotificationSettings({
   showEmails = false,
 }: {
   userId: string;
-  initial: { reminder_emails: boolean; festival_push: boolean; devotional_alerts: readonly string[] };
+  initial: NotifyPrefs;
   showFestivals?: boolean;
   /** Only once reminder emails are set up (BREVO_API_KEY) */
   showEmails?: boolean;
@@ -61,7 +72,7 @@ export function NotificationSettings({
     }
   }
 
-  async function setPref(key: 'reminder_emails' | 'festival_push' | 'devotional_alerts', value: boolean | string[]) {
+  async function setPref<K extends keyof NotifyPrefs>(key: K, value: NotifyPrefs[K]) {
     setBusy(key);
     setError(null);
     setSaved(false);
@@ -77,7 +88,7 @@ export function NotificationSettings({
   const setAlert = (a: DevotionalAlert, on: boolean) =>
     setPref('devotional_alerts', DEVOTIONAL_ALERTS.filter((x) => (x === a ? on : prefs.devotional_alerts.includes(x))));
 
-  const toggle = (key: 'reminder_emails' | 'festival_push', label: string, hint: string) => (
+  const toggle = (key: 'reminder_emails' | 'festival_push' | 'morning_panchangam', label: string, hint: string) => (
     <label className="flex cursor-pointer items-start gap-3 py-2">
       <input type="checkbox" className="mt-1 h-4 w-4 accent-saffron" checked={prefs[key]} disabled={busy === key} onChange={(e) => setPref(key, e.target.checked)} />
       <span>
@@ -136,6 +147,64 @@ export function NotificationSettings({
             </div>
           </fieldset>
         )}
+        <div className="py-2">
+          <p className="font-semibold text-sandalwood">{U.personalTitle}</p>
+          <div className="mt-2 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="nf-hour" className="label">
+                {U.reminderHour}
+              </label>
+              <select id="nf-hour" className="input" value={prefs.reminder_hour} disabled={busy === 'reminder_hour'} onChange={(e) => setPref('reminder_hour', Number(e.target.value))}>
+                {REMINDER_HOURS.map((h) => (
+                  <option key={h} value={h}>
+                    {hourLabel(h)}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-muted">{U.reminderHourHint}</p>
+            </div>
+            <div>
+              <label htmlFor="nf-janma" className="label">
+                {U.janma}
+              </label>
+              <select
+                id="nf-janma"
+                className="input"
+                value={prefs.janma_nakshatra ?? ''}
+                disabled={busy === 'janma_nakshatra'}
+                onChange={(e) => setPref('janma_nakshatra', e.target.value ? Number(e.target.value) : null)}
+              >
+                <option value="">{U.janmaNone}</option>
+                {PANCHANG_NAMES[locale].nakshatra.map((n, i) => (
+                  <option key={n} value={i + 1}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-muted">{U.janmaHint}</p>
+            </div>
+            <div>
+              <label htmlFor="nf-japa" className="label">
+                {U.japa}
+              </label>
+              <select
+                id="nf-japa"
+                className="input"
+                value={prefs.japa_reminder_hour ?? ''}
+                disabled={busy === 'japa_reminder_hour'}
+                onChange={(e) => setPref('japa_reminder_hour', e.target.value ? Number(e.target.value) : null)}
+              >
+                <option value="">{U.japaOff}</option>
+                {JAPA_HOURS.map((h) => (
+                  <option key={h} value={h}>
+                    {hourLabel(h)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+        {toggle('morning_panchangam', U.morning, U.morningHint)}
       </div>
       {saved && (
         <p className="mt-2 flex items-center gap-1 text-sm text-success" role="status">

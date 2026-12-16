@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   addDaysISO,
+  calendarDayDetail,
   DAY_MARKER_NAMES,
   daysBetweenISO,
   DEVOTIONAL_ALERTS_DEFAULT,
@@ -11,10 +12,14 @@ import {
   familyLunarLabel,
   familyObservance,
   FESTIVAL_NAMES,
+  getPanchang,
   isLocale,
   localized,
   mahalayaTithi,
   nextFamilyDate,
+  PANCHANG_NAMES,
+  REMINDER_LAT,
+  REMINDER_LNG,
   todayIST,
   validBookingDate,
   type DevotionalDay,
@@ -118,17 +123,18 @@ const whenText = (n: number, locale: Locale) => {
 // -------------------------------------------------------------------------------------
 type FamilyRow = Pick<FamilyDate, 'id' | 'user_id' | 'name' | 'kind' | 'lunar_month' | 'tithi' | 'remind_days_before'>;
 
-async function familyReminders(db: SupabaseClient, s: Sender, today: string) {
+async function familyReminders(db: SupabaseClient, s: Sender, today: string, hour: number) {
   const rows: FamilyRow[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db
       .from('family_dates')
-      .select('id, user_id, name, kind, lunar_month, tithi, remind_days_before')
+      .select('id, user_id, name, kind, lunar_month, tithi, remind_days_before, profiles!inner(reminder_hour)')
       .eq('reminders_on', true)
+      .eq('profiles.reminder_hour', hour)
       .order('id')
       .range(from, from + 999);
     if (error) throw new Error(`family_dates: ${error.message}`);
-    rows.push(...((data ?? []) as FamilyRow[]));
+    rows.push(...((data ?? []) as unknown as FamilyRow[]));
     if (!data || data.length < 1000) break;
   }
   // Many rows share a lunar date: work each one out once.
@@ -185,8 +191,8 @@ interface BookingRow {
   other_name: string | null;
 }
 
-async function bookingReminders(db: SupabaseClient, s: Sender, tomorrow: string) {
-  const { data, error } = await db.rpc('claim_booking_reminders', { p_day: tomorrow });
+async function bookingReminders(db: SupabaseClient, s: Sender, tomorrow: string, hour: number) {
+  const { data, error } = await db.rpc('claim_booking_reminders', { p_day: tomorrow, p_hour: hour });
   if (error) throw new Error(`claim_booking_reminders: ${error.message}`);
   const rows = (data ?? []) as BookingRow[];
   const people = await s.recipients(rows.map((b) => b.user_id));
@@ -216,42 +222,37 @@ async function bookingReminders(db: SupabaseClient, s: Sender, tomorrow: string)
 }
 
 // -------------------------------------------------------------------------------------
-// Tomorrow's festivals, vratams and tithis: one message per person (app + browser only)
+// Who gets what (app + browser only)
 // -------------------------------------------------------------------------------------
-interface DigestPerson {
+interface AudienceProfile {
+  preferred_language: string;
+  festival_push: boolean | null;
+  devotional_alerts: string[] | null;
+  janma_nakshatra: number | null;
+}
+interface Person {
   tokens: PushTarget[];
   locale: Locale;
-  festivals: boolean;
-  alerts: Set<string>;
+  profile: AudienceProfile;
 }
 
-/** Everyone with a push token, with their choices (defaults before the devotional_alerts migration). */
-async function digestPeople(db: SupabaseClient): Promise<Map<string, DigestPerson>> {
-  const out = new Map<string, DigestPerson>();
-  let cols = 'token, platform, user_id, profiles!inner(preferred_language, festival_push, devotional_alerts, is_blocked)';
+/** Everyone with a push token whose profile has `column` = `value`. */
+async function audience(db: SupabaseClient, column: 'reminder_hour' | 'japa_reminder_hour' | 'morning_panchangam', value: number | boolean): Promise<Map<string, Person>> {
+  const out = new Map<string, Person>();
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await db.from('push_tokens').select(cols).eq('profiles.is_blocked', false).order('token').range(from, from + 999);
-    if (error?.code === '42703' && cols.includes('devotional_alerts')) {
-      cols = cols.replace(', devotional_alerts', '');
-      from -= 1000;
-      continue;
-    }
+    const { data, error } = await db
+      .from('push_tokens')
+      .select('token, platform, user_id, profiles!inner(preferred_language, festival_push, devotional_alerts, janma_nakshatra, is_blocked)')
+      .eq('profiles.is_blocked', false)
+      .eq(`profiles.${column}`, value)
+      .order('token')
+      .range(from, from + 999);
     if (error) throw new Error(`push_tokens: ${error.message}`);
-    const rows = (data ?? []) as unknown as {
-      token: string;
-      platform: string;
-      user_id: string;
-      profiles: { preferred_language: string; festival_push: boolean | null; devotional_alerts?: string[] | null };
-    }[];
+    const rows = (data ?? []) as unknown as { token: string; platform: string; user_id: string; profiles: AudienceProfile }[];
     for (const t of rows) {
       let p = out.get(t.user_id);
       if (!p) {
-        p = {
-          tokens: [],
-          locale: loc(t.profiles.preferred_language),
-          festivals: t.profiles.festival_push !== false,
-          alerts: new Set(t.profiles.devotional_alerts ?? DEVOTIONAL_ALERTS_DEFAULT),
-        };
+        p = { tokens: [], locale: loc(t.profiles.preferred_language), profile: t.profiles };
         out.set(t.user_id, p);
       }
       p.tokens.push({ token: t.token, platform: t.platform });
@@ -261,10 +262,24 @@ async function digestPeople(db: SupabaseClient): Promise<Map<string, DigestPerso
   return out;
 }
 
+/** The users among `ids` not yet sent `kind` for `date` (claims them). */
+async function claimUsers(db: SupabaseClient, kind: string, date: string, ids: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (let i = 0; i < ids.length; i += 500) {
+    const keys = ids.slice(i, i + 500).map((id) => `${kind}:${id}:${date}`);
+    const { data } = await db.rpc('claim_notification_keys', { p_keys: keys });
+    for (const k of (data ?? []) as string[]) out.add(k.split(':')[1]);
+  }
+  return out;
+}
+
+// -------------------------------------------------------------------------------------
+// Tomorrow's festivals, vratams, tithis and janma nakshatra: one message per person
+// -------------------------------------------------------------------------------------
 /** Taddinam names whose Mahalaya Paksha shraddha falls on `day` (only looked up in Bhadrapada). */
-async function mahalayaNames(db: SupabaseClient, today: string, day: DevotionalDay): Promise<Map<string, string[]>> {
+async function mahalayaNames(db: SupabaseClient, today: string, day: DevotionalDay, users: Set<string>): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
-  if (day.adhika || (day.month !== 5 && day.month !== 6)) return out;
+  if (day.adhika || (day.month !== 5 && day.month !== 6) || !users.size) return out;
   const due = new Map<number, boolean>();
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db
@@ -276,6 +291,7 @@ async function mahalayaNames(db: SupabaseClient, today: string, day: DevotionalD
       .range(from, from + 999);
     if (error) throw new Error(`family_dates: ${error.message}`);
     for (const r of data ?? []) {
+      if (!users.has(r.user_id)) continue;
       const t = mahalayaTithi(r.tithi);
       if (!due.has(t)) due.set(t, nextFamilyDate({ kind: 'TADDINAM', lunar_month: 5, tithi: t }, today) === day.iso);
       if (due.get(t)) out.set(r.user_id, [...(out.get(r.user_id) ?? []), r.name]);
@@ -285,58 +301,128 @@ async function mahalayaNames(db: SupabaseClient, today: string, day: DevotionalD
   return out;
 }
 
-async function devotionalDigest(db: SupabaseClient, s: Sender, today: string, tomorrow: string) {
+async function devotionalDigest(db: SupabaseClient, s: Sender, today: string, tomorrow: string, hour: number) {
+  const people = await audience(db, 'reminder_hour', hour);
+  if (!people.size) return 0;
   const day = devotionalDay(tomorrow);
-  const mahalaya = await mahalayaNames(db, today, day);
-  if (!day.festivals.length && !day.markers.length && !day.shivaratri && !day.special.length && !mahalaya.size) return 0;
-  const { data: claimed } = await db.rpc('claim_notification_keys', { p_keys: [`DIGEST:${tomorrow}`] });
-  if (!(claimed as string[] | null)?.length) return 0;
-
-  const people = await digestPeople(db);
+  const mahalaya = await mahalayaNames(db, today, day, new Set(people.keys()));
   const year = Number(tomorrow.slice(0, 4));
-  let sent = 0;
+
+  const messages = new Map<string, PushMessage>();
   for (const [userId, p] of people) {
     const l = p.locale;
     const N = dictionaries[l].notify;
-    const festival = p.festivals ? day.festivals[0] : undefined;
-    const names = p.alerts.has('MAHALAYA') ? (mahalaya.get(userId) ?? []) : [];
-    const festivals = p.festivals ? day.festivals.map((f) => FESTIVAL_NAMES[f][l]) : [];
+    const alerts = new Set(p.profile.devotional_alerts ?? DEVOTIONAL_ALERTS_DEFAULT);
+    const showFestivals = p.profile.festival_push !== false;
+    const festival = showFestivals ? day.festivals[0] : undefined;
+    const festivals = showFestivals ? day.festivals.map((f) => FESTIVAL_NAMES[f][l]) : [];
+    const names = alerts.has('MAHALAYA') ? (mahalaya.get(userId) ?? []) : [];
+    const janma = p.profile.janma_nakshatra === day.nakshatra;
     const items = [
       ...festivals,
       ...names.map((name) => fmt(N.mahalayaItem, { name })),
+      ...(janma ? [fmt(N.janmaItem, { nakshatra: PANCHANG_NAMES[l].nakshatra[day.nakshatra - 1] })] : []),
       // "Vaikuntha Ekadashi" already says Ekadashi, "Mahalaya Amavasya" Amavasya
       ...day.markers
-        .filter((m) => p.alerts.has(m))
+        .filter((m) => alerts.has(m))
         .map((m) => DAY_MARKER_NAMES[m][l])
         .filter((name) => !festivals.some((f) => f.includes(name))),
-      ...(day.shivaratri && p.alerts.has('SHIVARATRI') ? [DEVOTIONAL_DAY_NAMES.SHIVARATRI[l]] : []),
-      ...(p.alerts.has('SPECIAL') ? day.special.map((x) => DEVOTIONAL_DAY_NAMES[x][l]) : []),
+      ...(day.shivaratri && alerts.has('SHIVARATRI') ? [DEVOTIONAL_DAY_NAMES.SHIVARATRI[l]] : []),
+      ...(alerts.has('SPECIAL') ? day.special.map((x) => DEVOTIONAL_DAY_NAMES[x][l]) : []),
     ];
     if (!items.length) continue;
     const panchangam = `/panchangam?date=${tomorrow}${l === 'en' ? '' : `&lang=${l}`}`;
-    await s.push(p.tokens, {
+    messages.set(userId, {
       title: fmt(N.digestTitle, { items: [...new Set(items)].join(' · ') }),
-      body: festival ? N.festivalBody : names.length ? N.mahalayaBody : N.digestBody,
+      body: festival ? N.festivalBody : names.length ? N.mahalayaBody : janma && items.length === 1 ? N.janmaBody : N.digestBody,
       url: festival ? localizedPath(festivalsPath(year, festival), l) : names.length ? '/user/family' : panchangam,
       appRoute: !festival && names.length ? '/family' : '/bhakti',
       tag: `digest-${tomorrow}`,
     });
-    sent++;
   }
-  return sent;
+  const go = await claimUsers(db, 'DIGEST', tomorrow, [...messages.keys()]);
+  for (const id of go) await s.push(people.get(id)!.tokens, messages.get(id)!);
+  return go.size;
 }
 
-/** Daily run (08:00 IST): family dates, tomorrow's bookings, and tomorrow's festivals / vratams / tithis. */
-export async function runDaily(db: SupabaseClient, origin: string): Promise<RunSummary> {
+// -------------------------------------------------------------------------------------
+// Morning Panchangam (6 AM) and japa
+// -------------------------------------------------------------------------------------
+async function morningPanchangam(db: SupabaseClient, s: Sender, today: string) {
+  const people = await audience(db, 'morning_panchangam', true);
+  if (!people.size) return 0;
+  const go = await claimUsers(db, 'PANCHANGAM', today, [...people.keys()]);
+  const day = devotionalDay(today);
+  const p = getPanchang(today, REMINDER_LAT, REMINDER_LNG);
+  const byLocale = new Map<Locale, PushMessage>();
+  for (const id of go) {
+    const person = people.get(id)!;
+    const l = person.locale;
+    if (!byLocale.has(l)) {
+      const N = dictionaries[l].notify;
+      byLocale.set(l, {
+        title: fmt(N.panchangTitle, { detail: calendarDayDetail(day, l) }),
+        body: fmt(N.panchangBody, {
+          nakshatra: PANCHANG_NAMES[l].nakshatra[day.nakshatra - 1],
+          rahu: `${formatTimeL(p.rahuKaal.start)}–${formatTimeL(p.rahuKaal.end)}`,
+          sunrise: formatTimeL(p.sunrise),
+        }),
+        url: `/panchangam${l === 'en' ? '' : `?lang=${l}`}`,
+        appRoute: '/bhakti',
+        tag: `panchangam-${today}`,
+      });
+    }
+    await s.push(person.tokens, byLocale.get(l)!);
+  }
+  return go.size;
+}
+
+async function japaReminders(db: SupabaseClient, s: Sender, today: string, hour: number) {
+  const people = await audience(db, 'japa_reminder_hour', hour);
+  if (!people.size) return 0;
+  const go = await claimUsers(db, 'JAPA', today, [...people.keys()]);
+  for (const id of go) {
+    const person = people.get(id)!;
+    const N = dictionaries[person.locale].notify;
+    await s.push(person.tokens, {
+      title: N.japaTitle,
+      body: N.japaBody,
+      url: `/japa${person.locale === 'en' ? '' : `?lang=${person.locale}`}`,
+      appRoute: '/japa',
+      tag: 'japa',
+    });
+  }
+  return go.size;
+}
+
+/** The IST hour a run belongs to, and its date: cron fires at the top of the hour, give or take. */
+export function istSlot(now = new Date()): { hour: number; today: string } {
+  // IST is UTC+5:30, so IST hours start at :30 UTC: snap to the nearest such instant.
+  const at = new Date(Math.round((now.getTime() - 1_800_000) / 3_600_000) * 3_600_000 + 1_800_000);
+  const istMinutes = (at.getUTCHours() * 60 + at.getUTCMinutes() + 330) % 1440;
+  return { hour: istMinutes / 60, today: todayIST(at) };
+}
+
+/**
+ * Hourly run (pg_cron at :30 UTC = the top of each IST hour). Whoever chose this hour gets their
+ * family dates, tomorrow's bookings and tomorrow's festivals / vratams / tithis; at 6 AM the
+ * morning Panchangam; and the japa reminders set for this hour.
+ */
+export async function runHourly(db: SupabaseClient, origin: string): Promise<RunSummary> {
   const s = new Sender(db, origin);
-  const today = todayIST();
+  const { hour, today } = istSlot();
   const tomorrow = addDaysISO(today, 1);
-  s.summary.family = await familyReminders(db, s, today);
-  s.summary.bookings = await bookingReminders(db, s, tomorrow);
-  s.summary.digest = await devotionalDigest(db, s, today, tomorrow);
-  // Keys only need to outlive their dates.
-  await db.from('notification_events').delete().lt('created_at', new Date(Date.now() - 30 * 86_400_000).toISOString());
-  await db.from('notification_log').delete().lt('created_at', new Date(Date.now() - 400 * 86_400_000).toISOString());
+  s.summary.hour = hour;
+  s.summary.family = await familyReminders(db, s, today, hour);
+  s.summary.bookings = await bookingReminders(db, s, tomorrow, hour);
+  s.summary.digest = await devotionalDigest(db, s, today, tomorrow, hour);
+  if (hour === 6) s.summary.panchangam = await morningPanchangam(db, s, today);
+  s.summary.japa = await japaReminders(db, s, today, hour);
+  if (hour === 3) {
+    // Keys only need to outlive their dates; sent events only the chat throttle (2 minutes).
+    await db.from('notification_events').delete().lt('created_at', new Date(Date.now() - 30 * 86_400_000).toISOString());
+    await db.from('notification_log').delete().lt('created_at', new Date(Date.now() - 400 * 86_400_000).toISOString());
+  }
   return s.finish();
 }
 

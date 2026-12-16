@@ -10,7 +10,7 @@ import type { RunSummary } from './jobs';
  * safe to call: runs are rate-limited (claim_notify_run, when `minGap` is given) and every message is
  * claimed (notification_log / notification_events) before it is sent, so nothing goes out twice.
  */
-export async function handleNotifyRun(job: 'daily' | 'leads' | 'events', minGap: string | null, run: (db: SupabaseClient, origin: string) => Promise<RunSummary>) {
+export async function handleNotifyRun(job: 'hourly' | 'leads' | 'events', minGap: string | null, run: (db: SupabaseClient, origin: string) => Promise<RunSummary>) {
   const db = adminClient();
   if (!db) return NextResponse.json({ ok: false, error: 'not configured' }, { status: 503 });
   if (minGap) {

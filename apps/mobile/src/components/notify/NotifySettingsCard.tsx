@@ -1,4 +1,16 @@
-import { DAY_MARKER_NAMES, DEVOTIONAL_ALERTS, DEVOTIONAL_ALERTS_DEFAULT, DEVOTIONAL_DAY_NAMES, type DayMarker, type DevotionalAlert } from '@yagnika/shared';
+import {
+  DAY_MARKER_NAMES,
+  DEVOTIONAL_ALERTS,
+  DEVOTIONAL_DAY_NAMES,
+  hourLabel,
+  JAPA_HOURS,
+  notifyPrefsOf,
+  PANCHANG_NAMES,
+  REMINDER_HOURS,
+  type DayMarker,
+  type DevotionalAlert,
+  type NotifyPrefs,
+} from '@yagnika/shared';
 import { BellOff, BellRing, Settings } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, Switch, View } from 'react-native';
@@ -6,6 +18,7 @@ import { Linking, Platform, Switch, View } from 'react-native';
 import { Text } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { Dropdown } from '@/components/ui/Dropdown';
 import { Banner, BannerText } from '@/components/ui/States';
 import { Caption, Overline } from '@/components/ui/Text';
 import { updateMyNotificationPrefs } from '@/lib/api';
@@ -16,12 +29,12 @@ import { colors } from '@/lib/theme';
 import { useAuth } from '@/providers/AuthProvider';
 import { useI18n } from '@/providers/I18nProvider';
 
-type Pref = 'reminder_emails' | 'festival_push';
+type Pref = 'reminder_emails' | 'festival_push' | 'morning_panchangam';
 
 /** Reminder emails are not switched on yet (no Brevo key); the switch returns with them. */
 const EMAIL_REMINDERS = false;
 
-/** Profile card: this phone's notifications, reminder emails, festival and vratam / tithi notifications. */
+/** Profile card: this phone's notifications, reminder time, emails, festivals, vratams / tithis and personal reminders. */
 export function NotifySettingsCard() {
   const { t, locale } = useI18n();
   const U = t.notifyUi;
@@ -36,12 +49,12 @@ export function NotifySettingsCard() {
       .catch(() => setPermission('undetermined'));
   }, []);
 
-  async function setPref(key: Pref | 'devotional_alerts', value: boolean | string[]) {
+  async function setPref<K extends keyof NotifyPrefs>(key: K, value: NotifyPrefs[K]) {
     if (!userId) return;
     setBusy(key);
     setError(null);
     try {
-      setProfile(await updateMyNotificationPrefs(userId, { [key]: value }));
+      setProfile(await updateMyNotificationPrefs(userId, { [key]: value } as Partial<NotifyPrefs>));
       haptic.tap();
     } catch (e) {
       setError(errorMessage(e));
@@ -50,7 +63,8 @@ export function NotifySettingsCard() {
     }
   }
 
-  const alerts: readonly string[] = profile?.devotional_alerts ?? DEVOTIONAL_ALERTS_DEFAULT;
+  const prefs = notifyPrefsOf(profile ?? {});
+  const alerts = prefs.devotional_alerts;
   const alertLabel = (a: DevotionalAlert) =>
     a === 'MAHALAYA' ? U.mahalaya : a === 'SPECIAL' ? U.special : a === 'SHIVARATRI' ? DEVOTIONAL_DAY_NAMES.SHIVARATRI[locale] : DAY_MARKER_NAMES[a as DayMarker][locale];
   const setAlert = (a: DevotionalAlert, on: boolean) =>
@@ -64,7 +78,7 @@ export function NotifySettingsCard() {
       </View>
       <Switch
         accessibilityLabel={label}
-        value={profile?.[key] ?? true}
+        value={prefs[key]}
         disabled={busy === key}
         onValueChange={(v) => void setPref(key, v)}
         trackColor={{ true: colors.saffron, false: colors.line }}
@@ -128,6 +142,30 @@ export function NotifySettingsCard() {
           </View>
         ))}
       </View>
+      <View className="mt-5">
+        <Text className="mb-2 font-body-semibold text-[14px] text-sandalwood">{U.personalTitle}</Text>
+        <Dropdown
+          label={U.reminderHour}
+          hint={U.reminderHourHint}
+          value={String(prefs.reminder_hour)}
+          onChange={(v) => void setPref('reminder_hour', Number(v))}
+          options={REMINDER_HOURS.map((h) => ({ value: String(h), label: hourLabel(h) }))}
+        />
+        <Dropdown
+          label={U.janma}
+          hint={U.janmaHint}
+          value={prefs.janma_nakshatra ? String(prefs.janma_nakshatra) : ''}
+          onChange={(v) => void setPref('janma_nakshatra', v ? Number(v) : null)}
+          options={[{ value: '', label: U.janmaNone }, ...PANCHANG_NAMES[locale].nakshatra.map((n, i) => ({ value: String(i + 1), label: n }))]}
+        />
+        <Dropdown
+          label={U.japa}
+          value={prefs.japa_reminder_hour ? String(prefs.japa_reminder_hour) : ''}
+          onChange={(v) => void setPref('japa_reminder_hour', v ? Number(v) : null)}
+          options={[{ value: '', label: U.japaOff }, ...JAPA_HOURS.map((h) => ({ value: String(h), label: hourLabel(h) }))]}
+        />
+      </View>
+      {row('morning_panchangam', U.morning, U.morningHint)}
       {error ? (
         <View className="mt-3">
           <Banner tone="error">

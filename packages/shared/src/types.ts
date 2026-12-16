@@ -33,6 +33,11 @@ export interface Profile {
   festival_push?: boolean;
   /** Vratam / tithi reminders chosen (DEVOTIONAL_ALERTS); absent before that migration */
   devotional_alerts?: string[];
+  /** IST hour for the daily reminders (default 8), birth star 1..27, 6 AM Panchangam, japa hour */
+  reminder_hour?: number;
+  janma_nakshatra?: number | null;
+  morning_panchangam?: boolean;
+  japa_reminder_hour?: number | null;
   blocked_at: string | null;
   created_at: string;
   updated_at: string;

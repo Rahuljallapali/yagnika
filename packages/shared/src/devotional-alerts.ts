@@ -6,6 +6,10 @@ import type { Locale } from './i18n';
 import { addDaysISO } from './time';
 import { isMasaShivaratri, teluguCalendarDays, type DayMarker, type FestivalId } from './telugu-calendar';
 
+/** Where the reminders are worked out (Hyderabad), as for family dates. */
+export const REMINDER_LAT = 17.385;
+export const REMINDER_LNG = 78.4867;
+
 export const DEVOTIONAL_ALERTS = ['EKADASHI', 'PURNIMA', 'AMAVASYA', 'PRADOSHAM', 'SANKASHTI', 'SHIVARATRI', 'MAHALAYA', 'SPECIAL'] as const;
 export type DevotionalAlert = (typeof DEVOTIONAL_ALERTS)[number];
 /** On for new accounts (matches the database default). */
@@ -28,6 +32,8 @@ export interface DevotionalDay {
   adhika: boolean;
   /** Tithi at sunrise, 1..30 */
   tithi: number;
+  /** Nakshatra at sunrise, 1..27 */
+  nakshatra: number;
   markers: DayMarker[];
   shivaratri: boolean;
   special: SpecialDay[];
@@ -36,7 +42,7 @@ export interface DevotionalDay {
 
 /** Everything a devotee may be reminded of on `iso`. */
 export function devotionalDay(iso: string): DevotionalDay {
-  const days = teluguCalendarDays(addDaysISO(iso, -1), iso);
+  const days = teluguCalendarDays(addDaysISO(iso, -1), iso, REMINDER_LAT, REMINDER_LNG);
   const d = days[days.length - 1];
   const prev = days[days.length - 2];
   const special: SpecialDay[] = [];
@@ -51,8 +57,9 @@ export function devotionalDay(iso: string): DevotionalDay {
     month: d.month,
     adhika: d.adhika,
     tithi: d.tithi,
+    nakshatra: d.nakshatra,
     markers: d.markers,
-    shivaratri: isMasaShivaratri(iso),
+    shivaratri: isMasaShivaratri(iso, REMINDER_LAT, REMINDER_LNG),
     special,
     festivals: d.festivals,
   };
@@ -63,3 +70,31 @@ export function devotionalDay(iso: string): DevotionalDay {
  * tithi of the dark fortnight; Purnima and Amavasya both fall to Mahalaya Amavasya.
  */
 export const mahalayaTithi = (tithi: number): number => (tithi === 15 || tithi === 30 ? 30 : tithi <= 14 ? tithi + 15 : tithi);
+
+/** Hours (IST) offered for the daily reminders and for the japa reminder. */
+export const REMINDER_HOURS: readonly number[] = Array.from({ length: 17 }, (_, i) => i + 5); // 5 AM .. 9 PM
+export const JAPA_HOURS: readonly number[] = Array.from({ length: 19 }, (_, i) => i + 4); // 4 AM .. 10 PM
+export const DEFAULT_REMINDER_HOUR = 8;
+/** "6:00 AM" */
+export const hourLabel = (h: number): string => `${h % 12 || 12}:00 ${h < 12 ? 'AM' : 'PM'}`;
+
+/** A person's notification choices (profiles columns), with the defaults filled in. */
+export interface NotifyPrefs {
+  reminder_emails: boolean;
+  festival_push: boolean;
+  devotional_alerts: readonly string[];
+  reminder_hour: number;
+  janma_nakshatra: number | null;
+  morning_panchangam: boolean;
+  japa_reminder_hour: number | null;
+}
+
+export const notifyPrefsOf = (p: Partial<{ [K in keyof NotifyPrefs]: NotifyPrefs[K] | null }>): NotifyPrefs => ({
+  reminder_emails: p.reminder_emails ?? true,
+  festival_push: p.festival_push ?? true,
+  devotional_alerts: p.devotional_alerts ?? DEVOTIONAL_ALERTS_DEFAULT,
+  reminder_hour: p.reminder_hour ?? DEFAULT_REMINDER_HOUR,
+  janma_nakshatra: p.janma_nakshatra ?? null,
+  morning_panchangam: p.morning_panchangam ?? false,
+  japa_reminder_hour: p.japa_reminder_hour ?? null,
+});

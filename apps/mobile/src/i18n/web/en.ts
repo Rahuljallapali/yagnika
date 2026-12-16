@@ -1324,7 +1324,7 @@ export const webEn = {
       "one": "{n} day before",
       "other": "{n} days before"
     },
-    "remindSoon": "Reminders come by app notification and browser notification, at about 8 AM on the reminder day.",
+    "remindSoon": "Reminders come by app notification and browser notification, at your reminder time (8 AM unless you change it in your profile).",
     "remindSoonCalendar": "You can also add the dates to your phone calendar.",
     "save": "Save",
     "confirmDelete": "Remove the date for {name}?",
@@ -1373,6 +1373,16 @@ export const webEn = {
     "devotionalHint": "One note the morning before, for the days you pick.",
     "mahalaya": "Mahalaya Paksha (for your Taddinam dates)",
     "special": "Special days: Kartika Mondays, Shravana Fridays, Margashira Thursdays",
+    "personalTitle": "Your reminders",
+    "reminderHour": "Reminder time",
+    "reminderHourHint": "Family dates, the day before a pooja, festivals and vratams come at this time.",
+    "janma": "Janma nakshatra",
+    "janmaHint": "A note the day before your birth star comes round each month.",
+    "janmaNone": "Not set",
+    "morning": "Morning Panchangam",
+    "morningHint": "Today's tithi, nakshatra and Rahu Kaalam at 6 AM.",
+    "japa": "Daily japa reminder",
+    "japaOff": "Off",
     "saved": "Saved"
   }
 };
