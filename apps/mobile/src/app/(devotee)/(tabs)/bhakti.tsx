@@ -1,10 +1,12 @@
 import { useLocalSearchParams } from 'expo-router';
+import { CalendarCheck, HeartHandshake } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { CalendarSection } from '@/components/bhakti/CalendarSection';
 import { JathakamSection } from '@/components/bhakti/JathakamSection';
 import { JapaLink, StotraSection } from '@/components/bhakti/StotraSection';
+import { ToolLink } from '@/components/bhakti/ToolLink';
 import { Segmented } from '@/components/ui/Card';
 import { AppHeader, Screen } from '@/components/ui/Screen';
 import { useI18n } from '@/providers/I18nProvider';
@@ -38,7 +40,13 @@ export default function BhaktiTab() {
           onChange={setSection}
         />
       </View>
-      {section === 'panchangam' ? <CalendarSection key={params.view ?? 'month'} initialMode={params.view === 'year' ? 'year' : 'month'} /> : section === 'stotras' ? (
+      {section === 'panchangam' ? (
+        <>
+          <ToolLink href="/muhurat" icon={CalendarCheck} title={t.muhuratFinder.openLink} text={t.muhuratFinder.subtitle} />
+          <ToolLink href="/matching" icon={HeartHandshake} title={t.matching.openLink} text={t.matching.subtitle} />
+          <CalendarSection key={params.view ?? 'month'} initialMode={params.view === 'year' ? 'year' : 'month'} />
+        </>
+      ) : section === 'stotras' ? (
         <>
           <JapaLink />
           <StotraSection />

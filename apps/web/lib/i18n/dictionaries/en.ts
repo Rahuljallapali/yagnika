@@ -5,6 +5,8 @@
  */
 export const en = {
   meta: {
+    muhurat: 'Muhurat finder — good days for marriage, griha pravesham and more',
+    muhuratDescription: 'Free muhurat finder: choose marriage, griha pravesham, naming, aksharabhyasam or another occasion and see the good days and times from the Telugu Panchangam.',
     matching: 'Marriage matching — 36 gunas (Jathaka porutham)',
     matchingDescription: 'Free Ashtakoota marriage matching: enter the bride and groom’s birth details to see the 36-guna score, doshas and a printable report.',
     calendar: 'Panchangam & Telugu calendar',
@@ -96,6 +98,7 @@ export const en = {
     closeMenu: 'Close menu',
   },
   footer: {
+    muhurat: 'Muhurat finder',
     matching: 'Marriage matching',
     devotees: 'Devotees',
     pandits: 'Pandits',
@@ -301,6 +304,30 @@ export const en = {
     voiceTe: 'Telugu',
     voiceSa: 'Hindi',
     voiceEn: 'English',
+  },
+  muhuratFinder: {
+    eyebrow: 'Muhurat finder',
+    title: 'Find a good muhurat',
+    subtitle: 'Choose the occasion — we list the good days and times from the Panchangam.',
+    openLink: 'Muhurat finder',
+    occasion: 'Occasion',
+    city: 'City',
+    from: 'Starting from',
+    thisMonth: 'Today',
+    janma: 'Birth star (optional)',
+    janmaHint: 'Adds tara bala for the person — days with an unfavourable tara are left out.',
+    notKnown: 'Not known',
+    find: 'Find muhurats',
+    goodDays: { one: '{n} good day', other: '{n} good days' },
+    range: '{from} to {to}',
+    none: 'No good days in this period. Try the following months or another city.',
+    showMore: 'Show 3 more months',
+    abhijit: 'Abhijit muhurat',
+    night: 'Night',
+    nextMorning: 'next morning',
+    book: 'Book a Pandit for this day',
+    timesFor: 'Times are for {city}, in IST.',
+    rulesNote: 'Days are chosen by tithi, nakshatra, weekday, month, yoga and karana, leaving out Rahu kalam, Yamaganda and Gulika. Lagna, Guru and Shukra moudhyami and eclipses are not checked — please confirm the final muhurat with a Pandit.',
   },
   matching: {
     eyebrow: 'Marriage matching',

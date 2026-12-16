@@ -15,6 +15,7 @@ export * from './japa';
 export * from './priest-gallery';
 export * from './porutham';
 export * from './birth-report';
+export * from './muhurat-finder';
 export * from './pricing';
 export * from './booking';
 export * from './contact';

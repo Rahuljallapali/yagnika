@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { BookOpenText, Sparkles } from 'lucide-react';
+import { BookOpenText, CalendarCheck, HeartHandshake, Sparkles } from 'lucide-react';
 import { localized } from '@yagnika/shared';
 import { getActivePoojas } from '@/lib/data';
 import { defaultLocation } from '@/lib/location';
@@ -30,6 +30,12 @@ export default async function PanchangamPage({ searchParams }: { searchParams: P
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <SectionHeading as="h1" eyebrow={t.calendar.eyebrow} title={t.calendar.title} subtitle={t.calendar.subtitle} />
       <div className="mt-4 flex flex-wrap gap-2">
+        <Link href="/panchangam/muhurat" className="btn-outline btn-sm">
+          <CalendarCheck className="h-4 w-4" aria-hidden /> {t.muhuratFinder.openLink}
+        </Link>
+        <Link href="/panchangam/matching" className="btn-outline btn-sm">
+          <HeartHandshake className="h-4 w-4" aria-hidden /> {t.matching.openLink}
+        </Link>
         <Link href="/panchangam/jathakam" className="btn-outline btn-sm">
           <Sparkles className="h-4 w-4" aria-hidden /> {t.nav.jathakam}
         </Link>

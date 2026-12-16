@@ -151,14 +151,14 @@ export function lahiriAyanamsa(jd: number): number {
 export const elongation = (jd: number) => norm360(moonLongitude(jd) - sunLongitude(jd));
 /** Tithi in force at an instant, 0..29 (0 = Shukla Pratipada, 14 = Purnima, 29 = Amavasya). */
 export const tithiIndexAt = (jd: number) => Math.floor(elongation(jd) / 12); // 0..29
-const karanaIndexAt = (jd: number) => Math.floor(elongation(jd) / 6); // 0..59
+export const karanaIndexAt = (jd: number) => Math.floor(elongation(jd) / 6); // 0..59
 /** Nakshatra of the Moon at an instant, 0..26. */
 export const nakshatraIndexAt = (jd: number) => Math.floor(norm360(moonLongitude(jd) - lahiriAyanamsa(jd)) / (360 / 27));
 /** Sidereal (Lahiri) rashi of the Sun at an instant, 0 = Mesha .. 11 = Meena. */
 export const sunRashiIndexAt = (jd: number) => Math.floor(norm360(sunLongitude(jd) - lahiriAyanamsa(jd)) / 30);
 /** Sidereal (Lahiri) rashi of the Moon at an instant, 0 = Mesha .. 11 = Meena. */
 export const moonRashiIndexAt = (jd: number) => Math.floor(norm360(moonLongitude(jd) - lahiriAyanamsa(jd)) / 30);
-const yogaIndexAt = (jd: number) => {
+export const yogaIndexAt = (jd: number) => {
   const ay = lahiriAyanamsa(jd);
   return Math.floor(norm360(sunLongitude(jd) - ay + moonLongitude(jd) - ay) / (360 / 27));
 };
