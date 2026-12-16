@@ -10,14 +10,18 @@ import {
   calendarDayDetail,
   calendarInfoDays,
   calendarTithiName,
+  daySymbols,
+  MARKER_SYMBOL,
   monthGrid,
   samvatsaraHeading,
   teluguCalendarDays,
   todayIST,
   type CalendarDay,
   type CalendarInfo,
+  type CalendarSymbol,
 } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
+import { SymbolIcon, Thoranam } from './CalendarSymbol';
 import { dayShortL, formatDateL, monthLongL } from '@/lib/i18n/format';
 import { cn } from '@/lib/utils';
 
@@ -36,6 +40,9 @@ function yearDays(year: number, lat: number, lng: number): CalendarDay[] {
   }
   return days;
 }
+
+/** The symbol shown on each "Show" choice (none for "Every day"). */
+const INFO_SYMBOL: Partial<Record<CalendarInfo, CalendarSymbol>> = { FESTIVALS: 'DIYA', ...MARKER_SYMBOL };
 
 const monthOf = (iso: string) => Number(iso.slice(5, 7)) - 1;
 const weekdayOf = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
@@ -135,6 +142,7 @@ export function YearPanchangam({
           <div className="flex flex-wrap gap-1.5">
             {CALENDAR_INFO.filter((k) => k !== 'ALL' || period !== 'year').map((k) => (
               <button key={k} type="button" className="chip" aria-pressed={effectiveInfo === k} onClick={() => setInfo(k)}>
+                {INFO_SYMBOL[k] && <SymbolIcon symbol={INFO_SYMBOL[k]} size={18} />}
                 {infoLabel(k)}
               </button>
             ))}
@@ -152,7 +160,10 @@ export function YearPanchangam({
             matches={effectiveInfo === 'ALL' ? null : matches}
             dayHref={dayHref}
             title={periodLabel}
-            legend={{ festival: c.legendFestival, purnima: c.legendPurnima, amavasya: c.legendAmavasya, ekadashi: c.legendEkadashi }}
+            legend={(['FESTIVALS', 'PURNIMA', 'AMAVASYA', 'EKADASHI', 'PRADOSHAM', 'SANKASHTI'] as const).map((k) => ({
+              symbol: INFO_SYMBOL[k] as CalendarSymbol,
+              label: k === 'FESTIVALS' ? c.legendFestival : infoLabel(k),
+            }))}
           />
         )}
 
@@ -181,6 +192,12 @@ export function YearPanchangam({
                         <span className={cn('block text-[11px] font-semibold', weekdayOf(d.iso) === 0 ? 'text-danger' : 'text-gold-deep')}>
                           {dayShortL(weekdayOf(d.iso), locale)}
                         </span>
+                      </span>
+                      <span className="flex w-7 shrink-0 justify-center pt-1">
+                        {(() => {
+                          const sym = effectiveInfo === 'FESTIVALS' || effectiveInfo === 'ALL' ? daySymbols(d, 1)[0] : INFO_SYMBOL[effectiveInfo];
+                          return sym ? <SymbolIcon symbol={sym} size={26} /> : null;
+                        })()}
                       </span>
                       <span className="min-w-0">
                         <span className={cn('block font-semibold group-hover:text-saffron', d.iso < today ? 'text-muted' : 'text-vermilion')}>{title}</span>
@@ -299,7 +316,8 @@ function MonthPicker({
   );
 }
 
-/** One month: date, tithi and festival in each cell; the chosen kind of day is highlighted. */
+/** One month, drawn like a traditional Telugu calendar: a thoranam on top, and in every day the date,
+ *  tithi, festival and its symbol (full moon, namam, diya, kite …). The chosen kind of day is ringed. */
 function MonthGrid({
   year,
   month0,
@@ -317,82 +335,77 @@ function MonthGrid({
   matches: Set<string> | null;
   dayHref: (iso: string) => string;
   title: string;
-  legend: { festival: string; purnima: string; amavasya: string; ekadashi: string };
+  legend: { symbol: CalendarSymbol; label: string }[];
 }) {
   const { locale } = useI18n();
   const weeks = monthGrid(year, month0 + 1);
   return (
-    <div className="card p-3 sm:p-4">
-      <p className="mb-2 font-heading text-lg font-bold text-sandalwood">{title}</p>
-      <div className="grid grid-cols-7 text-center text-xs font-semibold text-gold-deep">
-        {[0, 1, 2, 3, 4, 5, 6].map((d) => (
-          <span key={d} className={cn(d === 0 && 'text-danger')}>
-            {dayShortL(d, locale)}
-          </span>
-        ))}
-      </div>
-      <div className="mt-1 grid grid-cols-7 gap-1">
-        {weeks.flat().map((iso, i) => {
-          if (!iso) return <span key={`e${i}`} />;
-          const d = byIso.get(iso);
-          const isFest = !!d?.festivals.length;
-          const purnima = d?.markers.includes('PURNIMA');
-          const amavasya = d?.markers.includes('AMAVASYA');
-          const ekadashi = d?.markers.includes('EKADASHI');
-          const hit = matches?.has(iso);
-          const festName = d ? d.festivals.map((f) => FESTIVAL_NAMES[f][locale]).join(', ') : '';
-          const label = d ? [formatDateL(`${iso}T12:00:00+05:30`, locale), calendarTithiName(d, locale), festName].filter(Boolean).join(' · ') : iso;
-          return (
-            <Link
-              key={iso}
-              href={dayHref(iso)}
-              prefetch={false}
-              title={label}
-              aria-label={label}
-              className={cn(
-                'flex min-h-16 flex-col items-center rounded-lg border px-0.5 py-1 text-center transition hover:border-saffron sm:min-h-20',
-                hit ? 'border-saffron bg-saffron/10' : 'border-line/70 bg-white',
-                matches && !hit && 'opacity-60',
-              )}
-            >
-              <span
+    <div className="card overflow-hidden">
+      <Thoranam />
+      <div className="p-3 pt-1 sm:p-4 sm:pt-2">
+        <p className="mb-2 text-center font-heading text-xl font-bold text-vermilion">{title}</p>
+        <div className="grid grid-cols-7 overflow-hidden rounded-t-lg bg-sandalwood text-center text-xs font-bold text-sand">
+          {[0, 1, 2, 3, 4, 5, 6].map((d) => (
+            <span key={d} className={cn('py-1.5', d === 0 && 'bg-vermilion text-white')}>
+              {dayShortL(d, locale)}
+            </span>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-px border border-t-0 border-gold/50 bg-gold/40">
+          {weeks.flat().map((iso, i) => {
+            if (!iso) return <span key={`e${i}`} className="bg-parchment/60" />;
+            const d = byIso.get(iso);
+            const isFest = !!d?.festivals.length;
+            const purnima = !!d?.markers.includes('PURNIMA');
+            const amavasya = !!d?.markers.includes('AMAVASYA');
+            const symbols = d ? daySymbols(d, 2) : [];
+            const hit = matches?.has(iso);
+            const sunday = weekdayOf(iso) === 0;
+            const festName = d ? d.festivals.map((f) => FESTIVAL_NAMES[f][locale]).join(', ') : '';
+            const label = d ? [formatDateL(`${iso}T12:00:00+05:30`, locale), calendarTithiName(d, locale), festName].filter(Boolean).join(' · ') : iso;
+            return (
+              <Link
+                key={iso}
+                href={dayHref(iso)}
+                prefetch={false}
+                title={label}
+                aria-label={label}
                 className={cn(
-                  'flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold',
-                  isFest
-                    ? 'bg-linear-to-br from-gold to-saffron text-white'
-                    : amavasya
-                      ? 'bg-sandalwood text-sand'
-                      : purnima
-                        ? 'border-2 border-gold bg-white text-sandalwood'
-                        : weekdayOf(iso) === 0
-                          ? 'text-danger'
-                          : 'text-ink',
-                  iso === today && 'ring-2 ring-vermilion ring-offset-1',
+                  'relative flex min-h-[4.5rem] flex-col p-1 transition hover:z-10 hover:shadow-[inset_0_0_0_2px_var(--color-saffron)] sm:min-h-24 sm:p-1.5',
+                  amavasya ? 'bg-stone-200' : purnima ? 'bg-amber-100' : isFest ? 'bg-orange-50' : 'bg-white',
+                  hit && 'z-10 shadow-[inset_0_0_0_2px_var(--color-saffron)]',
                 )}
               >
-                {Number(iso.slice(8))}
-              </span>
-              {d && <span className="mt-0.5 line-clamp-1 text-[10px] leading-tight text-sandalwood-soft">{calendarTithiName(d, locale)}</span>}
-              {isFest && <span className="line-clamp-2 text-[10px] leading-tight font-semibold text-vermilion">{festName}</span>}
-              {ekadashi && !isFest && <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-vermilion" aria-hidden />}
-            </Link>
-          );
-        })}
+                <span className="flex items-start justify-between gap-0.5">
+                  <span
+                    className={cn(
+                      'font-heading text-base leading-none font-bold sm:text-xl',
+                      sunday || isFest ? 'text-vermilion' : 'text-sandalwood',
+                      iso === today && 'rounded-md bg-vermilion px-1 py-0.5 text-white',
+                    )}
+                  >
+                    {Number(iso.slice(8))}
+                  </span>
+                  <span className="flex -space-x-1">
+                    {symbols.map((s, k) => (
+                      <SymbolIcon key={s} symbol={s} size={20} className={cn('sm:h-6 sm:w-6', k > 0 && 'hidden sm:block')} />
+                    ))}
+                  </span>
+                </span>
+                {d && <span className="mt-auto line-clamp-1 text-[10px] leading-tight text-sandalwood-soft sm:text-[11px]">{calendarTithiName(d, locale)}</span>}
+                {isFest && <span className="line-clamp-2 text-[10px] leading-tight font-bold text-vermilion sm:text-[11px]">{festName}</span>}
+              </Link>
+            );
+          })}
+        </div>
+        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-sandalwood-soft" aria-label="Legend">
+          {legend.map((l) => (
+            <li key={l.symbol} className="inline-flex items-center gap-1.5">
+              <SymbolIcon symbol={l.symbol} size={18} /> {l.label}
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-sandalwood-soft" aria-label="Legend">
-        <li className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-linear-to-br from-gold to-saffron" aria-hidden /> {legend.festival}
-        </li>
-        <li className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full border-2 border-gold bg-white" aria-hidden /> {legend.purnima}
-        </li>
-        <li className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-sandalwood" aria-hidden /> {legend.amavasya}
-        </li>
-        <li className="inline-flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-vermilion" aria-hidden /> {legend.ekadashi}
-        </li>
-      </ul>
     </div>
   );
 }

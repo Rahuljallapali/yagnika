@@ -4,6 +4,8 @@ import {
   calendarInfoDays,
   calendarTithiName,
   DAY_MARKER_NAMES,
+  daySymbols,
+  MARKER_SYMBOL,
   FESTIVAL_NAMES,
   monthGrid,
   samvatsaraHeading,
@@ -11,6 +13,7 @@ import {
   todayIST,
   type CalendarDay,
   type CalendarInfo,
+  type CalendarSymbol,
 } from '@yagnika/shared';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
@@ -24,7 +27,12 @@ import { haptic } from '@/lib/haptics';
 import { colors } from '@/lib/theme';
 import { useI18n } from '@/providers/I18nProvider';
 
+import { SymbolIcon, Thoranam } from './CalendarSymbol';
+
 type Period = number | 'year'; // month index 0..11, or the whole year
+
+/** The symbol shown on each "Show" choice (none for "Every day"). */
+const INFO_SYMBOL: Partial<Record<CalendarInfo, CalendarSymbol>> = { FESTIVALS: 'DIYA', ...MARKER_SYMBOL };
 
 const cache = new Map<string, CalendarDay[]>();
 /** A year takes ~80 ms to compute; keep the last few so switching back is instant. */
@@ -177,12 +185,30 @@ export function YearView({
       <Text className="mb-1.5 font-body-semibold text-[13px] text-sandalwood">{c.show}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-2" contentContainerStyle={{ paddingRight: 8 }}>
         {CALENDAR_INFO.filter((k) => k !== 'ALL' || period !== 'year').map((k) => (
-          <Chip key={k} label={infoLabel(k)} selected={effectiveInfo === k} onPress={() => setInfo(k)} />
+          <Chip
+            key={k}
+            label={infoLabel(k)}
+            icon={INFO_SYMBOL[k] ? <SymbolIcon symbol={INFO_SYMBOL[k]} size={16} /> : undefined}
+            selected={effectiveInfo === k}
+            onPress={() => setInfo(k)}
+          />
         ))}
       </ScrollView>
 
       {period !== 'year' ? (
-        <MonthGrid year={year} month0={period} byIso={byIso} today={today} matches={effectiveInfo === 'ALL' ? null : matches} onPickDay={onPickDay} />
+        <MonthGrid
+          year={year}
+          month0={period}
+          byIso={byIso}
+          today={today}
+          matches={effectiveInfo === 'ALL' ? null : matches}
+          onPickDay={onPickDay}
+          title={periodLabel}
+          legend={(['FESTIVALS', 'PURNIMA', 'AMAVASYA', 'EKADASHI', 'PRADOSHAM', 'SANKASHTI'] as const).map((k) => ({
+            symbol: INFO_SYMBOL[k] as CalendarSymbol,
+            label: k === 'FESTIVALS' ? c.legendFestival : infoLabel(k),
+          }))}
+        />
       ) : null}
 
       <Card tone="sand">
@@ -219,6 +245,12 @@ export function YearView({
                     {dayShortL(wd, locale)}
                   </Text>
                 </View>
+                <View className="w-8 items-center pt-1">
+                  {(() => {
+                    const sym = effectiveInfo === 'FESTIVALS' || effectiveInfo === 'ALL' ? daySymbols(d, 1)[0] : INFO_SYMBOL[effectiveInfo];
+                    return sym ? <SymbolIcon symbol={sym} size={24} /> : null;
+                  })()}
+                </View>
                 <View className="flex-1 pl-2">
                   <Text className="font-body-bold text-[14px]" style={{ color: d.iso < today ? colors.muted : colors.vermilion }}>
                     {title}
@@ -237,7 +269,8 @@ export function YearView({
   );
 }
 
-/** One month: date and tithi per cell; the chosen kind of day is highlighted. */
+/** One month, drawn like a traditional Telugu calendar: a thoranam on top, and in every day the date,
+ *  tithi and its symbol (full moon, namam, diya, kite …). The chosen kind of day is outlined. */
 function MonthGrid({
   year,
   month0,
@@ -245,6 +278,8 @@ function MonthGrid({
   today,
   matches,
   onPickDay,
+  title,
+  legend,
 }: {
   year: number;
   month0: number;
@@ -252,82 +287,75 @@ function MonthGrid({
   today: string;
   matches: Set<string> | null;
   onPickDay: (iso: string) => void;
+  title: string;
+  legend: { symbol: CalendarSymbol; label: string }[];
 }) {
-  const { t, locale } = useI18n();
-  const c = t.calendar;
+  const { locale } = useI18n();
   const weeks = monthGrid(year, month0 + 1);
   return (
-    <View className="mb-3 rounded-2xl border border-line bg-white p-2">
-      <View className="mb-1 flex-row">
+    <View className="mb-3 overflow-hidden rounded-2xl border border-gold/60 bg-white">
+      <Thoranam />
+      <Text className="mb-1.5 text-center font-heading text-lg text-vermilion">{title}</Text>
+      <View className="mx-2 flex-row overflow-hidden rounded-t-lg bg-sandalwood">
         {[0, 1, 2, 3, 4, 5, 6].map((d) => (
-          <Text key={d} className="flex-1 text-center font-body-semibold text-[11px]" style={{ color: d === 0 ? colors.danger : colors.goldDeep }}>
+          <Text
+            key={d}
+            className="flex-1 py-1 text-center font-body-bold text-[11px]"
+            style={{ color: d === 0 ? colors.white : colors.sand, backgroundColor: d === 0 ? colors.vermilion : 'transparent' }}>
             {dayShortL(d, locale)}
           </Text>
         ))}
       </View>
-      {weeks.map((week, w) => (
-        <View key={w} className="flex-row">
-          {week.map((iso, i) => {
-            if (!iso) return <View key={i} className="m-[1px] flex-1" style={{ height: 52 }} />;
-            const d = byIso.get(iso);
-            const fest = !!d?.festivals.length;
-            const purnima = !!d?.markers.includes('PURNIMA');
-            const amavasya = !!d?.markers.includes('AMAVASYA');
-            const ekadashi = !!d?.markers.includes('EKADASHI');
-            const hit = !!matches?.has(iso);
-            const bg = fest ? colors.saffron : amavasya ? colors.sandalwood : colors.white;
-            const fg = fest || amavasya ? colors.white : i === 0 ? colors.danger : colors.ink;
-            const tithi = d ? calendarTithiName(d, locale) : '';
-            return (
-              <Pressable
-                key={iso}
-                accessibilityRole="button"
-                accessibilityLabel={[iso, tithi, d && fest ? d.festivals.map((f) => FESTIVAL_NAMES[f][locale]).join(', ') : ''].filter(Boolean).join(', ')}
-                onPress={() => {
-                  haptic.tap();
-                  onPickDay(iso);
-                }}
-                className="m-[1px] flex-1 items-center rounded-lg pt-1"
-                style={{ height: 52, backgroundColor: hit ? `${colors.saffron}1F` : 'transparent', opacity: matches && !hit ? 0.55 : 1 }}>
-                <View
-                  style={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: 13,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: bg,
-                    borderWidth: iso === today ? 2 : purnima && !fest ? 2 : 0,
-                    borderColor: iso === today ? colors.vermilion : colors.gold,
-                  }}>
-                  <Text className="font-body-bold text-[12px]" style={{ color: fg }}>
-                    {Number(iso.slice(8))}
+      <View className="mx-2 border-l border-gold/50">
+        {weeks.map((week, w) => (
+          <View key={w} className="flex-row">
+            {week.map((iso, i) => {
+              if (!iso) return <View key={i} className="flex-1 border-r border-b border-gold/50 bg-parchment" style={{ height: 58 }} />;
+              const d = byIso.get(iso);
+              const fest = !!d?.festivals.length;
+              const purnima = !!d?.markers.includes('PURNIMA');
+              const amavasya = !!d?.markers.includes('AMAVASYA');
+              const symbols = d ? daySymbols(d, 1) : [];
+              const hit = !!matches?.has(iso);
+              const bg = amavasya ? '#E7E5E4' : purnima ? '#FEF3C7' : fest ? '#FFF7ED' : colors.white;
+              const tithi = d ? calendarTithiName(d, locale) : '';
+              const festName = d && fest ? d.festivals.map((f) => FESTIVAL_NAMES[f][locale]).join(', ') : '';
+              return (
+                <Pressable
+                  key={iso}
+                  accessibilityRole="button"
+                  accessibilityLabel={[iso, tithi, festName].filter(Boolean).join(', ')}
+                  onPress={() => {
+                    haptic.tap();
+                    onPickDay(iso);
+                  }}
+                  className="flex-1 justify-between border-r border-b border-gold/50 px-[3px] pt-[3px] pb-[2px] active:opacity-70"
+                  style={{ height: 58, backgroundColor: bg, borderWidth: hit ? 2 : undefined, borderColor: hit ? colors.saffron : undefined }}>
+                  <View className="flex-row items-start justify-between">
+                    <View style={iso === today ? { backgroundColor: colors.vermilion, borderRadius: 5, paddingHorizontal: 3 } : undefined}>
+                      <Text className="font-heading text-[15px]" style={{ color: iso === today ? colors.white : i === 0 || fest ? colors.vermilion : colors.sandalwood }}>
+                        {Number(iso.slice(8))}
+                      </Text>
+                    </View>
+                    {symbols[0] ? <SymbolIcon symbol={symbols[0]} size={17} /> : null}
+                  </View>
+                  <Text numberOfLines={1} className="font-body text-[8.5px]" style={{ color: fest ? colors.vermilion : colors.sandalwoodSoft }}>
+                    {fest ? festName : tithi}
                   </Text>
-                </View>
-                <Text numberOfLines={1} className="font-body text-[8.5px] text-sandalwood-soft">
-                  {tithi}
-                </Text>
-                {ekadashi ? <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: colors.vermilion }} /> : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
-      <View className="mt-2 flex-row flex-wrap justify-center gap-x-4 gap-y-1">
-        <Legend swatch={{ backgroundColor: colors.saffron }} label={c.legendFestival} />
-        <Legend swatch={{ backgroundColor: colors.white, borderWidth: 2, borderColor: colors.gold }} label={c.legendPurnima} />
-        <Legend swatch={{ backgroundColor: colors.sandalwood }} label={c.legendAmavasya} />
-        <Legend swatch={{ backgroundColor: colors.vermilion, width: 6, height: 6 }} label={c.legendEkadashi} />
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
       </View>
-    </View>
-  );
-}
-
-function Legend({ swatch, label }: { swatch: object; label: string }) {
-  return (
-    <View className="flex-row items-center gap-1.5">
-      <View style={[{ width: 11, height: 11, borderRadius: 6 }, swatch]} />
-      <Text className="font-body text-[11px] text-sandalwood-soft">{label}</Text>
+      <View className="flex-row flex-wrap justify-center gap-x-3 gap-y-1.5 px-2 py-3">
+        {legend.map((l) => (
+          <View key={l.symbol} className="flex-row items-center gap-1">
+            <SymbolIcon symbol={l.symbol} size={16} />
+            <Text className="font-body text-[11px] text-sandalwood-soft">{l.label}</Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }

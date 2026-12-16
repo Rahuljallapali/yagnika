@@ -66,11 +66,14 @@ export function Chip({
   selected,
   onPress,
   className,
+  icon,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   className?: string;
+  /** Optional small picture before the label. */
+  icon?: ReactNode;
 }) {
   return (
     <Pressable
@@ -81,10 +84,11 @@ export function Chip({
         onPress();
       }}
       className={cn(
-        'mr-2 mb-2 rounded-full border px-3.5 py-2',
+        'mr-2 mb-2 flex-row items-center gap-1.5 rounded-full border px-3.5 py-2',
         selected ? 'border-saffron bg-saffron' : 'border-line bg-white',
         className,
       )}>
+      {icon}
       <Text className={cn('font-body-semibold text-[13px]', selected ? 'text-white' : 'text-sandalwood')}>{label}</Text>
     </Pressable>
   );
