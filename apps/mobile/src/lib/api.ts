@@ -12,6 +12,8 @@ import type {
   BookingStatus,
   CancellationPreview,
   CartLineInput,
+  FamilyDate,
+  FamilyDateInput,
   Lead,
   Locale,
   Message,
@@ -276,6 +278,21 @@ export async function setDefaultAddress(userId: string, id: string): Promise<voi
 
 export async function deleteAddress(id: string): Promise<void> {
   unwrap(await supabase.from('addresses').delete().eq('id', id));
+}
+
+// ------------------------------------------------------------------------------------------
+// Family dates (birthdays, Taddinam… by tithi)
+// ------------------------------------------------------------------------------------------
+export async function fetchFamilyDates(): Promise<FamilyDate[]> {
+  return unwrap<FamilyDate[]>(await supabase.from('family_dates').select('*').order('created_at'));
+}
+
+export async function saveFamilyDate(id: string | null, input: FamilyDateInput): Promise<void> {
+  unwrap(id ? await supabase.from('family_dates').update(input).eq('id', id) : await supabase.from('family_dates').insert(input));
+}
+
+export async function deleteFamilyDate(id: string): Promise<void> {
+  unwrap(await supabase.from('family_dates').delete().eq('id', id));
 }
 
 // ------------------------------------------------------------------------------------------

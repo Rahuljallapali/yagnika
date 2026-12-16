@@ -400,6 +400,59 @@ function calendarDayLite(iso: string, lat: number, lng: number, monthAt: (jd: nu
   return { tithi: tithiIndexAt(jd) + 1, month: m.index, adhika: m.adhika };
 }
 
+/** When a yearly lunar date is kept: by the tithi at sunrise, or at aparahna (for shraddha). */
+export type LunarObservance = Extract<Observance, 'sunrise' | 'aparahna'>;
+
+/**
+ * The first civil date on or after `fromIso` that keeps tithi `tithi` (1..30) of lunar month
+ * `month` (0 = Chaitra, the nija month in an adhika year) — the same rule the festivals use:
+ * the first day the tithi touches the observance time, or the day a kshaya tithi begins.
+ * Null if none within `maxDays`.
+ */
+export function nextLunarDate(month: number, tithi: number, when: LunarObservance, fromIso: string, lat = DEFAULT_LAT, lng = DEFAULT_LNG, maxDays = 420): string | null {
+  const t = tithi - 1;
+  const months: LunarMonth[] = [];
+  const monthAt = (jd: number) => {
+    const hit = months.find((m) => jd >= m.startJd && jd < m.endJd);
+    if (hit) return hit;
+    const m = lunarMonthAt(jd);
+    months.push(m);
+    return m;
+  };
+  const rightMonth = (jd: number) => {
+    const m = monthAt(jd);
+    return !m.adhika && m.index === month;
+  };
+  // Only days whose tithi is within one of the target need the (slower) lunar-month check.
+  const near = (jd: number) => {
+    const d = (tithiIndexAt(jd) - t + 30) % 30;
+    return d <= 1 || d === 29;
+  };
+  // Read the month while the tithi itself is in force: Amavasya ends a month and Pratipada starts one.
+  const hit = (w: [number, number]) => near(w[0]) && tithiInWindow(w, t) && rightMonth(tithiIndexAt(w[0]) === t || t === 29 ? w[0] : w[1]);
+
+  let prevHit = hit(observanceWindow(addDaysISO(fromIso, -1), lat, lng, when));
+  for (let i = 0; i < maxDays; i++) {
+    const iso = addDaysISO(fromIso, i);
+    const w = observanceWindow(iso, lat, lng, when);
+    const h = hit(w);
+    if (h && !prevHit) return iso;
+    if (!h && !prevHit && near(w[0]) && tithiIndexAt(w[0]) === (t + 29) % 30) {
+      // Kshaya: the tithi starts after today's observance and is over before tomorrow's.
+      const b = observanceJd(addDaysISO(iso, 1), lat, lng, when);
+      if (tithiIndexAt(b) === (t + 1) % 30 && rightMonth(t === 0 ? b : w[0])) return iso;
+    }
+    prevHit = h;
+  }
+  return null;
+}
+
+/** Lunar month (0 = Chaitra), adhika flag and tithi (1..30) at a moment. */
+export function lunarDateAt(jd: number): { month: number; adhika: boolean; tithi: number } {
+  const m = lunarMonthAt(jd);
+  return { month: m.index, adhika: m.adhika, tithi: tithiIndexAt(jd) + 1 };
+}
+
 /** Lunar month + samvatsara headings covering a set of days, e.g. for a Gregorian month view. */
 export function monthHeadings(days: CalendarDay[], locale: Locale): { samvatsara: string[]; masams: string[] } {
   const samv = [...new Set(days.map((d) => d.samvatsara))].map((i) => samvatsaraHeading(i, locale));

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, ChevronRight, Package } from 'lucide-react';
-import { formatINR, isActiveBooking, localized, todayIST, type SamagriOrder, type Translations } from '@yagnika/shared';
+import { formatINR, isActiveBooking, localized, todayIST, type FamilyDate, type SamagriOrder, type Translations } from '@yagnika/shared';
 import { getI18n } from '@/lib/i18n/server';
 import { formatDateTimeL } from '@/lib/i18n/format';
 import { requireRole } from '@/lib/auth';
@@ -14,6 +14,7 @@ import { BookingListItem, type BookingWithPooja } from '@/components/booking/Boo
 import { EmptyState } from '@/components/ui/Feedback';
 import { LiveBookingsRefresher } from '@/components/booking/LiveBookingsRefresher';
 import { OrderStatusBadge } from '@/components/samagri/OrderParts';
+import { FamilyDatesCard } from '@/components/family/FamilyDatesCard';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -23,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function UserDashboard() {
   const { supabase, user, profile } = await requireRole(['USER', 'ADMIN'], '/user');
   const { locale, t, fmt } = await getI18n();
-  const [{ data, error }, poojas, loc, { data: orderRows }] = await Promise.all([
+  const [{ data, error }, poojas, loc, { data: orderRows }, family] = await Promise.all([
     supabase.from('bookings').select(`*, ${POOJA_REF_EMBED}`).eq('user_id', user.id).order('scheduled_start', { ascending: false }).limit(100),
     getActivePoojas(),
     defaultLocation(t.panchang.newDelhi),
@@ -35,6 +36,8 @@ export default async function UserDashboard() {
       .in('status', ['PENDING_PAYMENT', 'PLACED', 'PACKED', 'OUT_FOR_DELIVERY'])
       .order('created_at', { ascending: false })
       .limit(5),
+    // Missing until the family_dates migration has run — the card is then simply left out.
+    supabase.from('family_dates').select('id, name, kind, lunar_month, tithi').eq('user_id', user.id).limit(50),
   ]);
   const openOrders = (orderRows ?? []) as (SamagriOrder & { poojas: { name: string; translations?: Translations | null } | null })[];
   if (error) throw new Error(`Could not load your bookings: ${error.message}`);
@@ -132,6 +135,7 @@ export default async function UserDashboard() {
               </ul>
             )}
           </section>
+          {!family.error && <FamilyDatesCard rows={(family.data ?? []) as Pick<FamilyDate, 'id' | 'name' | 'kind' | 'lunar_month' | 'tithi'>[]} locale={locale} F={t.family} />}
           <PanchangWidget compact isoDate={todayIST()} initialLocation={loc} poojas={poojas.map((p) => ({ slug: p.slug, name: localized(p, 'name', locale) }))} />
         </div>
       </div>

@@ -16,14 +16,15 @@ import {
   type MuhuratOccasion,
 } from '@yagnika/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarCheck, Check, ChevronDown, Info, Moon, Search, Sun } from 'lucide-react-native';
+import { CalendarCheck, ChevronDown, Info, Moon, Search, Sun } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Text } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Card, Chip } from '@/components/ui/Card';
 import { AppHeader, Screen } from '@/components/ui/Screen';
+import { Dropdown } from '@/components/ui/Dropdown';
 import { Caption, Label, Overline } from '@/components/ui/Text';
 import { formatDayLongL, monthNameL } from '@/i18n/format';
 import { haptic } from '@/lib/haptics';
@@ -175,47 +176,5 @@ export default function MuhuratScreen() {
         <Caption className="flex-1">{F.rulesNote}</Caption>
       </View>
     </Screen>
-  );
-}
-
-function Dropdown({ label, value, onChange, options, hint }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; hint?: string }) {
-  const [open, setOpen] = useState(false);
-  const current = options.find((o) => o.value === value)?.label ?? '';
-  return (
-    <View className="mb-4">
-      <Label className="mb-1.5 text-[13px]">{label}</Label>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label}: ${current}`}
-        accessibilityState={{ expanded: open }}
-        onPress={() => {
-          haptic.tap();
-          setOpen((o) => !o);
-        }}
-        className="flex-row items-center rounded-xl border border-line bg-white px-3.5 py-3">
-        <Text className="flex-1 font-body-semibold text-[15px] text-sandalwood">{current}</Text>
-        <ChevronDown size={18} color={colors.sandalwood} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
-      </Pressable>
-      {open ? (
-        <ScrollView nestedScrollEnabled className="mt-1 max-h-72 rounded-xl border border-line bg-white">
-          {options.map((o) => (
-            <Pressable
-              key={o.value}
-              accessibilityRole="button"
-              accessibilityState={{ selected: o.value === value }}
-              onPress={() => {
-                haptic.tap();
-                onChange(o.value);
-                setOpen(false);
-              }}
-              className="flex-row items-center border-b border-line/60 px-3.5 py-2.5 active:bg-sand">
-              <Text className="flex-1 font-body text-[14px] text-sandalwood">{o.label}</Text>
-              {o.value === value ? <Check size={16} color={colors.saffron} /> : null}
-            </Pressable>
-          ))}
-        </ScrollView>
-      ) : null}
-      {hint ? <Caption className="mt-1">{hint}</Caption> : null}
-    </View>
   );
 }

@@ -86,6 +86,7 @@ export const RPC_ERROR_MESSAGES: Record<string, string> = {
   NOT_A_DEVOTEE: 'Only devotee accounts can book poojas.',
   PRIEST_NOT_ACTIVE: 'Your Pandit account is not active yet. Complete payment and verification.',
   PRIEST_PROFILE_MISSING: 'Please complete your Pandit profile first.',
+  FAMILY_DATES_FULL: 'You can save up to 50 family dates. Remove one to add another.',
   GALLERY_FULL: 'You can show up to 6 photos. Remove one to add another.',
   INVALID_PHOTO: 'That photo could not be saved. Please upload it again.',
   PRIEST_NOT_FOUND: 'This Pandit could not be found.',

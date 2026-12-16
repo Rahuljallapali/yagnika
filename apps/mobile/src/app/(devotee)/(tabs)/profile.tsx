@@ -1,6 +1,6 @@
 import { brand, normalizeIndianMobile } from '@yagnika/shared';
 import { router, type Href } from 'expo-router';
-import { ChevronRight, History, LogOut, MapPinned, Package, Save, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight, History, LogOut, MapPinned, Package, Save, Users, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -148,6 +148,7 @@ export default function DevoteeProfile() {
       <LinkRow icon={History} title={t.history.title} hint={t.profileApp.historyHint} href="/history" />
       <LinkRow icon={Package} title={t.orders.title} hint={t.profileApp.ordersHint} href="/orders" />
       <LinkRow icon={MapPinned} title={t.address.book.title} hint={t.profileApp.addressesHint} href="/addresses" />
+      <LinkRow icon={Users} title={t.family.openLink} hint={t.family.openText} href="/family" />
       <SupportLink />
 
       <BecomePanditCard />

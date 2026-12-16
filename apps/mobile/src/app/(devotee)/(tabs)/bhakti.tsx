@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { CalendarCheck, HeartHandshake } from 'lucide-react-native';
+import { CalendarCheck, HeartHandshake, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -44,6 +44,7 @@ export default function BhaktiTab() {
         <>
           <ToolLink href="/muhurat" icon={CalendarCheck} title={t.muhuratFinder.openLink} text={t.muhuratFinder.subtitle} />
           <ToolLink href="/matching" icon={HeartHandshake} title={t.matching.openLink} text={t.matching.subtitle} />
+          <ToolLink href="/family" icon={Users} title={t.family.openLink} text={t.family.openText} />
           <CalendarSection key={params.view ?? 'month'} initialMode={params.view === 'year' ? 'year' : 'month'} />
         </>
       ) : section === 'stotras' ? (
