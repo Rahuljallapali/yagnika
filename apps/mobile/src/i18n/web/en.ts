@@ -1310,7 +1310,7 @@ export const webEn = {
     "fromDate": "Know the English date?",
     "fromDateHint": "Enter the date (and the time, if you know it) and we'll find the masam and tithi. For Taddinam, the time of passing decides the tithi.",
     "date": "Date",
-    "time": "Time (optional)",
+    "time": "Time of birth or passing (optional)",
     "filled": "Found: {label}",
     "adhikaNote": "That date fell in an Adhika masam; each year it is kept in the regular (Nija) month.",
     "masam": "Masam",
@@ -1324,7 +1324,7 @@ export const webEn = {
       "one": "{n} day before",
       "other": "{n} days before"
     },
-    "remindSoon": "Reminders come by app notification and browser notification.",
+    "remindSoon": "Reminders come by app notification and browser notification, at about 8 AM on the reminder day.",
     "remindSoonCalendar": "You can also add the dates to your phone calendar.",
     "save": "Save",
     "confirmDelete": "Remove the date for {name}?",

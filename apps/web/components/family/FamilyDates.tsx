@@ -10,6 +10,8 @@ import {
   FAMILY_REMIND_DAYS,
   familyDatesIcs,
   familyLunarLabel,
+  familyOriginalAt,
+  familyTimeOf,
   LUNAR_MONTH_NAMES,
   lunarDateOf,
   PANCHANG_NAMES,
@@ -21,7 +23,7 @@ import {
   type FamilyDateKind,
 } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
-import { formatDateL, formatDayLongL } from '@/lib/i18n/format';
+import { formatDateL, formatDayLongL, formatTimeL } from '@/lib/i18n/format';
 import { createClient } from '@/lib/supabase/client';
 import { Alert, EmptyState, Spinner } from '@/components/ui/Feedback';
 import { Modal } from '@/components/ui/Modal';
@@ -48,7 +50,7 @@ const draftOf = (r: FamilyDate): Draft => ({
   lunar_month: r.lunar_month,
   tithi: r.tithi,
   original_date: r.original_date ?? '',
-  time: '',
+  time: familyTimeOf(r),
   note: r.note ?? '',
   remind: r.reminders_on ? String(r.remind_days_before) : 'off',
 });
@@ -72,6 +74,10 @@ export function FamilyDates({ initial }: { initial: FamilyDate[] }) {
 
   const remindLabel = (r: Pick<FamilyDate, 'reminders_on' | 'remind_days_before'>) =>
     !r.reminders_on ? F.remindOff : r.remind_days_before === 0 ? F.remindOnDay : plural(r.remind_days_before, F.remindBefore);
+  const originalLabel = (r: FamilyDate) => {
+    const at = familyOriginalAt(r);
+    return `${formatDateL(r.original_date ?? '', locale)}${at ? `, ${formatTimeL(at)}` : ''}`;
+  };
   const whenLabel = (inDays: number) => (inDays === 0 ? F.today : inDays === 1 ? F.tomorrow : plural(inDays, F.inDays));
 
   async function reload() {
@@ -106,6 +112,7 @@ export function FamilyDates({ initial }: { initial: FamilyDate[] }) {
       lunar_month: d.lunar_month,
       tithi: d.tithi,
       original_date: d.original_date || null,
+      original_time: d.original_date && /^\d{2}:\d{2}$/.test(d.time) ? d.time : null,
       note: d.note.trim() || null,
       reminders_on: d.remind !== 'off',
       remind_days_before: d.remind === 'off' ? 1 : Number(d.remind),
@@ -203,7 +210,7 @@ export function FamilyDates({ initial }: { initial: FamilyDate[] }) {
                   {r.reminders_on ? <BellRing className="h-3.5 w-3.5" aria-hidden /> : <BellOff className="h-3.5 w-3.5" aria-hidden />}
                   {r.reminders_on ? fmt(F.reminderOn, { when: remindLabel(r) }) : F.remindOff}
                 </p>
-                {r.original_date && <p className="mt-0.5 text-xs text-muted">{fmt(F.original, { date: formatDateL(r.original_date, locale) })}</p>}
+                {r.original_date && <p className="mt-0.5 text-xs text-muted">{fmt(F.original, { date: originalLabel(r) })}</p>}
                 {r.note && <p className="mt-1 text-sm text-sandalwood-soft">{r.note}</p>}
                 <div className="mt-auto flex flex-wrap gap-2 pt-3">
                   {pooja && validBookingDate(date, today) && (

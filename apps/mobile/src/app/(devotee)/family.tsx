@@ -4,6 +4,9 @@ import {
   FAMILY_DATES_MAX,
   FAMILY_REMIND_DAYS,
   familyLunarLabel,
+  familyOriginalAt,
+  familyTimeOf,
+  formatTimeIST,
   LUNAR_MONTH_NAMES,
   lunarDateOf,
   PANCHANG_NAMES,
@@ -69,9 +72,17 @@ function draftOf(r: FamilyDate): Draft {
     day: d ? String(Number(d)) : '',
     month: m ? String(Number(m)) : '',
     year: y ?? '',
+    ...timeDraft(familyTimeOf(r)),
     note: r.note ?? '',
     remind: r.reminders_on ? String(r.remind_days_before) : 'off',
   };
+}
+
+/** Hour, minute and AM/PM fields for a stored "HH:MM" (24-hour). */
+function timeDraft(time: string): Pick<Draft, 'hour' | 'minute' | 'pm'> {
+  if (!/^\d{2}:\d{2}$/.test(time)) return { hour: '', minute: '', pm: 'AM' };
+  const h = Number(time.slice(0, 2));
+  return { hour: String(h % 12 || 12), minute: time.slice(3, 5), pm: h >= 12 ? 'PM' : 'AM' };
 }
 
 /** The draft's civil date as YYYY-MM-DD: '' when left empty, null when filled in wrongly. */
@@ -111,6 +122,10 @@ export default function FamilyDatesScreen() {
   const upcoming = useMemo(() => upcomingFamilyDates(data ?? [], today), [data, today]);
   const remindLabel = (r: Pick<FamilyDate, 'reminders_on' | 'remind_days_before'>) =>
     !r.reminders_on ? F.remindOff : r.remind_days_before === 0 ? F.remindOnDay : plural(r.remind_days_before, F.remindBefore);
+  const originalLabel = (r: FamilyDate) => {
+    const at = familyOriginalAt(r);
+    return `${formatDateL(r.original_date ?? '', locale)}${at ? `, ${formatTimeIST(at)}` : ''}`;
+  };
   const whenLabel = (n: number) => (n === 0 ? F.today : n === 1 ? F.tomorrow : plural(n, F.inDays));
 
   function setDraft(patch: Partial<Draft>) {
@@ -147,6 +162,7 @@ export default function FamilyDatesScreen() {
         lunar_month: d.lunar_month,
         tithi: d.tithi,
         original_date: iso || null,
+        original_time: iso ? draftTime(d) : null,
         note: d.note.trim() || null,
         reminders_on: d.remind !== 'off',
         remind_days_before: d.remind === 'off' ? 1 : Number(d.remind),
@@ -229,7 +245,7 @@ export default function FamilyDatesScreen() {
                 {r.reminders_on ? <BellRing size={13} color={colors.muted} /> : <BellOff size={13} color={colors.muted} />}
                 <Caption className="flex-1">
                   {r.reminders_on ? fmt(F.reminderOn, { when: remindLabel(r) }) : F.remindOff}
-                  {r.original_date ? ` · ${fmt(F.original, { date: formatDateL(r.original_date, locale) })}` : ''}
+                  {r.original_date ? ` · ${fmt(F.original, { date: originalLabel(r) })}` : ''}
                 </Caption>
               </View>
               {r.note ? <Text className="mt-1 font-body text-[14px] text-sandalwood-soft">{r.note}</Text> : null}

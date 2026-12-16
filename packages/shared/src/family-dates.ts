@@ -31,6 +31,8 @@ export interface FamilyDate {
   /** 1..30 (15 = Purnima, 30 = Amavasya) */
   tithi: number;
   original_date: string | null;
+  /** Time of birth / passing in IST ("HH:MM:SS"), if entered with the date. */
+  original_time?: string | null;
   note: string | null;
   remind_days_before: number;
   reminders_on: boolean;
@@ -38,7 +40,16 @@ export interface FamilyDate {
   updated_at: string;
 }
 
-export type FamilyDateInput = Pick<FamilyDate, 'name' | 'kind' | 'lunar_month' | 'tithi' | 'original_date' | 'note' | 'remind_days_before' | 'reminders_on'>;
+export type FamilyDateInput = Pick<FamilyDate, 'name' | 'kind' | 'lunar_month' | 'tithi' | 'original_date' | 'original_time' | 'note' | 'remind_days_before' | 'reminders_on'>;
+
+/** The stored time as "HH:MM", or '' when none was entered. */
+export const familyTimeOf = (r: Pick<FamilyDate, 'original_time'>): string => (r.original_time ?? '').slice(0, 5);
+
+/** The original date and time as an instant (IST), or null without both. */
+export function familyOriginalAt(r: Pick<FamilyDate, 'original_date' | 'original_time'>): Date | null {
+  const time = familyTimeOf(r);
+  return r.original_date && /^\d{2}:\d{2}$/.test(time) ? new Date(`${r.original_date}T${time}:00+05:30`) : null;
+}
 
 /** A pooja that suits the occasion, for a "Book" link on its date. */
 export const FAMILY_DATE_POOJA: Partial<Record<FamilyDateKind, string>> = {

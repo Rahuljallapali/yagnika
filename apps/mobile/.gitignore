@@ -44,3 +44,6 @@ example
 
 # env
 .env
+
+# i18n:sync temp folder (node compile cache)
+.i18n-tmp/
