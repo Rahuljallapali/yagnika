@@ -42,9 +42,9 @@ export interface RunSummary {
   [k: string]: number;
 }
 
-const loc = (v: unknown): Locale => (isLocale(v) ? v : 'en');
+export const loc = (v: unknown): Locale => (isLocale(v) ? v : 'en');
 
-class Sender {
+export class Sender {
   summary: RunSummary = { push: 0, email: 0, invalidTokens: 0 };
   private invalid = new Set<string>();
   constructor(
@@ -259,6 +259,7 @@ export async function runDaily(db: SupabaseClient, origin: string): Promise<RunS
   s.summary.bookings = await bookingReminders(db, s, tomorrow);
   s.summary.festivals = await festivalReminders(db, s, tomorrow);
   // Keys only need to outlive their dates.
+  await db.from('notification_events').delete().lt('created_at', new Date(Date.now() - 30 * 86_400_000).toISOString());
   await db.from('notification_log').delete().lt('created_at', new Date(Date.now() - 400 * 86_400_000).toISOString());
   return s.finish();
 }
