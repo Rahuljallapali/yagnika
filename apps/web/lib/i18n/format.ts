@@ -20,6 +20,19 @@ const DAYS_SHORT: Record<Locale, readonly string[]> = {
   hi: ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'],
 };
 
+const DAYS_LONG: Record<Locale, readonly string[]> = {
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  te: ['ఆదివారం', 'సోమవారం', 'మంగళవారం', 'బుధవారం', 'గురువారం', 'శుక్రవారం', 'శనివారం'],
+  hi: ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'],
+};
+
+/** "Sunday, 20 December 2026" for a YYYY-MM-DD date. */
+export function formatDayLongL(isoDate: string, locale: Locale): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return `${DAYS_LONG[locale][dow]}, ${d} ${MONTHS_LONG[locale][m - 1]} ${y}`;
+}
+
 /** Short month name, 0-based month. */
 export const monthNameL = (m: number, locale: Locale) => MONTHS_SHORT[locale][m];
 

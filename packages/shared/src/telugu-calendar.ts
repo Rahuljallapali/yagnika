@@ -438,3 +438,18 @@ export function calendarDayDetail(d: Pick<CalendarDay, 'tithi' | 'month' | 'adhi
   const paksha = d.tithi <= 15 ? names.paksha.Shukla : names.paksha.Krishna;
   return `${masa} ${MASAM_LABEL[locale]} · ${paksha} · ${calendarTithiName(d, locale)}`;
 }
+
+/** The tithi (1..30) a lunar festival is defined by, or null for solar / weekday festivals. */
+export function festivalTithi(id: FestivalId): number | null {
+  const f = LUNAR_FESTIVALS.find((x) => x.id === id);
+  return f ? f.tithi + 1 : null;
+}
+
+/**
+ * The festival's day with its own tithi. A day's tithi is read at sunrise, but festivals such as
+ * Vijayadashami, Deepavali or Maha Shivaratri are kept by the tithi at midday, dusk or midnight.
+ */
+export function festivalDay<T extends Pick<CalendarDay, 'tithi'>>(d: T, id: FestivalId): T {
+  const tithi = festivalTithi(id);
+  return tithi ? { ...d, tithi } : d;
+}

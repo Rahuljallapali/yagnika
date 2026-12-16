@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { ArrowRight, CalendarHeart } from 'lucide-react';
-import { FESTIVAL_NAMES, calendarDayDetail, daySymbols, daysBetweenISO, poojasForDay, todayIST, upcomingFestivalDays } from '@yagnika/shared';
+import { FESTIVAL_NAMES, calendarDayDetail, daySymbols, festivalDay, festivalSlug, daysBetweenISO, poojasForDay, todayIST, upcomingFestivalDays } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
 import { formatDateL } from '@/lib/i18n/format';
 import { SymbolIcon } from './CalendarSymbol';
@@ -40,10 +40,12 @@ export function UpcomingFestivalBanner({ lat, lng, poojas }: { lat: number; lng:
               {c.comingUp} · <span className="text-vermilion">{when}</span>
             </p>
             <h2 id="coming-up" className="font-heading text-xl font-bold text-sandalwood sm:text-2xl">
-              {festival}
+              <Link href={`/festivals/${day.iso.slice(0, 4)}/${festivalSlug(day.festivals[0])}`} className="hover:text-saffron hover:underline">
+                {festival}
+              </Link>
             </h2>
             <p className="text-sm text-sandalwood-soft">
-              {formatDateL(`${day.iso}T12:00:00+05:30`, locale)} · {calendarDayDetail(day, locale)}
+              {formatDateL(`${day.iso}T12:00:00+05:30`, locale)} · {calendarDayDetail(festivalDay(day, day.festivals[0]), locale)}
             </p>
           </div>
         </div>

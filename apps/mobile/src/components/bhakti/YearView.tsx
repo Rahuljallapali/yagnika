@@ -1,6 +1,7 @@
 import {
   CALENDAR_INFO,
   calendarDayDetail,
+  festivalDay,
   calendarInfoDays,
   calendarTithiName,
   DAY_MARKER_NAMES,
@@ -255,7 +256,7 @@ export function YearView({
                   <Text className="font-body-bold text-[14px]" style={{ color: d.iso < today ? colors.muted : colors.vermilion }}>
                     {title}
                   </Text>
-                  <Text className="font-body text-[12px] leading-[18px] text-sandalwood-soft">{calendarDayDetail(d, locale)}</Text>
+                  <Text className="font-body text-[12px] leading-[18px] text-sandalwood-soft">{calendarDayDetail(d.festivals[0] ? festivalDay(d, d.festivals[0]) : d, locale)}</Text>
                   {effectiveInfo !== 'FESTIVALS' && effectiveInfo !== 'ALL' && d.festivals.length ? (
                     <Text className="font-body-semibold text-[12px] text-saffron">{fest(d)}</Text>
                   ) : null}

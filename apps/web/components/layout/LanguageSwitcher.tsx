@@ -30,7 +30,14 @@ export function LanguageSwitcher({ className, compact = false }: { className?: s
     } catch {
       // the cookie alone is enough for this browser
     }
-    startTransition(() => router.refresh());
+    // A `?lang=` link (festival pages) would pin the old language again, so drop it from the URL.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('lang')) {
+      url.searchParams.delete('lang');
+      startTransition(() => router.replace(`${url.pathname}${url.search}${url.hash}`, { scroll: false }));
+    } else {
+      startTransition(() => router.refresh());
+    }
   }
 
   return (

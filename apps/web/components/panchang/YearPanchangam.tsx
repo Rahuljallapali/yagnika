@@ -8,6 +8,7 @@ import {
   DAY_MARKER_NAMES,
   FESTIVAL_NAMES,
   calendarDayDetail,
+  festivalDay,
   calendarInfoDays,
   calendarTithiName,
   daySymbols,
@@ -206,7 +207,7 @@ export function YearPanchangam({
                       </span>
                       <span className="min-w-0">
                         <span className={cn('block font-semibold group-hover:text-saffron', d.iso < today ? 'text-muted' : 'text-vermilion')}>{title}</span>
-                        <span className="block text-xs text-sandalwood-soft">{calendarDayDetail(d, locale)}</span>
+                        <span className="block text-xs text-sandalwood-soft">{calendarDayDetail(d.festivals[0] ? festivalDay(d, d.festivals[0]) : d, locale)}</span>
                         {effectiveInfo !== 'FESTIVALS' && effectiveInfo !== 'ALL' && d.festivals.length > 0 && (
                           <span className="block text-xs font-semibold text-saffron-dark">{fest(d)}</span>
                         )}
