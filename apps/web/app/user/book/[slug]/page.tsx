@@ -13,17 +13,20 @@ import { BookingWizard } from './BookingWizard';
 
 const nowMs = () => Date.now();
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
   return { title: t.meta.bookPooja };
 }
 
-export default async function BookPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ samagri?: string; date?: string }> }) {
+export default async function BookPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ samagri?: string; date?: string; priest?: string }> }) {
   const { slug } = await params;
   const sp = await searchParams;
   const initialDate = validBookingDate(sp.date);
-  const query = new URLSearchParams({ ...(sp.samagri ? { samagri: sp.samagri } : {}), ...(initialDate ? { date: initialDate } : {}) }).toString();
-  // keep the chosen samagri option and festival date through sign-in
+  const preferredPriestId = sp.priest && UUID_RE.test(sp.priest) ? sp.priest : undefined;
+  const query = new URLSearchParams({ ...(sp.samagri ? { samagri: sp.samagri } : {}), ...(initialDate ? { date: initialDate } : {}), ...(preferredPriestId ? { priest: preferredPriestId } : {}) }).toString();
+  // keep the chosen samagri option, festival date and Pandit through sign-in
   const { supabase, user, profile } = await requireRole(['USER', 'ADMIN'], `/user/book/${slug}${query ? `?${query}` : ''}`);
   const { locale } = await getI18n();
   const pooja = await getPoojaBySlug(slug);
@@ -72,6 +75,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
         defaults={{ name: profile.full_name ?? '', phone: profile.phone ?? '' }}
         initialSamagri={sp.samagri === 'KIT' && catalog.length > 0 ? 'KIT' : 'SELF'}
         initialDate={initialDate ?? undefined}
+        preferredPriestId={preferredPriestId}
       />
     </div>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpen, Check, Languages, MapPin, ScrollText, Star } from 'lucide-react';
+import { BadgeCheck, BookOpen, Check, Languages, MapPin, ScrollText, Star } from 'lucide-react';
 import type { NearbyPriest, PriestPublic } from '@yagnika/shared';
 import { cn, initials } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/client';
@@ -17,6 +17,21 @@ export function PriestAvatar({ name, url, size = 56 }: { name: string; url: stri
       style={{ width: size, height: size, fontSize: size * 0.36 }}
     >
       {initials(name)}
+    </span>
+  );
+}
+
+/** Every Pandit devotees can see has passed ID and Vedic-credential checks (priest_directory). */
+export function VerifiedBadge({ className }: { className?: string }) {
+  const { t } = useI18n();
+  return (
+    <span
+      title={t.priestCard.verifiedHint}
+      className={cn('inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-xs font-semibold text-success ring-1 ring-success/30', className)}
+    >
+      <BadgeCheck className="h-3.5 w-3.5" aria-hidden />
+      {t.priestCard.verified}
+      <span className="sr-only">: {t.priestCard.verifiedHint}</span>
     </span>
   );
 }
@@ -52,6 +67,7 @@ export function PriestCard({
           <p className="truncate font-heading text-base font-bold text-sandalwood">{priest.full_name}</p>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
             <RatingInline avg={priest.rating_avg} count={priest.rating_count} />
+            <VerifiedBadge />
             {typeof priest.distance_km === 'number' && (
               <span className="inline-flex items-center gap-1 text-sm text-sandalwood-soft">
                 <MapPin className="h-3.5 w-3.5 text-saffron" aria-hidden /> {fmt(t.common.kmAway, { n: Number(priest.distance_km).toFixed(1) })}

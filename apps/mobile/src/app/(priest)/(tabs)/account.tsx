@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 
 import { AvatarUpload } from '@/components/AvatarUpload';
+import { GalleryEditor } from '@/components/priest/GalleryEditor';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { DeleteAccountCard, LegalLinks } from '@/components/Legal';
 import { BlockedNotice } from '@/components/Notices';
@@ -91,6 +92,14 @@ export default function PriestAccount() {
         <Overline className="mb-3">{t.priestForm.photo}</Overline>
         <AvatarUpload name={priest.full_name} hint={t.priestForm.photoHint} />
       </Card>
+
+      {Array.isArray(priest.gallery) ? (
+        <Card className="mt-4">
+          <Overline className="mb-1">{t.priestForm.galleryTitle}</Overline>
+          <Caption className="mb-3">{t.priestForm.galleryHint}</Caption>
+          <GalleryEditor />
+        </Card>
+      ) : null}
 
       <Card className="mt-4 flex-row items-center justify-between">
         <View className="flex-1 pr-3">

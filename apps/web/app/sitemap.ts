@@ -4,8 +4,16 @@ import { getActivePoojas } from '@/lib/data';
 import { siteUrl } from '@/lib/env';
 import { festivalDays, festivalsPath, localizedPath } from '@/lib/festivals';
 import { getStotraList } from '@/lib/stotras';
+import { createClient } from '@/lib/supabase/server';
 
 type Entry = MetadataRoute.Sitemap[number];
+
+/** Listed Pandits (priest_directory holds only approved, active ones). */
+async function panditIds(): Promise<string[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('priest_directory').select('id').limit(5000);
+  return error ? [] : ((data ?? []) as { id: string }[]).map((r) => r.id);
+}
 
 /** One entry per language version of a page, each listing all of them (hreflang). */
 function inEveryLanguage(path: string, base: string, priority: number): Entry[] {
@@ -16,7 +24,7 @@ function inEveryLanguage(path: string, base: string, priority: number): Entry[] 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
   const year = Number(todayIST().slice(0, 4));
-  const [poojas, stotras] = await Promise.all([getActivePoojas().catch(() => []), getStotraList().catch(() => [])]);
+  const [poojas, stotras, pandits] = await Promise.all([getActivePoojas().catch(() => []), getStotraList().catch(() => []), panditIds().catch(() => [])]);
 
   const pages: Entry[] = [
     { url: `${base}/`, changeFrequency: 'daily', priority: 1 },
@@ -28,6 +36,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...poojas.map((p): Entry => ({ url: `${base}/poojas/${p.slug}`, changeFrequency: 'weekly', priority: 0.8 })),
     ...stotras.map((s): Entry => ({ url: `${base}/stotras/${s.slug}`, changeFrequency: 'monthly', priority: 0.6 })),
   ];
+
+  for (const id of pandits) pages.push(...inEveryLanguage(`/pandits/${id}`, base, 0.5));
 
   // Festival pages for this year and next.
   for (const y of [year, year + 1]) {

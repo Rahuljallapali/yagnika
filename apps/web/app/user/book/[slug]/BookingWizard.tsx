@@ -100,6 +100,7 @@ export function BookingWizard({
   catalog,
   offers,
   initialDate,
+  preferredPriestId,
 }: {
   userId: string;
   pooja: PoojaInfo;
@@ -115,6 +116,8 @@ export function BookingWizard({
   offers: PublicOffer[];
   /** Date to open on (e.g. a festival picked in the calendar), already validated */
   initialDate?: string;
+  /** A Pandit chosen on their public profile — pre-selected when they serve this address */
+  preferredPriestId?: string;
 }) {
   const supabase = createClient();
   const { locale, t, fmt, plural, err: errText } = useI18n();
@@ -158,11 +161,12 @@ export function BookingWizard({
   const lat = address?.lat ?? null;
   const lng = address?.lng ?? null;
   const locationKey = lat != null && lng != null ? `${lat},${lng}` : null;
-  const [mode, setMode] = useState<AssignmentMode>('AUTO');
+  const [mode, setMode] = useState<AssignmentMode>(preferredPriestId ? 'MANUAL' : 'AUTO');
   const [priestResults, setPriestResults] = useState<{ key: string; list: NearbyPriest[] } | null>(null);
   const priests = priestResults && priestResults.key === locationKey ? priestResults.list : null;
   const [pick, setPick] = useState<{ key: string; id: string } | null>(null);
-  const priestId = pick && pick.key === locationKey ? pick.id : null;
+  const preferredServes = !!preferredPriestId && !!priests?.some((p) => p.id === preferredPriestId);
+  const priestId = pick && pick.key === locationKey ? pick.id : preferredServes ? (preferredPriestId ?? null) : null;
   const setPriestId = (id: string) => locationKey && setPick({ key: locationKey, id });
   const [profileOf, setProfileOf] = useState<NearbyPriest | null>(null);
   const [priestQuery, setPriestQuery] = useState('');
@@ -593,6 +597,11 @@ export function BookingWizard({
                           onChange={(e) => setPriestQuery(e.target.value)}
                         />
                       </div>
+                      {preferredPriestId && !preferredServes && (
+                        <Alert tone="warning" className="mb-4">
+                          {b.preferredUnavailable}
+                        </Alert>
+                      )}
                       <p className="mb-3 text-sm text-muted">{plural(priests.length, b.panditsServe)}</p>
                       <div className="grid gap-4 sm:grid-cols-2">
                         {filteredPriests.map((p) => (

@@ -26,6 +26,7 @@ import { resolveRange } from '../../_ui/range';
 import { ReviewModeration, type AdminReviewRow } from '../../reviews/ReviewModeration';
 import { auditSummary, ACTION_LABEL } from '../../activity/audit';
 import { PanditActions, PanditEarningsChart } from './PanditActions';
+import { AdminGallery } from './AdminGallery';
 import { KycPanel, kycOf } from '../../_ui/KycPanel';
 import { RefundPanel } from '../../_ui/RefundPanel';
 
@@ -174,6 +175,16 @@ export default async function AdminPanditPage({ params, searchParams }: { params
         </h2>
         <KycPanel kyc={kycOf((priestRow as { priest_kyc?: PriestKyc | PriestKyc[] | null } | null)?.priest_kyc)} />
       </section>
+
+      {Array.isArray(p.gallery) && p.gallery.length > 0 && (
+        <section aria-labelledby="pd-photos" className="card mt-6 px-5 py-5">
+          <h2 id="pd-photos" className="mb-1 text-base font-bold">
+            Pooja photos (public)
+          </h2>
+          <p className="mb-3 text-sm text-muted">Shown on the Pandit’s public profile. Remove anything unsuitable — phone numbers, unrelated or inappropriate images.</p>
+          <AdminGallery priestId={p.id} name={p.full_name} paths={p.gallery} />
+        </section>
+      )}
 
       <section aria-labelledby="pd-kpi" className="mt-8">
         <div className="flex flex-wrap items-center justify-between gap-2">

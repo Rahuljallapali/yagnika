@@ -11,6 +11,7 @@ import { LegalAgree } from '@/components/legal/LegalAgree';
 import { cn } from '@/lib/utils';
 import { Alert, Spinner } from '@/components/ui/Feedback';
 import { AvatarUpload } from '@/components/media/AvatarUpload';
+import { GalleryEditor } from '@/components/priest/GalleryEditor';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const ACCEPTED: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
@@ -156,6 +157,16 @@ export function PriestProfileForm({
         <p className="text-sm text-sandalwood-soft">{F.photoHint}</p>
         <AvatarUpload userId={userId} name={fullName || defaults.full_name} initialUrl={avatarUrl} />
       </section>
+
+      {mode === 'profile' && priest && Array.isArray(priest.gallery) && (
+        <section id="gallery" className="card-arch scroll-mt-24 space-y-3 px-5 pt-7 pb-6 sm:px-7" aria-labelledby="pp-gallery-h">
+          <h2 id="pp-gallery-h" className="text-lg font-bold">
+            {F.galleryTitle}
+          </h2>
+          <p className="text-sm text-sandalwood-soft">{F.galleryHint}</p>
+          <GalleryEditor userId={userId} initial={priest.gallery} />
+        </section>
+      )}
 
       <fieldset className="card-arch space-y-4 px-5 pt-7 pb-6 sm:px-7">
         <legend className="sr-only">{F.personal}</legend>

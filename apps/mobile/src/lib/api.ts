@@ -44,7 +44,7 @@ import type {
   Translations,
   UserRole,
 } from '@yagnika/shared';
-import { STOTRA_LIST_COLUMNS } from '@yagnika/shared';
+import { STOTRA_LIST_COLUMNS, priestGalleryPath } from '@yagnika/shared';
 
 import { supabase } from './supabase';
 
@@ -101,6 +101,36 @@ export async function uploadAvatar(userId: string, file: { uri: string; mimeType
   const { error } = await storage.upload(path, buffer, { contentType, cacheControl: '31536000', upsert: false });
   if (error) throw error;
   return storage.getPublicUrl(path).data.publicUrl;
+}
+
+/** Public URL of a file in the `avatars` bucket (Pandit gallery photos are stored by path). */
+export const avatarFileUrl = (path: string) => supabase.storage.from(AVATAR_BUCKET).getPublicUrl(path).data.publicUrl;
+
+/** Uploads a prepared pooja photo to `avatars/<uid>/gallery-<ts>.<ext>` and returns its path. */
+export async function uploadGalleryPhoto(userId: string, file: { uri: string; mimeType: string }): Promise<string> {
+  const ext = AVATAR_TYPES[file.mimeType] ?? 'jpg';
+  const contentType = AVATAR_TYPES[file.mimeType] ? file.mimeType : 'image/jpeg';
+  const buffer = await (await fetch(file.uri)).arrayBuffer();
+  if (buffer.byteLength > AVATAR_MAX_BYTES) throw new Error('AVATAR_TOO_LARGE');
+  const path = priestGalleryPath(userId, ext);
+  const { error } = await supabase.storage.from(AVATAR_BUCKET).upload(path, buffer, { contentType, cacheControl: '31536000', upsert: false });
+  if (error) throw error;
+  return path;
+}
+
+/** Saves the Pandit's whole gallery (paths in display order); returns what was stored. */
+export async function setMyGallery(paths: string[]): Promise<string[]> {
+  const saved = unwrap<string[] | null>(await supabase.rpc('set_my_priest_gallery', { p_paths: paths }));
+  return Array.isArray(saved) ? saved : paths;
+}
+
+/** Best-effort removal of a gallery file that is no longer listed. */
+export async function removeGalleryFile(path: string): Promise<void> {
+  try {
+    await supabase.storage.from(AVATAR_BUCKET).remove([path]);
+  } catch {
+    // ignore — the file is simply left behind
+  }
 }
 
 /** Best-effort removal of a replaced photo (a leftover file is harmless). */

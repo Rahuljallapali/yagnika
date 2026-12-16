@@ -61,6 +61,8 @@ export interface Priest {
   rating_avg: number;
   rating_count: number;
   completed_count: number;
+  /** Storage paths (avatars bucket) of up to 6 pooja photos */
+  gallery: string[];
   created_at: string;
   updated_at: string;
 }
@@ -82,6 +84,8 @@ export interface PriestPublic {
   rating_avg: number;
   rating_count: number;
   completed_count: number;
+  /** Storage paths (avatars bucket) of up to 6 pooja photos — on priest_directory, not on nearby_priests results */
+  gallery?: string[];
 }
 
 /** RPC `nearby_priests` */

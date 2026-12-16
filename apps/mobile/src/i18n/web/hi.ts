@@ -402,6 +402,7 @@ export const webHi: WebDictionary = {
     "past": "पिछली बुकिंग"
   },
   "booking": {
+    "preferredUnavailable": "आपके चुने हुए पंडित जी इस पते पर यह पूजा नहीं कराते। कृपया नीचे से कोई दूसरे पंडित जी चुनें, या यज्ञिक को चुनने दें।",
     "dakshina": "दक्षिणा {amount}",
     "stepsLabel": "बुकिंग के चरण",
     "eyebrow": "बुकिंग",
@@ -571,6 +572,11 @@ export const webHi: WebDictionary = {
     "opensLater": "पंडित जी के यह बुकिंग स्वीकार करने पर चैट शुरू होगी।"
   },
   "priestCard": {
+    "bookTitle": "{name} जी के साथ पूजा बुक करें",
+    "bookHint": "पूजा चुनें — यदि {name} जी आपके पते पर आते हैं तो वे पहले से चुने रहेंगे।",
+    "allPoojasLink": "सभी पूजाएँ देखें",
+    "backToPoojas": "सभी पूजाएँ",
+    "ratingSummary": "रेटिंग",
     "newOn": "याज्ञिक पर नए",
     "experience": "{years} वर्ष का अनुभव",
     "poojasDone": "याज्ञिक पर {n} पूजाएँ",
@@ -596,6 +602,19 @@ export const webHi: WebDictionary = {
     "reviews": "समीक्षाएँ",
     "loadingReviews": "समीक्षाएँ लोड हो रही हैं…",
     "noReviews": "अभी कोई समीक्षा नहीं।",
+    "verified": "सत्यापित",
+    "verifiedHint": "पहचान और वैदिक योग्यता यज्ञिक द्वारा जाँची गई",
+    "photos": "पूजाओं की तस्वीरें",
+    "photoAlt": "{name} द्वारा कराई गई पूजा",
+    "fullProfile": "पूरी प्रोफ़ाइल",
+    "bookCta": "पूजा बुक करें",
+    "shareProfile": "व्हाट्सऐप पर शेयर करें",
+    "shareText": "यज्ञिक पर पंडित {name}",
+    "metaTitle": "{name} — {city} में वैदिक पंडित",
+    "metaDescription": "{name}, {city} में वैदिक पंडित। {years} वर्ष का अनुभव, यज्ञिक पर {n} पूजाएँ। सत्यापित पंडित जी के साथ घर पर पूजा बुक करें।",
+    "poojasStat": "यज्ञिक पर पूजाएँ",
+    "yearsStat": "वर्षों का अनुभव",
+    "reviewsStat": "समीक्षाएँ",
     "outOf5": "5 में से {n}"
   },
   "payment": {
@@ -735,6 +754,12 @@ export const webHi: WebDictionary = {
     "addressHidden": "पूजा के 7 दिन बाद पूरा पता छिपा दिया जाता है।"
   },
   "priestForm": {
+    "galleryTitle": "आपकी पूजाओं की तस्वीरें",
+    "galleryHint": "आपके द्वारा कराई गई पूजाओं की 6 तक तस्वीरें जोड़ें — भक्त इन्हें आपकी प्रोफ़ाइल पर देखेंगे। फ़ोन नंबर न दिखाएँ, और केवल सहमति देने वाले भक्तों को ही दिखाएँ।",
+    "addPhoto": "तस्वीर जोड़ें",
+    "removePhoto": "तस्वीर हटाएँ",
+    "galleryCount": "6 में से {n}",
+    "galleryUploading": "अपलोड हो रहा है…",
     "onboardEyebrow": "याज्ञिक पंडित के रूप में जुड़ें",
     "onboardTitleNew": "भक्तों को अपनी शिक्षा के बारे में बताएँ",
     "onboardTitleEdit": "अपनी पंडित प्रोफ़ाइल अपडेट करें",

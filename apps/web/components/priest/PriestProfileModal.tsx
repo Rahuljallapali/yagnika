@@ -1,14 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { MapPin } from 'lucide-react';
-import { localized, type NearbyPriest, type Pooja, type PriestPublic, type Review } from '@yagnika/shared';
+import Link from 'next/link';
+import { ExternalLink, MapPin } from 'lucide-react';
+import { localized, priestGallery, type NearbyPriest, type Pooja, type PriestPublic, type Review } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
 import { useI18n } from '@/lib/i18n/client';
 import { formatDateL } from '@/lib/i18n/format';
 import { Modal } from '@/components/ui/Modal';
 import { Alert, Spinner, Stars } from '@/components/ui/Feedback';
-import { PriestAvatar, RatingInline } from '@/components/priest/PriestCard';
+import { AVATAR_BUCKET } from '@/lib/images';
+import { PriestAvatar, RatingInline, VerifiedBadge } from '@/components/priest/PriestCard';
 
 export function PriestProfileModal({
   priest,
@@ -27,6 +29,7 @@ export function PriestProfileModal({
     reviews: Review[] | null;
     error: string | null;
     poojas: Pick<Pooja, 'slug' | 'name' | 'translations'>[];
+    gallery: string[];
   } | null>(null);
   const priestId = priest?.id ?? null;
   const current = loaded && loaded.priestId === priestId ? loaded : null;
@@ -43,19 +46,23 @@ export function PriestProfileModal({
       supabase.from('reviews').select('*').eq('priest_id', priestId).order('created_at', { ascending: false }).limit(30),
       // Specialisations are pooja slugs — look up their names in the active language.
       slugs.length ? supabase.from('poojas').select('slug, name, translations').in('slug', slugs) : Promise.resolve({ data: [] }),
-    ]).then(([{ data, error: err }, { data: poojaRows }]) => {
+      // Pooja photos (an error just means none — e.g. before the gallery migration)
+      supabase.from('priest_directory').select('gallery').eq('id', priestId).maybeSingle(),
+    ]).then(([{ data, error: err }, { data: poojaRows }, { data: galleryRow, error: galleryErr }]) => {
       if (cancelled) return;
       setLoaded({
         priestId,
         reviews: err ? null : ((data ?? []) as Review[]),
         error: err ? errText(err) : null,
         poojas: (poojaRows ?? []) as Pick<Pooja, 'slug' | 'name' | 'translations'>[],
+        gallery: galleryErr ? [] : priestGallery(galleryRow as { gallery?: string[] } | null),
       });
     });
     return () => {
       cancelled = true;
     };
   }, [priestId, specSlugs, errText]);
+  const photoUrl = (path: string) => createClient().storage.from(AVATAR_BUCKET).getPublicUrl(path).data.publicUrl;
   const specName = (slug: string) => {
     const row = current?.poojas.find((p) => p.slug === slug);
     return row ? localized(row, 'name', locale) : slug.replace(/-/g, ' ');
@@ -68,7 +75,10 @@ export function PriestProfileModal({
           <div className="flex items-center gap-4">
             <PriestAvatar name={priest.full_name} url={priest.avatar_url} size={72} />
             <div>
-              <RatingInline avg={priest.rating_avg} count={priest.rating_count} />
+              <div className="flex flex-wrap items-center gap-2">
+                <RatingInline avg={priest.rating_avg} count={priest.rating_count} />
+                <VerifiedBadge />
+              </div>
               <p className="mt-1 text-sm text-sandalwood-soft">
                 {fmt(pc.experienceLine, { years: priest.years_experience, n: priest.completed_count })}
               </p>
@@ -98,6 +108,28 @@ export function PriestProfileModal({
           </dl>
 
           {priest.bio && <p className="mt-4 font-display text-sandalwood italic">“{priest.bio}”</p>}
+
+          {current && current.gallery.length > 0 && (
+            <>
+              <h3 className="mt-6 text-base font-bold">{pc.photos}</h3>
+              <ul className="mt-2 grid grid-cols-3 gap-2">
+                {current.gallery.map((path) => (
+                  <li key={path} className="aspect-[4/3] overflow-hidden rounded-lg border border-line bg-sand">
+                    <a href={photoUrl(path)} target="_blank" rel="noopener noreferrer">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={photoUrl(path)} alt={fmt(pc.photoAlt, { name: priest.full_name })} loading="lazy" className="h-full w-full object-cover" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          <p className="mt-4">
+            <Link href={`/pandits/${priest.id}`} target="_blank" className="inline-flex items-center gap-1 text-sm font-semibold text-saffron hover:underline">
+              {pc.fullProfile} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            </Link>
+          </p>
 
           <h3 className="mt-6 text-base font-bold">{pc.reviews}</h3>
           {error && <Alert tone="error">{error}</Alert>}

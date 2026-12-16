@@ -22,6 +22,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'priest.review': 'Reviewed a Pandit',
   'priest.suspend': 'Suspended a Pandit',
   'priest.reinstate': 'Reinstated a Pandit',
+  'priest.photo_remove': 'Removed a Pandit’s pooja photo',
   'priest.activate': 'Activated a Pandit',
   'priest.activate_waived': 'Activated a Pandit without the joining fee',
   'user.block': 'Blocked a user',
@@ -75,6 +76,8 @@ export function auditSummary(a: Pick<AdminAuditEntry, 'action' | 'details'>, nam
       return `Suspended${tail}${typeof d.bookings_released === 'number' && d.bookings_released > 0 ? ` · ${d.bookings_released} booking(s) handed to others` : ''}`;
     case 'priest.reinstate':
       return 'Reinstated';
+    case 'priest.photo_remove':
+      return 'Removed a pooja photo from the public profile';
     case 'priest.activate':
     case 'priest.activate_waived':
       return `${d.fee_waived ? 'Activated — joining fee waived' : 'Activated'}${str(d.note) ? ` — “${d.note}”` : ''}`;

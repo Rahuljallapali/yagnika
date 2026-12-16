@@ -1,9 +1,10 @@
-import { localized } from '@yagnika/shared';
+import { localized, priestGallery } from '@yagnika/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { BadgeCheck, MessageSquareQuote, UserX } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { PriestAvatar } from '@/components/PriestCard';
+import { PriestGallery } from '@/components/priest/PriestGallery';
 import { OrnateDivider } from '@/components/brand/Divider';
 import { Text } from '@/components/ui/AppText';
 import { Badge, Card, Row } from '@/components/ui/Card';
@@ -60,10 +61,16 @@ export default function PriestProfile() {
     <Screen header={header} refreshing={refreshing} onRefresh={() => void reload()}>
       <View className="items-center pt-2">
         <PriestAvatar name={p.full_name} url={p.avatar_url} size={96} />
-        <View className="mt-3 flex-row items-center gap-1.5">
-          <H2 className="text-center">{p.full_name}</H2>
-          <BadgeCheck size={20} color={colors.success} />
+        <H2 className="mt-3 text-center">{p.full_name}</H2>
+        <View
+          className="mt-1.5 flex-row items-center gap-1 rounded-full border border-success/30 bg-green-50 px-2.5 py-0.5"
+          accessible
+          accessibilityLabel={`${t.priestCard.verified}: ${t.priestCard.verifiedHint}`}
+        >
+          <BadgeCheck size={14} color={colors.success} />
+          <Text className="font-body-bold text-xs text-success">{t.priestCard.verified}</Text>
         </View>
+        <Caption className="mt-1 text-center">{t.priestCard.verifiedHint}</Caption>
         <View className="mt-1 flex-row flex-wrap items-center justify-center gap-x-3">
           <RatingSummary avg={p.rating_avg} count={p.rating_count} />
           <Caption>{fmt(t.priestCard.experience, { years: p.years_experience })}</Caption>
@@ -75,6 +82,13 @@ export default function PriestProfile() {
 
       {p.bio ? <Body className="mt-4 text-center text-sandalwood-soft">{p.bio}</Body> : null}
       <OrnateDivider />
+
+      {priestGallery(p).length > 0 ? (
+        <Card className="mb-3">
+          <Overline className="mb-2">{t.priestCard.photos}</Overline>
+          <PriestGallery paths={priestGallery(p)} name={p.full_name} />
+        </Card>
+      ) : null}
 
       <Card className="mb-3">
         <Overline className="mb-1">{t.priestCard.fields.qualification}</Overline>
