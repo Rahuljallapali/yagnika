@@ -356,7 +356,7 @@ export const hi: Dictionary = {
     remindOff: 'याद न दिलाएँ',
     remindOnDay: 'उसी दिन',
     remindBefore: { one: '{n} दिन पहले', other: '{n} दिन पहले' },
-    remindSoon: 'ऐप सूचना, ब्राउज़र सूचना और ईमेल से याद दिलाया जाएगा।',
+    remindSoon: 'ऐप सूचना और ब्राउज़र सूचना से याद दिलाया जाएगा।',
     remindSoonCalendar: 'आप तिथियाँ अपने फ़ोन कैलेंडर में भी जोड़ सकते हैं।',
     save: 'सहेजें',
     confirmDelete: '{name} की तिथि हटाएँ?',

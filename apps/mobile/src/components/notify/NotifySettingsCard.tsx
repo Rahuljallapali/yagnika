@@ -17,6 +17,9 @@ import { useI18n } from '@/providers/I18nProvider';
 
 type Pref = 'reminder_emails' | 'festival_push';
 
+/** Reminder emails are not switched on yet (no Brevo key); the switch returns with them. */
+const EMAIL_REMINDERS = false;
+
 /** Profile card: this phone's notifications, reminder emails and festival notifications. */
 export function NotifySettingsCard() {
   const { t } = useI18n();
@@ -99,7 +102,7 @@ export function NotifySettingsCard() {
           ) : null}
         </View>
       ) : null}
-      {row('reminder_emails', U.emails, U.emailsHint)}
+      {EMAIL_REMINDERS ? row('reminder_emails', U.emails, U.emailsHint) : null}
       {row('festival_push', U.festivals, U.festivalsHint)}
       {error ? (
         <View className="mt-3">

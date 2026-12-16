@@ -10,7 +10,18 @@ import { Alert, Spinner } from '@/components/ui/Feedback';
 type BrowserState = PushSupport | 'loading';
 
 /** Profile section: this browser's push on/off, reminder emails and festival notifications. */
-export function NotificationSettings({ userId, initial, showFestivals = true }: { userId: string; initial: { reminder_emails: boolean; festival_push: boolean }; showFestivals?: boolean }) {
+export function NotificationSettings({
+  userId,
+  initial,
+  showFestivals = true,
+  showEmails = false,
+}: {
+  userId: string;
+  initial: { reminder_emails: boolean; festival_push: boolean };
+  showFestivals?: boolean;
+  /** Only once reminder emails are set up (BREVO_API_KEY) */
+  showEmails?: boolean;
+}) {
   const supabase = createClient();
   const { t, err } = useI18n();
   const U = t.notifyUi;
@@ -97,7 +108,7 @@ export function NotificationSettings({ userId, initial, showFestivals = true }: 
             </button>
           )}
         </div>
-        {toggle('reminder_emails', U.emails, U.emailsHint)}
+        {showEmails && toggle('reminder_emails', U.emails, U.emailsHint)}
         {showFestivals && toggle('festival_push', U.festivals, U.festivalsHint)}
       </div>
       {saved && (

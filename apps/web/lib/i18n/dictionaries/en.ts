@@ -358,7 +358,7 @@ export const en = {
     remindOff: 'No reminder',
     remindOnDay: 'On the day',
     remindBefore: { one: '{n} day before', other: '{n} days before' },
-    remindSoon: 'Reminders come by app notification, browser notification and email.',
+    remindSoon: 'Reminders come by app notification and browser notification.',
     remindSoonCalendar: 'You can also add the dates to your phone calendar.',
     save: 'Save',
     confirmDelete: 'Remove the date for {name}?',

@@ -46,7 +46,7 @@ export default async function PriestProfilePage() {
         <KycForm userId={user.id} initial={(kycRow as PriestKyc | null) ?? null} />
       </div>
       <div className="mt-10">
-        <NotificationSettings userId={user.id} initial={{ reminder_emails: profile.reminder_emails ?? true, festival_push: profile.festival_push ?? true }} />
+        <NotificationSettings userId={user.id} initial={{ reminder_emails: profile.reminder_emails ?? true, festival_push: profile.festival_push ?? true }} showEmails={!!process.env.BREVO_API_KEY} />
       </div>
       <div className="mt-12">
         <DeleteAccount role="PRIEST" />
