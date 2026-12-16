@@ -1,6 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -23,6 +23,8 @@ interface ScreenProps {
   /** tab screens get their bottom inset from the tab bar */
   inTabs?: boolean;
   padded?: boolean;
+  /** e.g. to scroll a result into view */
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
 }
 
 export function Screen({
@@ -35,11 +37,13 @@ export function Screen({
   watermark = true,
   inTabs = false,
   padded = true,
+  scrollRef,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const bottomPad = inTabs ? 24 : footer ? 16 : Math.max(insets.bottom, 16) + 16;
   const body = scroll ? (
     <ScrollView
+      ref={scrollRef}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingHorizontal: padded ? 18 : 0, paddingBottom: bottomPad, paddingTop: 6 }}
       refreshControl={

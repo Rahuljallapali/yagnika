@@ -2,16 +2,14 @@
 
 import Link from 'next/link';
 import { useMemo, useState, type FormEvent } from 'react';
-import { Info, MapPin, Search, Sparkles } from 'lucide-react';
-import { BIRTH_PLACES, computeJathakam, isHHMM, localizeJathakam, todayIST, type Jathakam } from '@yagnika/shared';
+import { FileDown, HeartHandshake, Info, Sparkles } from 'lucide-react';
+import { computeJathakam, jathakamReportHtml, localizeJathakam, todayIST, type Jathakam } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
 import { formatDateL, formatTimeL } from '@/lib/i18n/format';
-import { searchPlaces, type Place } from '@/lib/geocode';
-import { Alert, Spinner } from '@/components/ui/Feedback';
+import { printHtml } from '@/lib/printHtml';
+import { Alert } from '@/components/ui/Feedback';
 import { cn } from '@/lib/utils';
-
-const OTHER = '__other__';
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+import { BirthFields, emptyBirth, resolveBirth, type BirthValue } from './BirthFields';
 
 interface Result {
   name: string;
@@ -25,38 +23,23 @@ export function JathakamForm() {
   const { locale, t, fmt } = useI18n();
   const j = t.jathakam;
   const today = useMemo(() => todayIST(), []);
-  const [name, setName] = useState('');
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
-  const [cityId, setCityId] = useState(BIRTH_PLACES[0].id);
-  const [query, setQuery] = useState('');
-  const [found, setFound] = useState<Place[] | null>(null);
-  const [searching, setSearching] = useState(false);
-  const [other, setOther] = useState<Place | null>(null);
+  const [birth, setBirth] = useState<BirthValue>(emptyBirth);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
-
-  const city = BIRTH_PLACES.find((p) => p.id === cityId) ?? null;
-
-  async function search() {
-    if (!query.trim()) return;
-    setSearching(true);
-    try {
-      setFound(await searchPlaces(query, locale));
-    } catch {
-      setFound([]);
-    } finally {
-      setSearching(false);
-    }
-  }
 
   function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    const point = cityId === OTHER ? other && { lat: other.lat, lng: other.lng, label: other.city ?? other.label.split(',')[0] } : city && { lat: city.lat, lng: city.lng, label: city.names[locale] };
-    if (!ISO_DATE.test(date) || !isHHMM(time) || !point) return setError(j.invalid);
-    if (date > today) return setError(j.future);
-    setResult({ name: name.trim(), date, place: point.label, j: computeJathakam(date, time, point.lat, point.lng) });
+    const b = resolveBirth(birth, locale, today);
+    if (b === 'invalid') return setError(j.invalid);
+    if (b === 'future') return setError(j.future);
+    setResult({ name: b.name, date: b.date, place: b.place, j: computeJathakam(b.date, b.time, b.lat, b.lng) });
+  }
+
+  function downloadPdf() {
+    if (!result) return;
+    const person = { name: result.name, date: formatDateL(`${result.date}T12:00:00+05:30`, locale), time: formatTimeL(result.j.birth), place: result.place, j: result.j };
+    printHtml(jathakamReportHtml(person, locale, j, formatDateL(new Date(), locale)));
   }
 
   const l = result ? localizeJathakam(result.j, locale) : null;
@@ -65,88 +48,14 @@ export function JathakamForm() {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1.1fr]">
       <form onSubmit={submit} noValidate className="card space-y-4 p-5">
-        <div>
-          <label htmlFor="jk-name" className="label">
-            {j.name}
-          </label>
-          <input id="jk-name" className="input" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="jk-date" className="label">
-              {j.birthDate}
-            </label>
-            <input id="jk-date" type="date" className="input" min="1900-01-01" max={today} required value={date} onChange={(e) => setDate(e.target.value)} />
-          </div>
-          <div>
-            <label htmlFor="jk-time" className="label">
-              {j.birthTime}
-            </label>
-            <input id="jk-time" type="time" className="input" required value={time} onChange={(e) => setTime(e.target.value)} aria-describedby="jk-time-hint" />
-            <p id="jk-time-hint" className="hint">
-              {j.birthTimeHint}
-            </p>
-          </div>
-        </div>
-        <div>
-          <label htmlFor="jk-city" className="label">
-            {j.birthPlace}
-          </label>
-          <select id="jk-city" className="input" value={cityId} onChange={(e) => setCityId(e.target.value)}>
-            {BIRTH_PLACES.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.names[locale]}
-              </option>
-            ))}
-            <option value={OTHER}>{j.otherPlace}</option>
-          </select>
-        </div>
-        {cityId === OTHER && (
-          <div className="surface space-y-3 p-3">
-            <label htmlFor="jk-search" className="label">
-              {j.searchPlace}
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="jk-search"
-                className="input"
-                placeholder={j.searchPlaceholder}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    void search();
-                  }
-                }}
-              />
-              <button type="button" className="btn-outline shrink-0" onClick={search} disabled={searching}>
-                {searching ? <Spinner /> : <Search className="h-4 w-4" aria-hidden />} {j.search}
-              </button>
-            </div>
-            {found && found.length === 0 && <p className="text-sm text-muted">{j.noPlaces}</p>}
-            {found && found.length > 0 && (
-              <ul className="space-y-1">
-                {found.map((p) => (
-                  <li key={`${p.lat},${p.lng}`}>
-                    <button
-                      type="button"
-                      onClick={() => setOther(p)}
-                      aria-pressed={other === p}
-                      className={cn('flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-sand', other === p && 'bg-sand font-semibold')}
-                    >
-                      <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold-deep" aria-hidden /> {p.label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+        <BirthFields idPrefix="jk" value={birth} onChange={setBirth} today={today} />
         {error && <Alert tone="error">{error}</Alert>}
         <button type="submit" className="btn-primary w-full">
           <Sparkles className="h-4 w-4" aria-hidden /> {j.calculate}
         </button>
+        <Link href="/panchangam/matching" className="flex items-center justify-center gap-1.5 text-sm font-semibold text-saffron hover:underline">
+          <HeartHandshake className="h-4 w-4" aria-hidden /> {t.matching.openLink}
+        </Link>
       </form>
 
       <div aria-live="polite">
@@ -191,9 +100,14 @@ export function JathakamForm() {
             <p className="flex items-start gap-2 text-xs text-muted">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden /> {j.disclaimer}
             </p>
-            <Link href="/poojas" className="btn-outline btn-sm">
-              {j.bookPooja}
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-primary btn-sm" onClick={downloadPdf}>
+                <FileDown className="h-4 w-4" aria-hidden /> {j.downloadPdf}
+              </button>
+              <Link href="/poojas" className="btn-outline btn-sm">
+                {j.bookPooja}
+              </Link>
+            </div>
           </section>
         )}
       </div>

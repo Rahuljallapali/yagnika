@@ -31,6 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/poojas`, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${base}/panchangam`, changeFrequency: 'daily', priority: 0.8 },
     { url: `${base}/panchangam/jathakam`, changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${base}/panchangam/matching`, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${base}/stotras`, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${base}/japa`, changeFrequency: 'monthly', priority: 0.6 },
     ...poojas.map((p): Entry => ({ url: `${base}/poojas/${p.slug}`, changeFrequency: 'weekly', priority: 0.8 })),

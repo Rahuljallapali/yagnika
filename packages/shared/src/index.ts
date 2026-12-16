@@ -13,6 +13,8 @@ export * from './stotras';
 export * from './chant';
 export * from './japa';
 export * from './priest-gallery';
+export * from './porutham';
+export * from './birth-report';
 export * from './pricing';
 export * from './booking';
 export * from './contact';

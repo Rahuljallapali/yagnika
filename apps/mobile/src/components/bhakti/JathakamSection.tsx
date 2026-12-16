@@ -1,25 +1,22 @@
-import { BIRTH_PLACES, computeJathakam, formatTimeIST, localizeJathakam, todayIST, type Jathakam } from '@yagnika/shared';
-import * as Location from 'expo-location';
+import { computeJathakam, formatTimeIST, jathakamReportHtml, localizeJathakam, todayIST, type Jathakam } from '@yagnika/shared';
 import { router } from 'expo-router';
-import { Check, ChevronDown, Info, MapPin, Search, Sparkles } from 'lucide-react-native';
+import { FileDown, HeartHandshake, Info, Sparkles } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
+import { BirthInputs, emptyBirthDraft, parseBirth, type BirthDraft } from '@/components/bhakti/BirthInputs';
 import { TempleArchCard } from '@/components/brand/TempleArch';
 import { Text } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
-import { Card, Segmented } from '@/components/ui/Card';
-import { Field } from '@/components/ui/Field';
+import { Card } from '@/components/ui/Card';
 import { Banner, BannerText } from '@/components/ui/States';
-import { Caption, Label, Overline } from '@/components/ui/Text';
+import { Caption, Overline } from '@/components/ui/Text';
 import { formatDateL } from '@/i18n/format';
+import { errorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
+import { shareReceiptPdf } from '@/lib/receipt';
 import { colors } from '@/lib/theme';
 import { useI18n } from '@/providers/I18nProvider';
-
-const OTHER = '__other__';
-const pad = (n: number) => String(n).padStart(2, '0');
-const digits = (v: string, max: number) => v.replace(/\D/g, '').slice(0, max);
 
 interface Result {
   name: string;
@@ -32,64 +29,32 @@ interface Result {
 export function JathakamSection() {
   const { t, fmt, locale } = useI18n();
   const j = t.jathakam;
-  const b = t.bhaktiApp;
   const today = useMemo(() => todayIST(), []);
-  const [name, setName] = useState('');
-  const [day, setDay] = useState('');
-  const [month, setMonth] = useState('');
-  const [year, setYear] = useState('');
-  const [hour, setHour] = useState('');
-  const [minute, setMinute] = useState('');
-  const [pm, setPm] = useState<'AM' | 'PM'>('AM');
-  const [cityId, setCityId] = useState(BIRTH_PLACES[0].id);
-  const [listOpen, setListOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [searching, setSearching] = useState(false);
-  const [other, setOther] = useState<{ lat: number; lng: number; label: string } | null>(null);
-  const [notFound, setNotFound] = useState(false);
+  const [draft, setDraft] = useState<BirthDraft>(emptyBirthDraft);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
-
-  const city = BIRTH_PLACES.find((p) => p.id === cityId) ?? null;
-  const cityLabel = cityId === OTHER ? (other?.label ?? j.otherPlace) : (city?.names[locale] ?? '');
-
-  async function search() {
-    const q = query.trim();
-    if (!q) return;
-    setSearching(true);
-    setNotFound(false);
-    try {
-      const found = await Location.geocodeAsync(`${q}, India`);
-      const hit = found.find((f) => f.latitude > 6 && f.latitude < 38 && f.longitude > 68 && f.longitude < 98);
-      if (hit) setOther({ lat: hit.latitude, lng: hit.longitude, label: q });
-      else {
-        setOther(null);
-        setNotFound(true);
-      }
-    } catch {
-      setOther(null);
-      setNotFound(true);
-    } finally {
-      setSearching(false);
-    }
-  }
+  const [pdfBusy, setPdfBusy] = useState(false);
 
   function calculate() {
     setError(null);
-    const d = Number(day);
-    const m = Number(month);
-    const y = Number(year);
-    const h = Number(hour);
-    const mi = Number(minute);
-    const iso = `${y}-${pad(m)}-${pad(d)}`;
-    const valid =
-      y >= 1900 && m >= 1 && m <= 12 && d >= 1 && d <= 31 && h >= 1 && h <= 12 && minute !== '' && mi >= 0 && mi <= 59 && new Date(`${iso}T00:00:00Z`).getUTCDate() === d;
-    const point = cityId === OTHER ? other : city && { lat: city.lat, lng: city.lng, label: city.names[locale] };
-    if (!valid || !point) return setError(j.invalid);
-    if (iso > today) return setError(j.future);
-    const h24 = (h % 12) + (pm === 'PM' ? 12 : 0);
+    const b = parseBirth(draft, locale, today);
+    if (b === 'invalid') return setError(j.invalid);
+    if (b === 'future') return setError(j.future);
     haptic.success();
-    setResult({ name: name.trim(), date: iso, place: point.label, j: computeJathakam(iso, `${pad(h24)}:${pad(mi)}`, point.lat, point.lng) });
+    setResult({ name: b.name, date: b.date, place: b.place, j: computeJathakam(b.date, b.time, b.lat, b.lng) });
+  }
+
+  async function downloadPdf() {
+    if (!result) return;
+    setPdfBusy(true);
+    try {
+      const person = { name: result.name, date: formatDateL(new Date(`${result.date}T12:00:00+05:30`), locale), time: formatTimeIST(result.j.birth), place: result.place, j: result.j };
+      await shareReceiptPdf(jathakamReportHtml(person, locale, j, formatDateL(new Date(), locale)), result.name ? fmt(j.resultFor, { name: result.name }) : j.result);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setPdfBusy(false);
+    }
   }
 
   const l = result ? localizeJathakam(result.j, locale) : null;
@@ -98,83 +63,7 @@ export function JathakamSection() {
   return (
     <View>
       <Card>
-        <Field label={j.name} value={name} onChangeText={setName} autoComplete="name" maxLength={80} containerClassName="mb-3" />
-
-        <Label className="mb-1.5 text-[13px]">{j.birthDate}</Label>
-        <View className="mb-3 flex-row gap-2">
-          <Field placeholder={b.day} accessibilityLabel={`${j.birthDate} ${b.day}`} value={day} onChangeText={(v) => setDay(digits(v, 2))} keyboardType="number-pad" maxLength={2} containerClassName="flex-1" />
-          <Field placeholder={b.month} accessibilityLabel={`${j.birthDate} ${b.month}`} value={month} onChangeText={(v) => setMonth(digits(v, 2))} keyboardType="number-pad" maxLength={2} containerClassName="flex-1" />
-          <Field placeholder={b.year} accessibilityLabel={`${j.birthDate} ${b.year}`} value={year} onChangeText={(v) => setYear(digits(v, 4))} keyboardType="number-pad" maxLength={4} containerClassName="flex-[1.4]" />
-        </View>
-
-        <Label className="mb-1.5 text-[13px]">{j.birthTime}</Label>
-        <View className="flex-row items-center gap-2">
-          <Field placeholder={b.hour} accessibilityLabel={`${j.birthTime} ${b.hour}`} value={hour} onChangeText={(v) => setHour(digits(v, 2))} keyboardType="number-pad" maxLength={2} containerClassName="flex-1" />
-          <Text className="font-heading text-xl text-sandalwood">:</Text>
-          <Field placeholder={b.minute} accessibilityLabel={`${j.birthTime} ${b.minute}`} value={minute} onChangeText={(v) => setMinute(digits(v, 2))} keyboardType="number-pad" maxLength={2} containerClassName="flex-1" />
-          <View className="w-32">
-            <Segmented
-              options={[
-                { value: 'AM', label: b.am },
-                { value: 'PM', label: b.pm },
-              ]}
-              value={pm}
-              onChange={setPm}
-            />
-          </View>
-        </View>
-        <Caption className="mt-1 mb-3">{j.birthTimeHint}</Caption>
-
-        <Label className="mb-1.5 text-[13px]">{j.birthPlace}</Label>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${b.chooseCity}: ${cityLabel}`}
-          accessibilityState={{ expanded: listOpen }}
-          onPress={() => {
-            haptic.tap();
-            setListOpen((o) => !o);
-          }}
-          className="flex-row items-center rounded-xl border border-line bg-white px-3.5 py-3">
-          <MapPin size={16} color={colors.goldDeep} />
-          <Text className="ml-2 flex-1 font-body-semibold text-[15px] text-sandalwood">{cityLabel}</Text>
-          <ChevronDown size={18} color={colors.sandalwood} style={{ transform: [{ rotate: listOpen ? '180deg' : '0deg' }] }} />
-        </Pressable>
-        {listOpen ? (
-          <View className="mt-1 max-h-72 overflow-hidden rounded-xl border border-line bg-white">
-            {[...BIRTH_PLACES.map((p) => ({ id: p.id, label: p.names[locale] })), { id: OTHER, label: j.otherPlace }].map((p) => (
-              <Pressable
-                key={p.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected: cityId === p.id }}
-                onPress={() => {
-                  haptic.tap();
-                  setCityId(p.id);
-                  setListOpen(false);
-                }}
-                className="flex-row items-center border-b border-line/60 px-3.5 py-2.5 active:bg-sand">
-                <Text className="flex-1 font-body text-[14px] text-sandalwood">{p.label}</Text>
-                {cityId === p.id ? <Check size={16} color={colors.saffron} /> : null}
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
-        {cityId === OTHER ? (
-          <View className="mt-3 rounded-xl bg-sand p-3">
-            <Field label={j.searchPlace} placeholder={j.searchPlaceholder} value={query} onChangeText={setQuery} returnKeyType="search" onSubmitEditing={() => void search()} />
-            <Button title={j.search} icon={Search} variant="outline" size="sm" onPress={() => void search()} loading={searching} />
-            {other ? (
-              <View className="mt-2 flex-row items-center gap-1.5">
-                <Check size={14} color={colors.success} />
-                <Text className="font-body-semibold text-[13px] text-success">
-                  {other.label} ({other.lat.toFixed(2)}°, {other.lng.toFixed(2)}°)
-                </Text>
-              </View>
-            ) : notFound ? (
-              <Caption className="mt-2">{j.noPlaces}</Caption>
-            ) : null}
-          </View>
-        ) : null}
-
+        <BirthInputs value={draft} onChange={setDraft} />
         {error ? (
           <View className="mt-3">
             <Banner tone="error">
@@ -184,6 +73,9 @@ export function JathakamSection() {
         ) : null}
         <View className="mt-4">
           <Button title={j.calculate} icon={Sparkles} onPress={calculate} />
+        </View>
+        <View className="mt-2">
+          <Button title={t.matching.openLink} icon={HeartHandshake} variant="ghost" size="sm" onPress={() => router.push('/matching')} />
         </View>
       </Card>
 
@@ -235,7 +127,8 @@ export function JathakamSection() {
               <Info size={13} color={colors.muted} style={{ marginTop: 2 }} />
               <Caption className="flex-1">{j.disclaimer}</Caption>
             </View>
-            <View className="mt-3">
+            <View className="mt-3 gap-2">
+              <Button title={j.downloadPdf} icon={FileDown} size="sm" loading={pdfBusy} onPress={() => void downloadPdf()} />
               <Button title={j.bookPooja} variant="outline" size="sm" onPress={() => router.push('/poojas')} />
             </View>
           </TempleArchCard>

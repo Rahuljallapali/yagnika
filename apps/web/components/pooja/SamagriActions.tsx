@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Copy, Printer, Share2 } from 'lucide-react';
 import { samagriChecklistHtml, samagriChecklistText, type Pooja, type SamagriGroup } from '@yagnika/shared';
 import { useI18n } from '@/lib/i18n/client';
+import { printHtml } from '@/lib/printHtml';
 
 type PoojaInfo = Pick<Pooja, 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'duration_minutes'>;
 
@@ -43,28 +44,7 @@ export function SamagriActions({ pooja, groups, className }: { pooja: PoojaInfo;
   }
 
   function print() {
-    const html = samagriChecklistHtml(pooja, groups, locale);
-    const w = window.open('', '_blank', 'width=820,height=900');
-    if (w) {
-      w.document.open();
-      w.document.write(html);
-      w.document.close();
-      w.focus();
-      // give fonts/SVG a moment to lay out before opening the print (Save as PDF) dialog
-      window.setTimeout(() => w.print(), 350);
-      return;
-    }
-    // Pop-up blocked: print through a hidden iframe instead.
-    const frame = document.createElement('iframe');
-    frame.setAttribute('aria-hidden', 'true');
-    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
-    frame.srcdoc = html;
-    frame.onload = () => {
-      frame.contentWindow?.focus();
-      frame.contentWindow?.print();
-      window.setTimeout(() => frame.remove(), 1000);
-    };
-    document.body.appendChild(frame);
+    printHtml(samagriChecklistHtml(pooja, groups, locale));
   }
 
   return (
