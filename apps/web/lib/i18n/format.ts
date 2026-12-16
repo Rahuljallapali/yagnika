@@ -9,6 +9,11 @@ const MONTHS_SHORT: Record<Locale, readonly string[]> = {
   te: ['జన', 'ఫిబ్ర', 'మార్చి', 'ఏప్రి', 'మే', 'జూన్', 'జులై', 'ఆగ', 'సెప్టెం', 'అక్టో', 'నవం', 'డిసెం'],
   hi: ['जन॰', 'फ़र॰', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुल॰', 'अग॰', 'सित॰', 'अक्टू॰', 'नव॰', 'दिस॰'],
 };
+const MONTHS_LONG: Record<Locale, readonly string[]> = {
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  te: ['జనవరి', 'ఫిబ్రవరి', 'మార్చి', 'ఏప్రిల్', 'మే', 'జూన్', 'జులై', 'ఆగస్టు', 'సెప్టెంబర్', 'అక్టోబర్', 'నవంబర్', 'డిసెంబర్'],
+  hi: ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'],
+};
 const DAYS_SHORT: Record<Locale, readonly string[]> = {
   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   te: ['ఆది', 'సోమ', 'మంగళ', 'బుధ', 'గురు', 'శుక్ర', 'శని'],
@@ -17,6 +22,9 @@ const DAYS_SHORT: Record<Locale, readonly string[]> = {
 
 /** Short month name, 0-based month. */
 export const monthNameL = (m: number, locale: Locale) => MONTHS_SHORT[locale][m];
+
+/** Full month name, 0-based month. */
+export const monthLongL = (m: number, locale: Locale) => MONTHS_LONG[locale][m];
 
 /** Short weekday name, 0 = Sunday. */
 export const dayShortL = (dow: number, locale: Locale) => DAYS_SHORT[locale][dow];

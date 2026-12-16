@@ -40,7 +40,12 @@ export default async function PanchangamPage({ searchParams }: { searchParams: P
         <TeluguCalendar key={date ?? 'today'} initialDate={date} initialLocation={initial} poojas={poojas.map((p) => ({ slug: p.slug, name: localized(p, 'name', locale) }))} />
       </div>
       <div id="year" className="mt-14 scroll-mt-24">
-        <YearPanchangam lat={initial.lat} lng={initial.lng} initialYear={date ? Number(date.slice(0, 4)) : undefined} />
+        <YearPanchangam
+          lat={initial.lat}
+          lng={initial.lng}
+          initialYear={date ? Number(date.slice(0, 4)) : undefined}
+          initialMonth={date ? Number(date.slice(5, 7)) - 1 : undefined}
+        />
       </div>
     </div>
   );

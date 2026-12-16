@@ -6,7 +6,7 @@
  * These are calculations for the given location. Local panchangams occasionally differ by a day
  * (different ayanamsa / observance conventions), so the UI should say "confirm with your pandit".
  */
-import type { Locale } from './i18n';
+import { PANCHANG_NAMES, type Locale } from './i18n';
 import { addDaysISO } from './time';
 import { dateFromJulianDay, elongation, julianDay, nakshatraIndexAt, sunRashiIndexAt, sunTimes, tithiIndexAt, weekdayOf } from './panchang';
 
@@ -413,4 +413,28 @@ export function monthHeadings(days: CalendarDay[], locale: Locale): { samvatsara
 /** Civil date (IST) of an instant given as JD. */
 export function istDateOfJd(jd: number): string {
   return new Date(dateFromJulianDay(jd).getTime() + 330 * 60000).toISOString().slice(0, 10);
+}
+
+/** What the year view can list: festivals, one kind of special day, or every day. */
+export const CALENDAR_INFO = ['FESTIVALS', 'EKADASHI', 'PURNIMA', 'AMAVASYA', 'PRADOSHAM', 'SANKASHTI', 'ALL'] as const;
+export type CalendarInfo = (typeof CALENDAR_INFO)[number];
+
+export function calendarInfoDays(days: readonly CalendarDay[], info: CalendarInfo): CalendarDay[] {
+  if (info === 'ALL') return [...days];
+  if (info === 'FESTIVALS') return days.filter((d) => d.festivals.length > 0);
+  return days.filter((d) => d.markers.includes(info));
+}
+
+/** Tithi name at sunrise (Pratipada … Purnima, Amavasya). */
+export function calendarTithiName(d: Pick<CalendarDay, 'tithi'>, locale: Locale): string {
+  const names = PANCHANG_NAMES[locale];
+  return d.tithi === 30 ? names.amavasya : names.tithi[(d.tithi - 1) % 15];
+}
+
+/** "Chaitra · Shukla Paksha Ekadashi" — the lunar month, paksha and tithi of a day. */
+export function calendarDayDetail(d: Pick<CalendarDay, 'tithi' | 'month' | 'adhika'>, locale: Locale): string {
+  const names = PANCHANG_NAMES[locale];
+  const masa = `${d.adhika ? `${ADHIKA_LABEL[locale]} ` : ''}${LUNAR_MONTH_NAMES[locale][d.month]}`;
+  const paksha = d.tithi <= 15 ? names.paksha.Shukla : names.paksha.Krishna;
+  return `${masa} ${MASAM_LABEL[locale]} · ${paksha} · ${calendarTithiName(d, locale)}`;
 }
