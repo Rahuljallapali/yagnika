@@ -1056,7 +1056,15 @@ export const webEn = {
     "show": "Show",
     "infoFestivals": "Festivals",
     "infoAll": "Every day",
-    "nothingIn": "None in {period}."
+    "nothingIn": "None in {period}.",
+    "comingUp": "Coming up",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "inDays": "In {n} days",
+    "book": "Book",
+    "bookPandit": "Book a pandit for {festival}",
+    "allFestivals": "All festivals",
+    "bookingFor": "Booking for {date}. You can change the date when you book."
   },
   "stotras": {
     "eyebrow": "Bhakti",

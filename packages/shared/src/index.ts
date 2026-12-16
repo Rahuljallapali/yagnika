@@ -5,6 +5,7 @@ export * from './panchang';
 export * from './muhurat';
 export * from './telugu-calendar';
 export * from './calendar-symbols';
+export * from './festival-poojas';
 export * from './jathakam';
 export * from './stotras';
 export * from './chant';

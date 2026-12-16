@@ -1,14 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, type ReactNode } from 'react';
-import { ArrowRight, ShoppingBasket, Truck, UserRoundCheck } from 'lucide-react';
+import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { ArrowRight, CalendarHeart, ShoppingBasket, Truck, UserRoundCheck } from 'lucide-react';
 import {
   cartTotals,
   computeQuote,
   formatINR,
   samagriCategoryLabel,
   samagriPurchasable,
+  validBookingDate,
   type CartLine,
   type PlatformSettings,
   type Pooja,
@@ -18,7 +19,7 @@ import {
 import { usePoojaCart } from '@/lib/cart';
 import type { ChecklistItemInfo } from '@/lib/samagri';
 import { useI18n } from '@/lib/i18n/client';
-import { formatPoojaDurationL } from '@/lib/i18n/format';
+import { formatDateL, formatPoojaDurationL } from '@/lib/i18n/format';
 import { CartEditor } from '@/components/samagri/CartEditor';
 import { SamagriImage } from '@/components/media/SamagriImage';
 import { SamagriActions } from '@/components/pooja/SamagriActions';
@@ -26,6 +27,10 @@ import { PriceBreakdown } from '@/components/pooja/PriceBreakdown';
 import { Ornament } from '@/components/brand/Ornament';
 
 type PoojaInfo = Pick<Pooja, 'id' | 'slug' | 'name' | 'name_sanskrit' | 'deity' | 'duration_minutes' | 'duration_max_minutes' | 'base_dakshina' | 'price_varies'>;
+const noSubscribe = () => () => undefined;
+/** ?date= from a festival / calendar link, read in the browser so the page itself stays cached. */
+const readDateParam = () => validBookingDate(new URLSearchParams(window.location.search).get('date'));
+
 type Settings = Pick<PlatformSettings, 'platform_fee' | 'commission_percent' | 'delivery_fee' | 'free_delivery_min'>;
 
 export function PoojaDetailClient({
@@ -60,13 +65,21 @@ export function PoojaDetailClient({
     [pooja.base_dakshina, totals.subtotal, hasItems, settings],
   );
 
-  const bookWithItems = `/user/book/${pooja.slug}?samagri=KIT`;
-  const bookSelf = `/user/book/${pooja.slug}?samagri=SELF`;
+  const date = useSyncExternalStore(noSubscribe, readDateParam, () => null);
+  const dateQuery = date ? `&date=${date}` : '';
+  const bookWithItems = `/user/book/${pooja.slug}?samagri=KIT${dateQuery}`;
+  const bookSelf = `/user/book/${pooja.slug}?samagri=SELF${dateQuery}`;
   const buyOnly = `/user/samagri/checkout?pooja=${pooja.slug}`;
   const shopAvailable = catalog.length > 0;
 
   const actions = (
     <div className="space-y-2.5">
+      {date && (
+        <p className="flex items-start gap-2 rounded-xl border border-gold/50 bg-sand/70 px-3 py-2 text-sm font-semibold text-sandalwood">
+          <CalendarHeart className="mt-0.5 h-4 w-4 shrink-0 text-saffron" aria-hidden />
+          {fmt(t.calendar.bookingFor, { date: formatDateL(`${date}T12:00:00+05:30`, locale) })}
+        </p>
+      )}
       <Link
         href={bookWithItems}
         className="btn-primary w-full"

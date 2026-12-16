@@ -1058,7 +1058,15 @@ export const webTe: WebDictionary = {
     "show": "చూపించు",
     "infoFestivals": "పండుగలు",
     "infoAll": "ప్రతి రోజు",
-    "nothingIn": "{period}లో ఏమీ లేవు."
+    "nothingIn": "{period}లో ఏమీ లేవు.",
+    "comingUp": "రాబోయే పండుగ",
+    "today": "ఈరోజు",
+    "tomorrow": "రేపు",
+    "inDays": "{n} రోజుల్లో",
+    "book": "బుక్ చేయండి",
+    "bookPandit": "{festival}కు పండితుని బుక్ చేయండి",
+    "allFestivals": "అన్ని పండుగలు",
+    "bookingFor": "{date} కోసం బుకింగ్. బుక్ చేసేటప్పుడు తేదీ మార్చుకోవచ్చు."
   },
   "stotras": {
     "eyebrow": "భక్తి",

@@ -11,6 +11,7 @@ import {
   calendarInfoDays,
   calendarTithiName,
   daySymbols,
+  poojasForDay,
   MARKER_SYMBOL,
   monthGrid,
   samvatsaraHeading,
@@ -57,12 +58,15 @@ export function YearPanchangam({
   initialYear,
   initialMonth,
   headingLevel = 'h2',
+  poojas = [],
 }: {
   lat: number;
   lng: number;
   initialYear?: number;
   /** 0..11 */
   initialMonth?: number;
+  /** Active catalog poojas (slug + localized name) — festival rows get "Book" links for the ones done on that day. */
+  poojas?: { slug: string; name: string }[];
   headingLevel?: 'h2' | 'h3';
 }) {
   const { locale, t, fmt } = useI18n();
@@ -97,6 +101,7 @@ export function YearPanchangam({
               : DAY_MARKER_NAMES[k][locale];
   const periodLabel = period === 'year' ? `${c.wholeYear} ${year}` : `${monthLongL(period, locale)} ${year}`;
   const fest = (d: CalendarDay) => d.festivals.map((f) => FESTIVAL_NAMES[f][locale]).join(', ');
+  const poojaNames = useMemo(() => new Map(poojas.map((p) => [p.slug, p.name])), [poojas]);
   const dayHref = (iso: string) => `/panchangam?date=${iso}#month`;
   const H = headingLevel;
 
@@ -207,6 +212,23 @@ export function YearPanchangam({
                         )}
                       </span>
                     </Link>
+                    {d.iso >= today &&
+                      (() => {
+                        const book = poojasForDay(d, 2).filter((slug) => poojaNames.has(slug));
+                        return book.length > 0 && (d.festivals.length > 0 || effectiveInfo !== 'ALL') ? (
+                          <div className="mt-1.5 flex flex-wrap gap-1.5 pl-[6.25rem]">
+                            {book.map((slug) => (
+                              <Link
+                                key={slug}
+                                href={`/poojas/${slug}?date=${d.iso}`}
+                                className="inline-flex items-center gap-1 rounded-full border border-saffron/50 bg-white px-2.5 py-0.5 text-xs font-semibold text-saffron-dark hover:bg-saffron hover:text-white"
+                              >
+                                {c.book}: {poojaNames.get(slug)}
+                              </Link>
+                            ))}
+                          </div>
+                        ) : null;
+                      })()}
                   </li>
                 );
               })}

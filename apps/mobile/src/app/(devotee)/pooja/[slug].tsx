@@ -6,6 +6,7 @@ import {
   groupSamagri,
   localized,
   samagriCategoryLabel,
+  validBookingDate,
 } from '@yagnika/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, Clock, Download, Share2, ShoppingBasket, Truck, UserRoundCheck } from 'lucide-react-native';
@@ -28,7 +29,7 @@ import { Body, Caption, H1, H2, Mantra, Overline } from '@/components/ui/Text';
 import { useAsync } from '@/hooks/useAsync';
 import { useOffers, useSamagriCatalog } from '@/hooks/useCatalog';
 import { usePoojaCart } from '@/hooks/usePoojaCart';
-import { formatPoojaDurationL, formatStartingPriceL } from '@/i18n/format';
+import { formatDateL, formatPoojaDurationL, formatStartingPriceL } from '@/i18n/format';
 import { fetchPoojaBySlug, fetchSamagri, fetchSettings } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
@@ -38,7 +39,11 @@ import { colors } from '@/lib/theme';
 import { useI18n } from '@/providers/I18nProvider';
 
 export default function PoojaDetails() {
-  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const params = useLocalSearchParams<{ slug: string; date?: string }>();
+  const slug = params.slug;
+  // a festival / calendar link can carry the day to book for
+  const date = validBookingDate(params.date);
+  const withDate = date ? { date } : {};
   const { t, fmt, locale } = useI18n();
   const insets = useSafeAreaInsets();
   const [exporting, setExporting] = useState<'share' | 'pdf' | null>(null);
@@ -109,8 +114,8 @@ export default function PoojaDetails() {
     }
   };
 
-  const bookWithItems = () => router.push({ pathname: '/book/[slug]', params: { slug: pooja.slug, samagri: 'KIT' } });
-  const bookSelf = () => router.push({ pathname: '/book/[slug]', params: { slug: pooja.slug, samagri: 'SELF' } });
+  const bookWithItems = () => router.push({ pathname: '/book/[slug]', params: { slug: pooja.slug, samagri: 'KIT', ...withDate } });
+  const bookSelf = () => router.push({ pathname: '/book/[slug]', params: { slug: pooja.slug, samagri: 'SELF', ...withDate } });
   const buyOnly = () => router.push({ pathname: '/samagri/checkout', params: { slug: pooja.slug } });
 
   return (
@@ -205,6 +210,14 @@ export default function PoojaDetails() {
                 <Text className="font-body-bold text-[13px] text-sandalwood">{samagriCategoryLabel('Keep Ready at Home', locale)}: </Text>
                 {keepReady.map((i) => i.name).join(', ')}
               </Text>
+            </View>
+          ) : null}
+
+          {date ? (
+            <View className="mt-4">
+              <Banner tone="info">
+                <BannerText>{fmt(t.calendar.bookingFor, { date: formatDateL(new Date(`${date}T12:00:00+05:30`), locale) })}</BannerText>
+              </Banner>
             </View>
           ) : null}
 

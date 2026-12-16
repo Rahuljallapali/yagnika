@@ -23,6 +23,7 @@ export default async function PanchangamPage({ searchParams }: { searchParams: P
     defaultLocation('Hyderabad'),
     getActivePoojas().catch(() => []),
   ]);
+  const poojaLinks = poojas.map((p) => ({ slug: p.slug, name: localized(p, 'name', locale) }));
   const initial = loc.label === 'Hyderabad' && loc.lat === 28.6139 ? { lat: 17.385, lng: 78.4867, label: 'Hyderabad' } : loc;
 
   return (
@@ -37,10 +38,11 @@ export default async function PanchangamPage({ searchParams }: { searchParams: P
         </Link>
       </div>
       <div className="mt-8">
-        <TeluguCalendar key={date ?? 'today'} initialDate={date} initialLocation={initial} poojas={poojas.map((p) => ({ slug: p.slug, name: localized(p, 'name', locale) }))} />
+        <TeluguCalendar key={date ?? 'today'} initialDate={date} initialLocation={initial} poojas={poojaLinks} />
       </div>
       <div id="year" className="mt-14 scroll-mt-24">
         <YearPanchangam
+          poojas={poojaLinks}
           lat={initial.lat}
           lng={initial.lng}
           initialYear={date ? Number(date.slice(0, 4)) : undefined}

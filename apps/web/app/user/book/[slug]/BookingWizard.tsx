@@ -99,6 +99,7 @@ export function BookingWizard({
   soldOut,
   catalog,
   offers,
+  initialDate,
 }: {
   userId: string;
   pooja: PoojaInfo;
@@ -112,6 +113,8 @@ export function BookingWizard({
   catalog: SamagriItem[];
   /** Live public offers that can apply to this pooja's booking */
   offers: PublicOffer[];
+  /** Date to open on (e.g. a festival picked in the calendar), already validated */
+  initialDate?: string;
 }) {
   const supabase = createClient();
   const { locale, t, fmt, plural, err: errText } = useI18n();
@@ -168,7 +171,7 @@ export function BookingWizard({
   // Any date from today to ~12 months ahead (calendar), then a suggested slot or an exact time.
   const today = useMemo(() => todayIST(), []);
   const lastDate = useMemo(() => addDaysISO(today, MAX_BOOKING_DAYS_AHEAD), [today]);
-  const [date, setDate] = useState<string>(today);
+  const [date, setDate] = useState<string>(() => initialDate ?? today);
   const [slot, setSlot] = useState<MuhuratSlot | null>(null);
   /** "HH:MM" typed by the devotee (e.g. fixed by their family purohit); '' = not used */
   const [ownTime, setOwnTime] = useState('');

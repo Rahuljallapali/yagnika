@@ -20,6 +20,7 @@ import {
   type AssignmentMode,
   type Booking,
   type MuhuratSlot,
+  validBookingDate,
   type NearbyPriest,
   type PaymentOption,
   type SamagriOption,
@@ -191,7 +192,7 @@ function ReviewRow({ icon: Icon, label, onEdit, children }: { icon: typeof Walle
 }
 
 export default function BookPooja() {
-  const params = useLocalSearchParams<{ slug: string; samagri?: string }>();
+  const params = useLocalSearchParams<{ slug: string; samagri?: string; date?: string }>();
   const { t, fmt, plural, locale } = useI18n();
   const inputFont = useInputFont();
   const PL = PANCHANG_LABELS[locale];
@@ -222,7 +223,7 @@ export default function BookPooja() {
   // Any date from today to ~12 months ahead (calendar), then a suggested slot or an exact time.
   const today = useMemo(() => todayIST(), []);
   const lastDate = useMemo(() => addDaysISO(today, MAX_BOOKING_DAYS_AHEAD), [today]);
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(() => validBookingDate(params.date, today) ?? today);
   const [slot, setSlotState] = useState<MuhuratSlot | null>(null);
   /** The selected slot is the devotee's own exact time (e.g. fixed by their purohit) */
   const [slotIsOwn, setSlotIsOwn] = useState(false);

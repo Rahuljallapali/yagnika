@@ -11,6 +11,7 @@ import { Mandala, Ornament, SectionHeading } from '@/components/brand/Ornament';
 import { Diya } from '@/components/brand/Diya';
 import { PanchangWidget } from '@/components/panchang/PanchangWidget';
 import { YearPanchangam } from '@/components/panchang/YearPanchangam';
+import { UpcomingFestivalBanner } from '@/components/panchang/UpcomingFestivalBanner';
 import { PoojaCard } from '@/components/pooja/PoojaCard';
 
 const nowMs = () => Date.now();
@@ -31,6 +32,7 @@ export default async function HomePage() {
   ]);
   const offers = offersFor(allOffers, null, null, nowMs()).slice(0, 6);
   const featured = poojas.slice(0, 6);
+  const poojaLinks = poojas.map((p) => ({ slug: p.slug, name: localized(p, 'name', locale) }));
   const countByCategory = new Map<string, number>();
   for (const p of poojas) countByCategory.set(p.category_id, (countByCategory.get(p.category_id) ?? 0) + 1);
 
@@ -80,6 +82,10 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <div className="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
+        <UpcomingFestivalBanner lat={loc.lat} lng={loc.lng} poojas={poojaLinks} />
+      </div>
+
       {offers.length > 0 && (
         <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
           <OfferCards offers={offers} />
@@ -90,10 +96,10 @@ export default async function HomePage() {
       <section id="panchang" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6">
         <SectionHeading eyebrow={t.home.panchangEyebrow} title={t.home.panchangTitle} subtitle={t.home.panchangSubtitle} />
         <div className="mt-6">
-          <PanchangWidget isoDate={todayIST()} initialLocation={loc} poojas={poojas.map((p) => ({ slug: p.slug, name: localized(p, 'name', locale) }))} />
+          <PanchangWidget isoDate={todayIST()} initialLocation={loc} poojas={poojaLinks} />
         </div>
         <div id="year" className="mt-12 scroll-mt-20">
-          <YearPanchangam lat={loc.lat} lng={loc.lng} />
+          <YearPanchangam lat={loc.lat} lng={loc.lng} poojas={poojaLinks} />
         </div>
       </section>
 

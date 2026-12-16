@@ -1,5 +1,5 @@
 import { getPanchang, type Panchang, type TimeWindow } from './panchang';
-import { istDateTime, formatTimeIST } from './time';
+import { addDaysISO, istDateTime, formatTimeIST, todayIST } from './time';
 
 /** Standard start times offered for home ceremonies (IST). */
 export const MUHURAT_START_TIMES = ['05:30', '07:00', '08:30', '10:00', '11:30', '13:00', '14:30', '16:00', '17:30', '19:00'] as const;
@@ -28,6 +28,13 @@ const contains = (a: TimeWindow, t: Date) => a.start <= t && t < a.end;
 export const MIN_BOOKING_LEAD_MINUTES = 120;
 /** Last bookable day, counted from today (calendar range). `create_booking` allows 365 days. */
 export const MAX_BOOKING_DAYS_AHEAD = 364;
+
+/** A date handed to the booking form (e.g. ?date= from a festival link): YYYY-MM-DD within the booking window, else null. */
+export function validBookingDate(value: unknown, today: string = todayIST()): string | null {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  if (Number.isNaN(Date.parse(`${value}T00:00:00Z`))) return null;
+  return value >= today && value <= addDaysISO(today, MAX_BOOKING_DAYS_AHEAD) ? value : null;
+}
 
 /** Whether a start instant is inside the bookable window: at least 2 h from now, at most ~12 months ahead. */
 export function inBookingWindow(start: Date, now: Date = new Date()): boolean {

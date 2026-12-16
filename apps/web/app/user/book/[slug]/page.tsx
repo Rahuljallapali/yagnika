@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
-import { cartFromPooja, localized, type Address } from '@yagnika/shared';
+import { cartFromPooja, localized, validBookingDate, type Address } from '@yagnika/shared';
 import { getI18n } from '@/lib/i18n/server';
 import { requireRole } from '@/lib/auth';
 import { getPlatformSettings, getPoojaBySlug, getPoojaSamagri, getPublicOffers, getSamagriCatalog } from '@/lib/data';
@@ -18,10 +18,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.meta.bookPooja };
 }
 
-export default async function BookPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ samagri?: string }> }) {
+export default async function BookPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ samagri?: string; date?: string }> }) {
   const { slug } = await params;
   const sp = await searchParams;
-  const { supabase, user, profile } = await requireRole(['USER', 'ADMIN'], `/user/book/${slug}`);
+  const initialDate = validBookingDate(sp.date);
+  const query = new URLSearchParams({ ...(sp.samagri ? { samagri: sp.samagri } : {}), ...(initialDate ? { date: initialDate } : {}) }).toString();
+  // keep the chosen samagri option and festival date through sign-in
+  const { supabase, user, profile } = await requireRole(['USER', 'ADMIN'], `/user/book/${slug}${query ? `?${query}` : ''}`);
   const { locale } = await getI18n();
   const pooja = await getPoojaBySlug(slug);
   if (!pooja) notFound();
@@ -68,6 +71,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
         addresses={(addresses ?? []) as Address[]}
         defaults={{ name: profile.full_name ?? '', phone: profile.phone ?? '' }}
         initialSamagri={sp.samagri === 'KIT' && catalog.length > 0 ? 'KIT' : 'SELF'}
+        initialDate={initialDate ?? undefined}
       />
     </div>
   );
