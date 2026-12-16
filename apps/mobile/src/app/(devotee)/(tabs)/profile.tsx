@@ -8,6 +8,7 @@ import { AvatarUpload } from '@/components/AvatarUpload';
 import { BecomePanditCard } from '@/components/BecomePandit';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { DeleteAccountCard, LegalLinks } from '@/components/Legal';
+import { NotifySettingsCard } from '@/components/notify/NotifySettingsCard';
 import { BlockedNotice } from '@/components/Notices';
 import { OrnateDivider } from '@/components/brand/Divider';
 import { SupportLink } from '@/components/support/Support';
@@ -144,6 +145,8 @@ export default function DevoteeProfile() {
         <Overline className="mb-2">{t.language.appLanguage}</Overline>
         <LanguageSwitcher variant="list" />
       </Card>
+
+      <NotifySettingsCard />
 
       <LinkRow icon={History} title={t.history.title} hint={t.profileApp.historyHint} href="/history" />
       <LinkRow icon={Package} title={t.orders.title} hint={t.profileApp.ordersHint} href="/orders" />

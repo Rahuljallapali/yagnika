@@ -27,6 +27,10 @@ export interface Profile {
   /** Set by Admin; a blocked account can't book, order, chat or review */
   is_blocked: boolean;
   blocked_reason: string | null;
+  /** Family-date and booking reminder emails (absent before the notifications migration) */
+  reminder_emails?: boolean;
+  /** Push notification the day before major festivals */
+  festival_push?: boolean;
   blocked_at: string | null;
   created_at: string;
   updated_at: string;

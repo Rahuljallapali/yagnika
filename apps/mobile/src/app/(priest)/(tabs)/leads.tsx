@@ -6,6 +6,7 @@ import { Alert, Pressable, Switch, View } from 'react-native';
 
 import { LeadCard } from '@/components/LeadCard';
 import { Diya } from '@/components/brand/Diya';
+import { PushCard } from '@/components/notify/PushCard';
 import { Text } from '@/components/ui/AppText';
 import { AppHeader, Screen } from '@/components/ui/Screen';
 import { Banner, BannerText, EmptyState, ErrorView, LoadingView } from '@/components/ui/States';
@@ -154,6 +155,7 @@ export default function LeadsRadar() {
           <BannerText tone="error">{actionError}</BannerText>
         </Banner>
       ) : null}
+      <PushCard priest />
       {!profile?.avatar_url ? (
         <Pressable onPress={() => router.push('/account')} className="mb-3 flex-row items-center gap-2 rounded-xl border border-gold/50 bg-sand px-3.5 py-3 active:opacity-80">
           <Camera size={16} color={colors.saffronDark} />

@@ -12,6 +12,7 @@ import { UpcomingFestivals } from '@/components/bhakti/UpcomingFestivals';
 import { PoojaTile } from '@/components/PoojaCard';
 import { OrnateDivider } from '@/components/brand/Divider';
 import { Logo } from '@/components/brand/Logo';
+import { PushCard } from '@/components/notify/PushCard';
 import { OfferCards, offersFor } from '@/components/offers/Offers';
 import { Text } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -82,6 +83,7 @@ export default function DevoteeHome() {
       </View>
 
       {profile?.is_blocked ? <BlockedNotice reason={profile.blocked_reason} compact /> : null}
+      <PushCard />
 
       {announcement ? (
         <View className="mb-4 flex-row items-start gap-2.5 rounded-2xl border border-gold/60 bg-sand px-4 py-3">

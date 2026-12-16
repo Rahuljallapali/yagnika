@@ -13,7 +13,7 @@ const SECTIONS = [
   'common', 'brand', 'home', 'panchang', 'geo', 'catalog', 'pooja', 'price', 'samagri', 'orders', 'checkout',
   'address', 'auth', 'role', 'dashboard', 'booking', 'tracker', 'stepper', 'chat', 'priestCard', 'payment',
   'profile', 'priest', 'priestForm', 'gate', 'media', 'privacy', 'stock', 'account', 'earnings', 'map', 'helpline', 'offers', 'upi',
-  'calendar', 'stotras', 'jathakam', 'japa', 'share', 'matching', 'muhuratFinder', 'family',
+  'calendar', 'stotras', 'jathakam', 'japa', 'share', 'matching', 'muhuratFinder', 'family', 'notifyUi',
 ];
 
 // Copy to a temp folder first so a half-saved file in apps/web can't be imported mid-edit twice.

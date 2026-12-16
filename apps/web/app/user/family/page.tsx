@@ -4,6 +4,7 @@ import { requireRole } from '@/lib/auth';
 import { getI18n } from '@/lib/i18n/server';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { FamilyDates } from '@/components/family/FamilyDates';
+import { PushPrompt } from '@/components/notify/PushPrompt';
 import { Alert } from '@/components/ui/Feedback';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -22,6 +23,9 @@ export default async function FamilyDatesPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
       <SectionHeading as="h1" eyebrow={t.family.eyebrow} title={t.family.title} subtitle={t.family.subtitle} />
+      <div className="mt-6 empty:hidden">
+        <PushPrompt />
+      </div>
       <div className="mt-8">
         {notReady ? <Alert tone="info">{t.family.notReady}</Alert> : <FamilyDates initial={(data ?? []) as FamilyDate[]} />}
       </div>

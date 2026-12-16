@@ -6,6 +6,7 @@ import { dictionaries } from '@/i18n';
 import { getRuntimeLocale } from '@/i18n/runtime';
 import { fetchProfile } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
+import { unregisterPush } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 
 interface AuthContextValue {
@@ -103,6 +104,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, loadProfile]);
 
   const signOut = useCallback(async () => {
+    // This phone stops getting the account's notifications.
+    await unregisterPush().catch(() => undefined);
     await supabase.auth.signOut();
     setProfileState(null);
   }, []);

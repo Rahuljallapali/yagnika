@@ -8,6 +8,7 @@ import { SectionHeading } from '@/components/brand/Ornament';
 import { PriestProfileForm } from '@/components/priest/PriestProfileForm';
 import { DeleteAccount } from '@/components/account/DeleteAccount';
 import { KycForm } from '@/components/priest/KycForm';
+import { NotificationSettings } from '@/components/notify/NotificationSettings';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -43,6 +44,9 @@ export default async function PriestProfilePage() {
       </div>
       <div id="kyc" className="mt-10 scroll-mt-24">
         <KycForm userId={user.id} initial={(kycRow as PriestKyc | null) ?? null} />
+      </div>
+      <div className="mt-10">
+        <NotificationSettings userId={user.id} initial={{ reminder_emails: profile.reminder_emails ?? true, festival_push: profile.festival_push ?? true }} />
       </div>
       <div className="mt-12">
         <DeleteAccount role="PRIEST" />

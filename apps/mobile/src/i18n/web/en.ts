@@ -1324,8 +1324,8 @@ export const webEn = {
       "one": "{n} day before",
       "other": "{n} days before"
     },
-    "remindSoon": "Reminders by app notification and email are coming soon.",
-    "remindSoonCalendar": "Until then, add the dates to your phone calendar.",
+    "remindSoon": "Reminders come by app notification, browser notification and email.",
+    "remindSoonCalendar": "You can also add the dates to your phone calendar.",
     "save": "Save",
     "confirmDelete": "Remove the date for {name}?",
     "emptyTitle": "No family dates yet",
@@ -1350,6 +1350,26 @@ export const webEn = {
     "reminderOn": "Reminder: {when}",
     "original": "Original date: {date}",
     "notReady": "Family dates will be available shortly. Please check back soon."
+  },
+  "notifyUi": {
+    "title": "Notifications",
+    "pushTitle": "Turn on notifications",
+    "pushText": "Get reminders for your poojas, family dates and festivals.",
+    "pushTextPriest": "Get an alert as soon as a new pooja request comes in near you.",
+    "enable": "Turn on",
+    "disable": "Turn off",
+    "later": "Not now",
+    "enabled": "Notifications are on for this device.",
+    "blocked": "Notifications are blocked. Allow them for yagnika.co.in in your browser settings.",
+    "blockedApp": "Notifications are off. Turn them on for Yagnika in your phone settings.",
+    "openSettings": "Open settings",
+    "unsupported": "This browser cannot show notifications.",
+    "iosHint": "On iPhone, first add Yagnika to your Home Screen (Share → Add to Home Screen).",
+    "emails": "Reminder emails",
+    "emailsHint": "Family dates and the day before a pooja.",
+    "festivals": "Festival notifications",
+    "festivalsHint": "A note the day before major festivals.",
+    "saved": "Saved"
   }
 };
 

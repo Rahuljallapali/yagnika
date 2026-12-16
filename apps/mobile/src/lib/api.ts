@@ -78,6 +78,10 @@ export async function updateMyProfile(userId: string, patch: { full_name: string
   return unwrap<Profile>(await supabase.from('profiles').update(patch).eq('id', userId).select('*').single());
 }
 
+export async function updateMyNotificationPrefs(userId: string, patch: { reminder_emails?: boolean; festival_push?: boolean }): Promise<Profile> {
+  return unwrap<Profile>(await supabase.from('profiles').update(patch).eq('id', userId).select('*').single());
+}
+
 export async function updateMyLanguage(userId: string, locale: Locale): Promise<Profile> {
   return unwrap<Profile>(await supabase.from('profiles').update({ preferred_language: locale }).eq('id', userId).select('*').single());
 }

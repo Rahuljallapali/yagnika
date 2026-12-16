@@ -28,6 +28,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // Everything except static assets, image optimisation, metadata images and files with extensions.
-    '/((?!_next/static|_next/image|favicon.ico|icon.svg|opengraph-image|mandala.svg|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|icon.svg|opengraph-image|mandala.svg|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|js|json)$).*)',
   ],
 };

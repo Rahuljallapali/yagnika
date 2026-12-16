@@ -15,6 +15,7 @@ import { EmptyState } from '@/components/ui/Feedback';
 import { LiveBookingsRefresher } from '@/components/booking/LiveBookingsRefresher';
 import { OrderStatusBadge } from '@/components/samagri/OrderParts';
 import { FamilyDatesCard } from '@/components/family/FamilyDatesCard';
+import { PushPrompt } from '@/components/notify/PushPrompt';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -56,6 +57,9 @@ export default async function UserDashboard() {
         </Link>
       </div>
 
+      <div className="mt-6 empty:hidden">
+        <PushPrompt />
+      </div>
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_400px]">
         <div className="space-y-10">
           <section aria-labelledby="active-h">

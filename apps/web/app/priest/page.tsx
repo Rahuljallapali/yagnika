@@ -6,6 +6,7 @@ import { POOJA_REF_EMBED } from '@/lib/samagri';
 import { requireActivePriest } from '@/lib/auth';
 import type { BookingWithPooja } from '@/components/booking/BookingListItem';
 import { LeadsRadar } from './LeadsRadar';
+import { PushPrompt } from '@/components/notify/PushPrompt';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -29,7 +30,11 @@ export default async function PriestHome() {
   if (error) throw new Error(`Could not load leads: ${error.message}`);
 
   return (
-    <LeadsRadar
+    <>
+      <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 empty:hidden">
+        <PushPrompt priest />
+      </div>
+      <LeadsRadar
       priest={{
         id: priest.id,
         full_name: priest.full_name,
@@ -43,6 +48,7 @@ export default async function PriestHome() {
       poojaNames={Object.fromEntries(poojas.map((p) => [p.id, localized(p, 'name', locale)]))}
       poojaImages={Object.fromEntries(poojas.map((p) => [p.id, p.image_url]))}
       poojaMaxMinutes={Object.fromEntries(poojas.map((p) => [p.id, p.duration_max_minutes]))}
-    />
+      />
+    </>
   );
 }

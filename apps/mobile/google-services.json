@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "165489125430",
+    "project_id": "yagnika-4f383",
+    "storage_bucket": "yagnika-4f383.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:165489125430:android:55f1e9e3bc9ab8ea215097",
+        "android_client_info": {
+          "package_name": "com.yagnika.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCppsVGithpEcUT5ohwE7Hje6zr16HKfdw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

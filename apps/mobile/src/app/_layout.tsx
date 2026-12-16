@@ -28,6 +28,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AnimatedSplash } from '@/components/brand/AnimatedSplash';
 import { ConfigMissing } from '@/components/ConfigMissing';
 import { LanguageSync } from '@/components/LanguageSync';
+import { PushSync } from '@/components/PushSync';
 import { isConfigured } from '@/lib/env';
 import { colors } from '@/lib/theme';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
@@ -64,6 +65,7 @@ export default function RootLayout() {
           {isConfigured ? (
             <AuthProvider>
               <LanguageSync />
+              <PushSync />
               <RootNavigator fontsReady={fontsLoaded || !!fontError} />
             </AuthProvider>
           ) : (

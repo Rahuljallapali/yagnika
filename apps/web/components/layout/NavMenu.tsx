@@ -7,6 +7,7 @@ import { LogIn, LogOut, Menu, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/client';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
+import { forgetPushToken, storedPushToken } from '@/lib/push/browser';
 
 export interface NavLink {
   href: string;
@@ -31,7 +32,17 @@ export function NavMenu({ links, signedIn, name, needsRole }: { links: NavLink[]
   const setOpen = (fn: (v: boolean) => boolean) => setOpenOn(fn(open) ? pathname : null);
 
   const signOut = (
-    <form action="/auth/signout" method="post">
+    <form
+      action="/auth/signout"
+      method="post"
+      onSubmit={(e) => {
+        // This browser's notifications stop with the session (the next person won't get them).
+        const input = e.currentTarget.elements.namedItem('push_token') as HTMLInputElement | null;
+        if (input) input.value = storedPushToken() ?? '';
+        forgetPushToken();
+      }}
+    >
+      <input type="hidden" name="push_token" defaultValue="" />
       <button type="submit" className="btn-ghost btn-sm">
         <LogOut className="h-4 w-4" aria-hidden /> {t.nav.signOut}
       </button>
