@@ -1,6 +1,6 @@
 import { STOTRA_CATEGORIES, STOTRA_CATEGORY_LABELS, stotraTitle, type StotraCategory } from '@yagnika/shared';
 import { router } from 'expo-router';
-import { BadgeCheck, BookOpenText, ChevronRight, Heart, Search, X } from 'lucide-react-native';
+import { BadgeCheck, BookOpenText, ChevronRight, CircleDot, Heart, Search, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 
@@ -108,5 +108,29 @@ export function StotraSection() {
         })
       )}
     </View>
+  );
+}
+
+/** "Japa counter" entry at the top of the Stotras section. */
+export function JapaLink() {
+  const { t } = useI18n();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => {
+        haptic.tap();
+        router.push('/japa');
+      }}
+      className="mb-4 flex-row items-center gap-3 rounded-2xl border border-gold/60 bg-white px-4 py-3 active:opacity-80"
+      style={cardShadow}>
+      <View className="h-11 w-11 items-center justify-center rounded-full bg-sand">
+        <CircleDot size={22} color={colors.saffronDark} />
+      </View>
+      <View className="flex-1">
+        <Text className="font-body-bold text-[15px] text-sandalwood">{t.japa.title}</Text>
+        <Caption className="text-[12px]">{t.japa.openText}</Caption>
+      </View>
+      <ChevronRight size={18} color={colors.muted} />
+    </Pressable>
   );
 }

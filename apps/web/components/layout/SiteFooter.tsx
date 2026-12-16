@@ -49,6 +49,7 @@ export async function SiteFooter() {
             ['/panchangam', t.footer.panchang],
             ['/festivals', t.footer.festivals],
             ['/stotras', t.footer.stotras],
+            ['/japa', t.footer.japa],
             ['/panchangam/jathakam', t.footer.jathakam],
           ])}
         </div>

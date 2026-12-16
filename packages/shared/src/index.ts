@@ -10,6 +10,7 @@ export * from './festival-info';
 export * from './jathakam';
 export * from './stotras';
 export * from './chant';
+export * from './japa';
 export * from './pricing';
 export * from './booking';
 export * from './contact';

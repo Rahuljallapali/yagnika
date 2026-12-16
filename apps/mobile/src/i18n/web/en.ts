@@ -1148,6 +1148,29 @@ export const webEn = {
     "invalid": "Enter a valid date, time and place of birth.",
     "future": "The date of birth cannot be in the future.",
     "bookPooja": "Book a pooja"
+  },
+  "japa": {
+    "title": "Japa counter",
+    "eyebrow": "Japa mala",
+    "subtitle": "Count your mantra on a mala of 108 beads. Tap the mala, or press Space, for each repetition.",
+    "metaDescription": "A free online japa mala: count Om Namah Shivaya, Sri Rama, Hare Krishna, Gayatri or any mantra in rounds of 108, with a bell at each mala and a daily streak.",
+    "openText": "Count your mantra on a 108-bead mala",
+    "mantra": "Mantra",
+    "beads": "Beads per mala",
+    "tap": "Tap to count",
+    "tapHint": "Tap anywhere on the mala · Space or Enter on a keyboard",
+    "countLabel": "{count} of {beads}",
+    "today": "Today",
+    "daysInRow": "Days in a row",
+    "malasLabel": "Malas this sitting",
+    "undo": "Undo",
+    "reset": "New sitting",
+    "resetConfirm": "Start a new sitting? Today’s total and your streak are kept.",
+    "sound": "Bell",
+    "vibrate": "Vibrate",
+    "roundDone": "Mala {n} complete",
+    "anyHint": "Chant any mantra of your choice and keep the count here.",
+    "saved": "Your count is saved on this device."
   }
 };
 

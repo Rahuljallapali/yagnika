@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CalendarDays, Sparkles } from 'lucide-react';
+import { CalendarDays, CircleDot, Sparkles } from 'lucide-react';
 import { getI18n } from '@/lib/i18n/server';
 import { getStotraList } from '@/lib/stotras';
 import { SectionHeading } from '@/components/brand/Ornament';
@@ -17,6 +17,9 @@ export default async function StotrasPage() {
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <SectionHeading as="h1" eyebrow={t.stotras.eyebrow} title={t.stotras.title} subtitle={t.stotras.subtitle} />
       <div className="mt-4 flex flex-wrap gap-2">
+        <Link href="/japa" className="btn-primary btn-sm">
+          <CircleDot className="h-4 w-4" aria-hidden /> {t.japa.title}
+        </Link>
         <Link href="/panchangam" className="btn-outline btn-sm">
           <CalendarDays className="h-4 w-4" aria-hidden /> {t.nav.panchangam}
         </Link>

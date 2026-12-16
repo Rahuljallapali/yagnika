@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { CalendarSection } from '@/components/bhakti/CalendarSection';
 import { JathakamSection } from '@/components/bhakti/JathakamSection';
-import { StotraSection } from '@/components/bhakti/StotraSection';
+import { JapaLink, StotraSection } from '@/components/bhakti/StotraSection';
 import { Segmented } from '@/components/ui/Card';
 import { AppHeader, Screen } from '@/components/ui/Screen';
 import { useI18n } from '@/providers/I18nProvider';
@@ -38,7 +38,12 @@ export default function BhaktiTab() {
           onChange={setSection}
         />
       </View>
-      {section === 'panchangam' ? <CalendarSection key={params.view ?? 'month'} initialMode={params.view === 'year' ? 'year' : 'month'} /> : section === 'stotras' ? <StotraSection /> : <JathakamSection />}
+      {section === 'panchangam' ? <CalendarSection key={params.view ?? 'month'} initialMode={params.view === 'year' ? 'year' : 'month'} /> : section === 'stotras' ? (
+        <>
+          <JapaLink />
+          <StotraSection />
+        </>
+      ) : <JathakamSection />}
     </Screen>
   );
 }
