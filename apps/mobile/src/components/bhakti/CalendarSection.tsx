@@ -8,6 +8,7 @@ import {
   localizePanchang,
   LUNAR_MONTH_NAMES,
   MASAM_LABEL,
+  panchangShareCard,
   monthHeadings,
   PANCHANG_LABELS,
   PANCHANG_NAMES,
@@ -23,11 +24,12 @@ import { Pressable, View } from 'react-native';
 
 import { Text } from '@/components/ui/AppText';
 import { YearView } from './YearView';
+import { ShareButton } from '@/components/share/ShareButton';
 import { Card, Segmented } from '@/components/ui/Card';
 import { MonthCalendar } from '@/components/ui/MonthCalendar';
 import { Caption, Overline } from '@/components/ui/Text';
 import { useDeviceLocation } from '@/hooks/useDeviceLocation';
-import { formatDateL } from '@/i18n/format';
+import { formatDateL, formatDayLongL } from '@/i18n/format';
 import { haptic } from '@/lib/haptics';
 import { colors } from '@/lib/theme';
 import { useI18n } from '@/providers/I18nProvider';
@@ -121,7 +123,22 @@ export function CalendarSection({ initialMode = 'month' }: { initialMode?: 'mont
 
       {sel ? (
         <Card className="mt-4">
-          <Overline>{selected === today ? t.panchang.aajKa : t.calendar.dayPanchang}</Overline>
+          <View className="flex-row items-start justify-between gap-2">
+            <Overline className="flex-1">{selected === today ? t.panchang.aajKa : t.calendar.dayPanchang}</Overline>
+            <ShareButton
+              card={() =>
+                panchangShareCard({
+                  iso: selected,
+                  lat,
+                  lng,
+                  locale,
+                  eyebrow: selected === today ? t.panchang.aajKa : t.calendar.dayPanchang,
+                  dateLabel: formatDayLongL(selected, locale),
+                  place: placeLabel,
+                })
+              }
+            />
+          </View>
           <Text className="mt-1 font-heading text-[17px] text-sandalwood">{formatDateL(noon(sel.iso), locale)}</Text>
           <Text className="font-body text-[13px] text-sandalwood-soft">
             {sel.adhika ? `${ADHIKA_LABEL[locale]} ` : ''}

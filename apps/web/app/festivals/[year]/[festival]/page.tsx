@@ -17,6 +17,9 @@ import {
   calendarTithiName,
   daysBetweenISO,
   festivalFromSlug,
+  festivalSlug,
+  festivalShareCard,
+  SHARE_SITE,
   festivalYear,
   localized,
   samvatsaraHeading,
@@ -32,6 +35,7 @@ import { formatDayLongL, monthLongL } from '@/lib/i18n/format';
 import { festivalDates, festivalDays, festivalsPath, languageAlternates, localizedPath } from '@/lib/festivals';
 import { cn } from '@/lib/utils';
 import { SymbolIcon, Thoranam } from '@/components/panchang/CalendarSymbol';
+import { ShareCardButton } from '@/components/share/ShareCardButton';
 
 type Params = { year: string; festival: string };
 
@@ -132,9 +136,26 @@ export default async function FestivalPage({ params }: { params: Promise<Params>
                   ))}
                 </dl>
                 <p className="mt-3 text-sm text-sandalwood-soft">{samvatsaraHeading(d.samvatsara, locale)}</p>
-                <Link href={`/panchangam?date=${d.iso}`} className="btn-ghost btn-sm mt-2">
-                  <CalendarDays className="h-4 w-4" aria-hidden /> {f.openPanchangam}
-                </Link>
+                <div className="mt-3 flex flex-wrap justify-center gap-2">
+                  <ShareCardButton
+                    fileName={`yagnika-${festivalSlug(id)}-${d.iso.slice(0, 4)}.png`}
+                    path={localizedPath(festivalsPath(Number(d.iso.slice(0, 4)), id), locale)}
+                    card={festivalShareCard({
+                      id,
+                      day: d,
+                      locale,
+                      eyebrow: f.eyebrow,
+                      title: fmt(f.title, { festival, year: d.iso.slice(0, 4) }),
+                      dateLabel: formatDayLongL(d.iso, locale),
+                      about: FESTIVAL_ABOUT[id][locale],
+                      labels: { masam: f.masam, paksha: f.paksha, tithi: f.tithi, nakshatra: f.nakshatra },
+                      link: `${SHARE_SITE}${festivalsPath(Number(d.iso.slice(0, 4)), id)}`,
+                    })}
+                  />
+                  <Link href={`/panchangam?date=${d.iso}`} className="btn-ghost btn-sm">
+                    <CalendarDays className="h-4 w-4" aria-hidden /> {f.openPanchangam}
+                  </Link>
+                </div>
               </section>
             );
           })}

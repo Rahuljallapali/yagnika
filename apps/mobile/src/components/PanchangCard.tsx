@@ -3,6 +3,7 @@ import {
   getPanchang,
   localized,
   localizePanchang,
+  panchangShareCard,
   MUHURAT_QUALITY_LABELS,
   PANCHANG_LABELS,
   recommendPoojas,
@@ -20,8 +21,9 @@ import { TempleArchCard } from './brand/TempleArch';
 import { Text } from './ui/AppText';
 import { Badge } from './ui/Card';
 import { Caption, Overline } from './ui/Text';
+import { ShareButton } from './share/ShareButton';
 import type { Coords, LocationStatus } from '@/hooks/useDeviceLocation';
-import { formatDateL, formatTimeOnDayL } from '@/i18n/format';
+import { formatDateL, formatDayLongL, formatTimeOnDayL } from '@/i18n/format';
 import { haptic } from '@/lib/haptics';
 import { colors } from '@/lib/theme';
 import { useI18n } from '@/providers/I18nProvider';
@@ -171,6 +173,21 @@ export function PanchangCard({ coords, place, locationStatus, onRequestLocation,
         ))
       )}
       {!coords && locationStatus === 'denied' ? <Text className="mt-1 font-body text-[11px] text-muted">{t.panchangApp.deniedNote}</Text> : null}
+      <View className="mt-2 items-center">
+        <ShareButton
+          card={() =>
+            panchangShareCard({
+              iso: today,
+              lat: coords?.lat ?? 28.6139,
+              lng: coords?.lng ?? 77.209,
+              locale,
+              eyebrow: t.panchang.aajKa,
+              dateLabel: formatDayLongL(today, locale),
+              place: locationLabel,
+            })
+          }
+        />
+      </View>
       <Pressable
         accessibilityRole="link"
         onPress={() => {

@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { LocateFixed, MapPin, Moon, Sparkles, Sun, Sunrise, Sunset } from 'lucide-react';
-import { formatTimeIST, getPanchang, localizePanchang, PANCHANG_LABELS, recommendPoojas, type TimeWindow } from '@yagnika/shared';
+import { formatTimeIST, getPanchang, localizePanchang, PANCHANG_LABELS, panchangShareCard, recommendPoojas, type TimeWindow } from '@yagnika/shared';
 import { geoErrorCode, getBrowserLocation, type GeoErrorCode } from '@/lib/geo';
-import { formatDateL, formatTimeOnDayL } from '@/lib/i18n/format';
+import { formatDateL, formatDayLongL, formatTimeOnDayL } from '@/lib/i18n/format';
 import { useI18n } from '@/lib/i18n/client';
 import { cn } from '@/lib/utils';
 import { Spinner } from '@/components/ui/Feedback';
+import { ShareCardButton } from '@/components/share/ShareCardButton';
 
 export interface PanchangLocation {
   lat: number;
@@ -116,15 +117,33 @@ export function PanchangWidget({
               <MapPin className="h-3.5 w-3.5" aria-hidden /> {loc.label ?? t.panchang.yourLocation}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={useMyLocation}
-            disabled={locating}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
-          >
-            {locating ? <Spinner className="h-3.5 w-3.5" /> : <LocateFixed className="h-3.5 w-3.5" aria-hidden />}
-            {loc.label === null ? t.panchang.refreshLocation : t.panchang.useMyLocation}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <ShareCardButton
+              tone="onDark"
+              fileName={`yagnika-panchangam-${isoDate}.png`}
+              path={`/panchangam?date=${isoDate}`}
+              card={() =>
+                panchangShareCard({
+                  iso: isoDate,
+                  lat: loc.lat,
+                  lng: loc.lng,
+                  locale,
+                  eyebrow: heading ?? t.panchang.aajKa,
+                  dateLabel: formatDayLongL(isoDate, locale),
+                  place: loc.label,
+                })
+              }
+            />
+            <button
+              type="button"
+              onClick={useMyLocation}
+              disabled={locating}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
+            >
+              {locating ? <Spinner className="h-3.5 w-3.5" /> : <LocateFixed className="h-3.5 w-3.5" aria-hidden />}
+              {loc.label === null ? t.panchang.refreshLocation : t.panchang.useMyLocation}
+            </button>
+          </div>
         </div>
         <div className="mt-5 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           <div className="rounded-xl bg-white/10 px-3 py-2">

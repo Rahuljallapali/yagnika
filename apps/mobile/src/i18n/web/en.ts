@@ -1171,6 +1171,15 @@ export const webEn = {
     "roundDone": "Mala {n} complete",
     "anyHint": "Chant any mantra of your choice and keep the count here.",
     "saved": "Your count is saved on this device."
+  },
+  "share": {
+    "share": "Share",
+    "preparing": "Preparing…",
+    "failed": "Couldn’t make the picture — try again",
+    "close": "Close",
+    "fallbackHint": "Download the picture and attach it in WhatsApp, or send the link.",
+    "download": "Download picture",
+    "whatsapp": "Send link on WhatsApp"
   }
 };
 

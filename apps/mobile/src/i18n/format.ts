@@ -21,6 +21,19 @@ const DAYS_SHORT: Record<Locale, readonly string[]> = {
   hi: ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'],
 };
 
+const DAYS_LONG: Record<Locale, readonly string[]> = {
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  te: ['ఆదివారం', 'సోమవారం', 'మంగళవారం', 'బుధవారం', 'గురువారం', 'శుక్రవారం', 'శనివారం'],
+  hi: ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'],
+};
+
+/** "Sunday, 20 December 2026" for a YYYY-MM-DD date. */
+export function formatDayLongL(isoDate: string, locale: Locale): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return `${DAYS_LONG[locale][dow]}, ${d} ${MONTHS_LONG[locale][m - 1]} ${y}`;
+}
+
 function istParts(input: Date | string) {
   const d = new Date(new Date(input).getTime() + IST_OFFSET_MINUTES * 60000);
   return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), dow: d.getUTCDay() };
