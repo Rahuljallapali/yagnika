@@ -129,6 +129,12 @@ export function PaymentSheet({ payment, onClose, successLabel }: { payment: Paym
       body = amount ? fmt(t.payApp.receivedText, { purpose, amount }) : fmt(t.payApp.receivedPlain, { purpose });
       action = { label: successLabel ?? t.common.continue, variant: 'primary' };
       break;
+    case 'duplicate':
+      icon = <Clock3 size={48} color={colors.goldDeep} />;
+      title = t.payment.duplicate;
+      body = state.message;
+      action = { label: t.common.close, variant: 'outline' };
+      break;
     case 'failed':
       icon = <CircleX size={52} color={colors.danger} />;
       title = t.payment.failed;

@@ -4,12 +4,18 @@
  *  channel "web"    → Razorpay Order, completed in the browser with Checkout.js
  *  channel "mobile" → Razorpay Payment Link, opened in the in-app browser (works in Expo Go)
  *
- * Amounts are always derived server-side. Nothing here marks a payment as paid; only the
- * signature-verified `razorpay-webhook` function does that.
+ * Amounts are always derived server-side. A payment is marked paid only on Razorpay's word (the
+ * signature-verified webhook, or an API lookup with our secret key in settle.ts).
+ *
+ * No double charges: a payment for the same thing that is still open (last 25 minutes) is reused,
+ * so Razorpay lets it be paid only once. If one was in fact paid already (webhook not here yet),
+ * it is settled now and the request answers ALREADY_PAID. Older payment links for it are
+ * cancelled so they cannot be paid later.
  */
 import { corsHeaders, json, HttpError, requireEnv } from '../_shared/http.ts';
 import { adminClient, publicSupabaseUrl } from '../_shared/supabase.ts';
-import { createOrder, createPaymentLink } from '../_shared/razorpay.ts';
+import { cancelPaymentLink, createOrder, createPaymentLink, fetchPaymentLink } from '../_shared/razorpay.ts';
+import { findCaptured, settlePayment } from '../_shared/settle.ts';
 
 type Purpose = 'PRIEST_ONBOARDING' | 'BOOKING_ADVANCE' | 'BOOKING_BALANCE' | 'DAKSHINA_TIP' | 'SAMAGRI_ORDER';
 type Channel = 'web' | 'mobile';
@@ -22,6 +28,9 @@ interface Body {
   amount?: number;
   return_url?: string;
 }
+
+/** How long an unpaid Razorpay order / link is offered again (links expire after 30 minutes). */
+const REUSE_MS = 25 * 60 * 1000;
 
 const TIP_MIN = 11;
 const TIP_MAX = 50000;
@@ -121,6 +130,64 @@ Deno.serve(async (req) => {
 
     const amountPaise = amountRupees * 100;
 
+    // ---- An open payment for the same thing? --------------------------------------------------
+    let openQ = db
+      .from('payments')
+      .select('id, amount_paise, razorpay_order_id, razorpay_payment_link_id')
+      .eq('user_id', user.id)
+      .eq('purpose', body.purpose)
+      .eq('method', 'RAZORPAY')
+      .eq('status', 'CREATED')
+      .gte('created_at', new Date(Date.now() - REUSE_MS).toISOString())
+      .order('created_at', { ascending: false })
+      .limit(5);
+    openQ = bookingId ? openQ.eq('booking_id', bookingId) : openQ.is('booking_id', null);
+    openQ = samagriOrderId ? openQ.eq('samagri_order_id', samagriOrderId) : openQ.is('samagri_order_id', null);
+    const { data: open } = await openQ;
+    const openPayments = (open ?? []) as { id: string; amount_paise: number; razorpay_order_id: string | null; razorpay_payment_link_id: string | null }[];
+
+    for (const o of openPayments) {
+      const hit = await findCaptured(o);
+      if (hit) {
+        await settlePayment(db, o.id, hit.razorpayPaymentId, hit.amountPaise, hit.raw);
+        throw new HttpError(409, 'ALREADY_PAID');
+      }
+    }
+
+    const contact = profile.phone ? String(profile.phone).replace(/\D/g, '').slice(-10) : undefined;
+    const sameAmount = openPayments.filter((o) => o.amount_paise === amountPaise);
+    if (body.channel === 'web') {
+      const reuse = sameAmount.find((o) => o.razorpay_order_id);
+      if (reuse) {
+        return json({
+          channel: 'web',
+          payment_id: reuse.id,
+          key_id: requireEnv('RAZORPAY_KEY_ID'),
+          order_id: reuse.razorpay_order_id,
+          amount_paise: amountPaise,
+          currency: 'INR',
+          name: 'Yagnika',
+          description,
+          prefill: { name: profile.full_name ?? undefined, email: profile.email ?? user.email ?? undefined, contact },
+        });
+      }
+    } else {
+      for (const o of sameAmount) {
+        if (!o.razorpay_payment_link_id) continue;
+        const link = await fetchPaymentLink(o.razorpay_payment_link_id).catch(() => null);
+        // Still payable for at least 3 more minutes: open the same link again.
+        if (link?.status === 'created' && (link.expire_by ?? 0) * 1000 > Date.now() + 3 * 60 * 1000) {
+          return json({ channel: 'mobile', payment_id: o.id, short_url: link.short_url, amount_paise: amountPaise });
+        }
+      }
+    }
+    // Starting afresh: older links must not be payable any more.
+    for (const o of openPayments) {
+      if (!o.razorpay_payment_link_id) continue;
+      await cancelPaymentLink(o.razorpay_payment_link_id).catch(() => null);
+      await db.rpc('fail_payment', { p_payment_id: o.id, p_raw: { source: 'superseded' } });
+    }
+
     const { data: payment, error: insErr } = await db
       .from('payments')
       .insert({ user_id: user.id, booking_id: bookingId, samagri_order_id: samagriOrderId, purpose: body.purpose, amount_paise: amountPaise })
@@ -134,7 +201,6 @@ Deno.serve(async (req) => {
       ...(bookingId ? { booking_id: bookingId } : {}),
       ...(samagriOrderId ? { samagri_order_id: samagriOrderId } : {}),
     };
-    const contact = profile.phone ? String(profile.phone).replace(/\D/g, '').slice(-10) : undefined;
 
     if (body.channel === 'web') {
       const order = await createOrder({ amountPaise, receipt: payment.id, notes });
@@ -156,13 +222,19 @@ Deno.serve(async (req) => {
     const callbackUrl = returnTo
       ? `${publicSupabaseUrl()}/functions/v1/payment-return?to=${encodeURIComponent(returnTo)}`
       : undefined;
-    const link = await createPaymentLink({
+    const linkInput = {
       amountPaise,
       referenceId: payment.id,
       description,
       customer: { name: profile.full_name ?? undefined, email: profile.email ?? user.email ?? undefined, contact },
       callbackUrl,
       notes,
+    };
+    // Razorpay refuses a link when it dislikes the phone or email (e.g. 9999999999); the customer
+    // details only prefill the form, so try once more without them rather than block the payment.
+    const link = await createPaymentLink(linkInput).catch((e) => {
+      console.warn('[create-payment] link refused, retrying without contact details:', e instanceof Error ? e.message : e);
+      return createPaymentLink({ ...linkInput, customer: { name: linkInput.customer.name } });
     });
     await db.from('payments').update({ razorpay_payment_link_id: link.id }).eq('id', payment.id);
     return json({ channel: 'mobile', payment_id: payment.id, short_url: link.short_url, amount_paise: amountPaise });

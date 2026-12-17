@@ -55,7 +55,20 @@ export type PayRequest =
   | { purpose: 'BOOKING_ADVANCE' | 'BOOKING_BALANCE'; booking_id: string }
   | { purpose: 'DAKSHINA_TIP'; booking_id: string; amount: number };
 
-export type PayPhase = 'idle' | 'creating' | 'checkout' | 'confirming' | 'captured' | 'failed' | 'not_completed' | 'pending' | 'error';
+export type PayPhase = 'idle' | 'creating' | 'checkout' | 'confirming' | 'captured' | 'duplicate' | 'failed' | 'not_completed' | 'pending' | 'error';
+
+/** The `error` code of a failed Edge Function call, if it sent one. */
+async function functionErrorCode(error: unknown): Promise<string | null> {
+  const ctx = (error as { context?: unknown } | null)?.context;
+  if (ctx && typeof (ctx as Response).clone === 'function') {
+    try {
+      return ((await (ctx as Response).clone().json()) as { error?: string })?.error ?? null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
 
 function waitForRazorpay(timeoutMs = 15000): Promise<NonNullable<Window['Razorpay']>> {
   return new Promise((resolve, reject) => {
@@ -84,7 +97,9 @@ const logoDataUri = () => `data:image/svg+xml;base64,${window.btoa(logoMarkSvg)}
 
 /**
  * Razorpay Checkout for the web. The client never marks anything as paid: after the checkout
- * closes we wait for the signature-verified webhook to flip `payments.status` (realtime + polling).
+ * closes we wait for `payments.status` to change (realtime + polling), which only the server does —
+ * on the signature-verified webhook, or when verify-payment looks the order up with Razorpay.
+ * A payment for something already paid (`surplus`) is shown as such: it is refunded automatically.
  */
 export function useRazorpay(
   opts: {
@@ -131,25 +146,34 @@ export function useRazorpay(
         if (next === 'captured') onCapturedRef.current?.(paymentId, purpose);
       };
 
-      const consider = (status: PaymentStatus) => {
+      const consider = (status: PaymentStatus, surplus = false) => {
         lastStatus = status;
-        if (status === 'CAPTURED') settle('captured');
+        if (surplus && (status === 'CAPTURED' || status === 'REFUNDED')) settle('duplicate');
+        else if (status === 'CAPTURED') settle('captured');
         // After a successful checkout a FAILED row can be an earlier attempt in the same modal; the
         // capture webhook will overwrite it, so only treat FAILED as final when the user dismissed.
         else if (status === 'FAILED' && source === 'dismiss') settle('failed');
-        else if (status === 'REFUNDED') settle('failed');
       };
 
       const channel = supabase
         .channel(`payment-${paymentId}`)
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'payments', filter: `id=eq.${paymentId}` }, (payload) => {
-          consider((payload.new as { status: PaymentStatus }).status);
+          const row = payload.new as { status: PaymentStatus; surplus?: boolean };
+          consider(row.status, row.surplus);
         })
         .subscribe();
 
+      // Ask Razorpay through the server now and then (in case the webhook is slow or missed).
+      const verify = async () => {
+        const { data } = await supabase.functions.invoke<{ status: PaymentStatus; surplus: boolean }>('verify-payment', { body: { payment_id: paymentId } });
+        if (data?.status) consider(data.status, data.surplus);
+      };
+      let ticks = 0;
       const poll = async () => {
-        const { data } = await supabase.from('payments').select('status').eq('id', paymentId).maybeSingle();
-        if (data?.status) consider(data.status as PaymentStatus);
+        ticks++;
+        if (ticks % 3 === 1) return verify();
+        const { data } = await supabase.from('payments').select('status, surplus').eq('id', paymentId).maybeSingle();
+        if (data?.status) consider(data.status as PaymentStatus, !!data.surplus);
       };
       void poll();
       const interval = window.setInterval(poll, 2500);
@@ -180,6 +204,13 @@ export function useRazorpay(
       const { data, error: fnError } = await supabase.functions.invoke<CreatePaymentResponse>('create-payment', {
         body: { ...req, channel: 'web' },
       });
+      if (fnError && (await functionErrorCode(fnError)) === 'ALREADY_PAID') {
+        // An earlier checkout for this was paid after all (its confirmation had not arrived yet).
+        setInfo(null);
+        setPhase('captured');
+        onCapturedRef.current?.('', req.purpose);
+        return;
+      }
       if (fnError || !data) {
         setError(fnError ? await functionErrorMessage(fnError, locale) : t.payment.startFailed);
         setPhase('error');
@@ -232,7 +263,7 @@ export function useRazorpay(
   }, [stopWatching]);
 
   const busy = phase === 'creating' || phase === 'checkout' || phase === 'confirming';
-  const showDialog = phase === 'creating' || phase === 'confirming' || phase === 'captured' || phase === 'failed' || phase === 'pending' || phase === 'not_completed' || phase === 'error';
+  const showDialog = phase === 'creating' || phase === 'confirming' || phase === 'captured' || phase === 'duplicate' || phase === 'failed' || phase === 'pending' || phase === 'not_completed' || phase === 'error';
   const dismissible = phase !== 'creating' && phase !== 'confirming';
   const label = info ? PAYMENT_PURPOSE_LABEL_I18N[locale][info.purpose] : t.payment.title;
 
@@ -261,6 +292,13 @@ export function useRazorpay(
               <CheckCircle2 className="h-14 w-14 text-success" aria-hidden />
               <p className="mt-3 text-lg font-bold">{t.payment.received}</p>
               {info && <p className="mt-1 text-sm text-sandalwood-soft">{formatINR(info.amount)} · {label}</p>}
+            </>
+          )}
+          {phase === 'duplicate' && (
+            <>
+              <CircleAlert className="h-14 w-14 text-marigold" aria-hidden />
+              <p className="mt-3 text-lg font-bold">{t.payment.duplicate}</p>
+              <p className="mt-1 text-sm text-sandalwood-soft">{t.payment.duplicateText}</p>
             </>
           )}
           {phase === 'failed' && (

@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { dictionaries } from '@/i18n';
 import { getRuntimeLocale } from '@/i18n/runtime';
 import { fetchRazorpayEnabled, fetchUpiSettings, type UpiSettings } from '@/lib/api';
+import { FunctionsHttpError } from '@supabase/supabase-js';
+
 import { functionErrorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 import { supabase } from '@/lib/supabase';
@@ -16,7 +18,7 @@ export type PayRequest =
   | { purpose: 'DAKSHINA_TIP'; bookingId: string; amount: number }
   | { purpose: 'SAMAGRI_ORDER'; orderId: string };
 
-export type PaymentOutcome = 'CAPTURED' | 'FAILED' | 'TIMEOUT' | 'CLOSED' | 'ERROR' | 'UPI_SUBMITTED';
+export type PaymentOutcome = 'CAPTURED' | 'DUPLICATE' | 'FAILED' | 'TIMEOUT' | 'CLOSED' | 'ERROR' | 'UPI_SUBMITTED';
 
 export type PaymentPhase =
   | 'idle'
@@ -27,6 +29,7 @@ export type PaymentPhase =
   | 'checkout'
   | 'confirming'
   | 'captured'
+  | 'duplicate'
   | 'failed'
   | 'timeout'
   | 'error';
@@ -91,11 +94,22 @@ type UpiResult = { kind: 'submitted'; payment: Payment } | { kind: 'back' } | { 
 const POLL_MS = 3000;
 const CONFIRM_TIMEOUT_MS = 3 * 60 * 1000;
 /** If the shopper closed the browser themselves we still check, but give up sooner. */
-const DISMISSED_TIMEOUT_MS = 30 * 1000;
+const DISMISSED_TIMEOUT_MS = 20 * 1000;
+
+/** The `error` code of a failed Edge Function call, if it sent one. */
+async function functionErrorCode(error: unknown): Promise<string | null> {
+  if (!(error instanceof FunctionsHttpError)) return null;
+  try {
+    return ((await (error.context as Response).clone().json()) as { error?: string })?.error ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /**
- * Resolves once the webhook-driven `payments` row reaches a terminal status. Uses a realtime
- * subscription on that row with a polling fallback (realtime can miss events on flaky networks).
+ * Resolves once the `payments` row reaches a terminal status. Only the server changes it: on the
+ * signature-checked webhook, or when verify-payment (called here now and then) looks the payment
+ * link up with Razorpay. Realtime subscription on that row, with a polling fallback.
  */
 function waitForTerminalStatus(paymentId: string, timeoutMs: number, signal: AbortSignal): Promise<PaymentOutcome> {
   return new Promise((resolve) => {
@@ -111,19 +125,28 @@ function waitForTerminalStatus(paymentId: string, timeoutMs: number, signal: Abo
       resolve(outcome);
     };
 
-    const apply = (status: PaymentStatus | undefined) => {
-      if (status === 'CAPTURED') finish('CAPTURED');
+    const apply = (status: PaymentStatus | undefined, surplus?: boolean) => {
+      if (surplus && (status === 'CAPTURED' || status === 'REFUNDED')) finish('DUPLICATE');
+      else if (status === 'CAPTURED') finish('CAPTURED');
       else if (status === 'FAILED') finish('FAILED');
     };
 
+    let ticks = 0;
     const check = async () => {
-      const { data } = await supabase.from('payments').select('status').eq('id', paymentId).maybeSingle();
-      apply((data as { status: PaymentStatus } | null)?.status);
+      ticks++;
+      if (ticks % 3 === 1) {
+        const { data } = await supabase.functions.invoke<{ status: PaymentStatus; surplus: boolean }>('verify-payment', { body: { payment_id: paymentId } });
+        if (data?.status) return apply(data.status, data.surplus);
+      }
+      const { data } = await supabase.from('payments').select('status, surplus').eq('id', paymentId).maybeSingle();
+      const row = data as { status: PaymentStatus; surplus: boolean } | null;
+      apply(row?.status, row?.surplus);
     };
 
     channel
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'payments', filter: `id=eq.${paymentId}` }, (payload) => {
-        apply((payload.new as { status?: PaymentStatus }).status);
+        const row = payload.new as { status?: PaymentStatus; surplus?: boolean };
+        apply(row.status, row.surplus);
       })
       .subscribe();
 
@@ -209,6 +232,12 @@ export function usePayment() {
 
     const { data, error } = await supabase.functions.invoke<CreatePaymentResponse>('create-payment', { body });
     if (controller.signal.aborted) return 'CLOSED';
+    if (error && (await functionErrorCode(error)) === 'ALREADY_PAID') {
+      // An earlier payment for this went through after all (its confirmation had not arrived yet).
+      haptic.success();
+      setState((s) => ({ ...s, phase: 'captured', message: null }));
+      return 'CAPTURED';
+    }
     if (error || !data || data.channel !== 'mobile') {
       const message = error ? await functionErrorMessage(error) : dictionaries[getRuntimeLocale()].app.unexpectedPayment;
       haptic.error();
@@ -238,6 +267,9 @@ export function usePayment() {
     if (outcome === 'CAPTURED') {
       haptic.success();
       setState((s) => ({ ...s, phase: 'captured', message: null }));
+    } else if (outcome === 'DUPLICATE') {
+      haptic.warning();
+      setState((s) => ({ ...s, phase: 'duplicate', message: t.payment.duplicateText }));
     } else if (outcome === 'FAILED') {
       haptic.error();
       setState((s) => ({ ...s, phase: 'failed', message: t.payment.failedText }));

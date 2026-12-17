@@ -6,6 +6,13 @@ function authHeader(): string {
   return 'Basic ' + btoa(`${requireEnv('RAZORPAY_KEY_ID')}:${requireEnv('RAZORPAY_KEY_SECRET')}`);
 }
 
+async function get<T>(path: string): Promise<T> {
+  const res = await fetch(`${API}${path}`, { headers: { Authorization: authHeader() } });
+  const data = await res.json();
+  if (!res.ok) throw new Error(`Razorpay ${path} failed: ${data?.error?.description ?? res.statusText}`);
+  return data as T;
+}
+
 async function call<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     method: 'POST',
@@ -67,6 +74,27 @@ export function createPaymentLink(input: {
     ...(input.callbackUrl ? { callback_url: input.callbackUrl, callback_method: 'get' } : {}),
   });
 }
+
+/** A payment as Razorpay reports it (only the fields Yagnika reads). */
+export interface RazorpayPayment {
+  id: string;
+  amount: number;
+  status: 'created' | 'authorized' | 'captured' | 'refunded' | 'failed';
+  order_id?: string | null;
+}
+
+export interface RazorpayPaymentLinkDetails extends RazorpayPaymentLink {
+  expire_by?: number;
+  payments?: { payment_id: string; amount: number; status: string }[] | null;
+}
+
+export const fetchOrderPayments = (orderId: string) =>
+  get<{ items: RazorpayPayment[] }>(`/orders/${encodeURIComponent(orderId)}/payments`);
+
+export const fetchPaymentLink = (linkId: string) => get<RazorpayPaymentLinkDetails>(`/payment_links/${encodeURIComponent(linkId)}`);
+
+/** Stops a link from being paid any more (it is being replaced by a newer one). */
+export const cancelPaymentLink = (linkId: string) => call<RazorpayPaymentLink>(`/payment_links/${encodeURIComponent(linkId)}/cancel`, {});
 
 export interface RazorpayRefund {
   id: string;

@@ -7,11 +7,13 @@
  *   Events: payment.captured, order.paid, payment_link.paid, payment.failed, refund.processed, refund.failed
  *
  * The X-Razorpay-Signature header (HMAC-SHA256 of the raw body) is verified before anything
- * is read. finalize_payment() is idempotent, so duplicate deliveries are harmless.
+ * is read. finalize_payment() is idempotent, so duplicate deliveries are harmless; a payment for
+ * something already paid or cancelled is recorded as surplus and refunded automatically (settle.ts).
  */
 import { json, requireEnv } from '../_shared/http.ts';
 import { adminClient } from '../_shared/supabase.ts';
 import { hmacSha256Hex, timingSafeEqual } from '../_shared/razorpay.ts';
+import { settlePayment } from '../_shared/settle.ts';
 
 interface PaymentEntity {
   id: string;
@@ -76,13 +78,7 @@ Deno.serve(async (req) => {
           console.log(`[razorpay-webhook] ${event.event}: no matching payment (likely a payment-link order) — skipped`);
           break;
         }
-        const { error } = await db.rpc('finalize_payment', {
-          p_payment_id: paymentId,
-          p_razorpay_payment_id: p.id,
-          p_amount_paise: p.amount,
-          p_raw: event,
-        });
-        if (error) throw error;
+        await settlePayment(db, paymentId, p.id, p.amount, event);
         break;
       }
       case 'payment_link.paid': {
@@ -98,13 +94,7 @@ Deno.serve(async (req) => {
           console.warn('[razorpay-webhook] payment_link.paid: unknown link', link.id);
           break;
         }
-        const { error } = await db.rpc('finalize_payment', {
-          p_payment_id: paymentId,
-          p_razorpay_payment_id: p?.id ?? null,
-          p_amount_paise: p?.amount ?? link.amount_paid,
-          p_raw: event,
-        });
-        if (error) throw error;
+        await settlePayment(db, paymentId, p?.id ?? null, p?.amount ?? link.amount_paid, event);
         break;
       }
       case 'refund.processed':

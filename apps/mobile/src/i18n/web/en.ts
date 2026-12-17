@@ -620,6 +620,8 @@ export const webEn = {
     "confirming": "Confirming payment…",
     "confirmingText": "We are waiting for Razorpay to confirm. Please keep this page open.",
     "received": "Payment received 🙏",
+    "duplicate": "Already paid",
+    "duplicateText": "This was already paid, so this payment has not been counted. It is being refunded to you automatically and should reach your account in 5–7 working days.",
     "failed": "Payment failed",
     "failedText": "The payment did not go through. No money was taken — you can try again.",
     "notCompleted": "Payment not completed",
