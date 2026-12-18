@@ -6,6 +6,7 @@ import { Pressable, Switch, View } from 'react-native';
 
 import { AvatarUpload } from '@/components/AvatarUpload';
 import { NotifySettingsCard } from '@/components/notify/NotifySettingsCard';
+import { DaysOffCard } from '@/components/priest/DaysOffCard';
 import { GalleryEditor } from '@/components/priest/GalleryEditor';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { DeleteAccountCard, LegalLinks } from '@/components/Legal';
@@ -109,6 +110,8 @@ export default function PriestAccount() {
         </View>
         <Switch value={priest.is_available} disabled={toggling} onValueChange={(v) => void toggle(v)} trackColor={{ true: colors.success, false: colors.line }} thumbColor={colors.white} />
       </Card>
+
+      <DaysOffCard priestId={priest.id} />
 
       <NotifySettingsCard />
 

@@ -168,6 +168,22 @@ export function BookingWizard({
   const preferredServes = !!preferredPriestId && !!priests?.some((p) => p.id === preferredPriestId);
   const priestId = pick && pick.key === locationKey ? pick.id : preferredServes ? (preferredPriestId ?? null) : null;
   const setPriestId = (id: string) => locationKey && setPick({ key: locationKey, id });
+  // The chosen Pandit's days off: greyed out in the calendar and refused at the muhurat step.
+  const offKey = mode === 'MANUAL' && priestId ? priestId : '';
+  const [daysOff, setDaysOff] = useState<{ key: string; list: { starts_on: string; ends_on: string }[] }>({ key: '', list: [] });
+  useEffect(() => {
+    if (!offKey) return;
+    let cancelled = false;
+    createClient()
+      .rpc('priest_days_off', { p_priest_id: offKey })
+      .then(({ data }) => {
+        if (!cancelled) setDaysOff({ key: offKey, list: (data ?? []) as { starts_on: string; ends_on: string }[] });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [offKey]);
+  const isOffDay = (iso: string) => !!offKey && daysOff.key === offKey && daysOff.list.some((d) => d.starts_on <= iso && iso <= d.ends_on);
   const [profileOf, setProfileOf] = useState<NearbyPriest | null>(null);
   const [priestQuery, setPriestQuery] = useState('');
 
@@ -345,6 +361,7 @@ export function BookingWizard({
         pickSlot(null);
         return setError(b.errTooSoon);
       }
+      if (isOffDay(todayIST(slot.start))) return setError(b.panditOffDay);
     }
     setStep((s) => Math.min(s + 1, STEP_COUNT - 1));
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -693,10 +710,12 @@ export function BookingWizard({
                   setDate(iso);
                   pickSlot(null);
                 }}
+                dayTone={(iso) => (isOffDay(iso) ? 'muted' : null)}
               />
               <p className="flex items-center gap-2 font-heading text-lg font-bold text-sandalwood">
                 <CalendarDays className="h-5 w-5 text-saffron" aria-hidden /> {formatDateL(`${date}T12:00:00+05:30`, locale)}
               </p>
+              {isOffDay(date) && <Alert tone="warning">{b.panditOffDay}</Alert>}
 
               <div className="surface grid gap-2 p-4 text-sm sm:grid-cols-2">
                 <p>

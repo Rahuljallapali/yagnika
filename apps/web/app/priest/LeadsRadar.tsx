@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Check, Clock, MapPin, Navigation, PackageCheck, Radar, ShoppingBasket, Star, X } from 'lucide-react';
+import { CalendarDays, CalendarOff, Check, Clock, MapPin, Navigation, PackageCheck, Radar, ShoppingBasket, Star, X } from 'lucide-react';
 import {
   localized,
   formatINR,
@@ -239,6 +239,9 @@ export function LeadsRadar({
             </span>
             {available ? P.available : P.unavailable}
           </button>
+          <Link href="/priest/profile#days-off" className="btn-ghost btn-sm">
+            <CalendarOff className="h-4 w-4" aria-hidden /> {P.daysOffLink}
+          </Link>
         </div>
       </div>
 

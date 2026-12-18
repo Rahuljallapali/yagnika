@@ -30,7 +30,7 @@ export function MonthCalendar({
   locale: Locale;
   labels: { prev: string; next: string };
   renderDay?: (iso: string) => ReactNode;
-  dayTone?: (iso: string) => 'festival' | null;
+  dayTone?: (iso: string) => 'festival' | 'muted' | null;
   /** Called with the month now shown after the arrows are used */
   onViewChange?: (view: { year: number; month: number }) => void;
 }) {
@@ -72,7 +72,9 @@ export function MonthCalendar({
             if (!iso) return <View key={i} className="m-[2px] flex-1" />;
             const disabled = (!!min && iso < min) || (!!max && iso > max);
             const selected = iso === value;
-            const festival = !disabled && !selected && dayTone?.(iso) === 'festival';
+            const tone = !disabled && !selected ? dayTone?.(iso) : null;
+            const festival = tone === 'festival';
+            const muted = tone === 'muted';
             return (
               <Pressable
                 key={iso}
@@ -86,10 +88,10 @@ export function MonthCalendar({
                 }}
                 className="m-[2px] min-h-[44px] flex-1 items-center justify-center rounded-xl border px-[1px] py-1"
                 style={{
-                  borderColor: selected ? colors.saffron : festival ? colors.gold : disabled ? 'transparent' : colors.line,
-                  backgroundColor: selected ? colors.saffron : festival ? '#FFF7E0' : colors.white,
+                  borderColor: selected ? colors.saffron : festival ? colors.gold : disabled || muted ? 'transparent' : colors.line,
+                  backgroundColor: selected ? colors.saffron : festival ? '#FFF7E0' : muted ? '#EFEAE0' : colors.white,
                 }}>
-                <Text className="font-body-bold text-[15px]" style={{ color: selected ? colors.white : disabled ? '#D6D3D1' : i === 0 ? colors.danger : colors.sandalwood }}>
+                <Text className="font-body-bold text-[15px]" style={{ color: selected ? colors.white : disabled ? '#D6D3D1' : muted ? colors.muted : i === 0 ? colors.danger : colors.sandalwood }}>
                   {Number(iso.slice(8))}
                 </Text>
                 {renderDay && !disabled ? (

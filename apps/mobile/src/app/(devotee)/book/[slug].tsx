@@ -69,7 +69,7 @@ import { useOfferPreview } from '@/hooks/useOfferPreview';
 import { usePayment } from '@/hooks/usePayment';
 import { clearStoredCart, usePoojaCart } from '@/hooks/usePoojaCart';
 import { formatDateL, formatPoojaDurationL } from '@/i18n/format';
-import { createAddress, createBooking, fetchAddresses, fetchPoojaBySlug, fetchSamagri, fetchSettings, joinPanditWaitlist, nearbyPriests, panditCoverage, previewBookingOffer } from '@/lib/api';
+import { createAddress, createBooking, fetchAddresses, fetchPoojaBySlug, fetchSamagri, fetchSettings, joinPanditWaitlist, nearbyPriests, panditCoverage, priestDaysOff, previewBookingOffer } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 import { soldOutLines } from '@/lib/samagri';
@@ -293,6 +293,9 @@ export default function BookPooja() {
     step >= 1 && !!place && !!pooja,
   );
   const noPanditHere = coverage.data === 0;
+  // The chosen Pandit's days off: greyed out in the calendar and refused at the muhurat step.
+  const daysOff = useAsync(() => (priest ? priestDaysOff(priest.id) : Promise.resolve([])), [priest?.id], mode === 'MANUAL' && !!priest);
+  const isOffDay = (iso: string) => mode === 'MANUAL' && !!priest && (daysOff.data ?? []).some((d) => d.starts_on <= iso && iso <= d.ends_on);
   const [waitlisted, setWaitlisted] = useState<string | null>(null);
   const placeKey = place ? `${place.lat},${place.lng}` : null;
   const joinWaitlist = async () => {
@@ -420,6 +423,11 @@ export default function BookPooja() {
       if (!inBookingWindow(slot.start)) {
         setSlot(null);
         setStepError(t.booking.errTooSoon);
+        return;
+      }
+      if (isOffDay(todayIST(slot.start))) {
+        setStepError(t.booking.panditOffDay);
+        haptic.warning();
         return;
       }
     }
@@ -697,7 +705,13 @@ export default function BookPooja() {
               setDate(iso);
               setSlot(null);
             }}
+            dayTone={(iso) => (isOffDay(iso) ? 'muted' : null)}
           />
+          {isOffDay(date) ? (
+            <Banner tone="warn">
+              <BannerText tone="warn">{t.booking.panditOffDay}</BannerText>
+            </Banner>
+          ) : null}
           <View className="mb-2 mt-3 flex-row items-center">
             <CalendarClock size={18} color={colors.saffron} />
             <Text className="ml-2 font-heading text-[16px] text-sandalwood">{formatDateL(`${date}T12:00:00+05:30`, locale)}</Text>

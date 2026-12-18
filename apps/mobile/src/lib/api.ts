@@ -47,7 +47,7 @@ import type {
   Translations,
   UserRole,
 } from '@yagnika/shared';
-import { STOTRA_LIST_COLUMNS, priestGalleryPath } from '@yagnika/shared';
+import { STOTRA_LIST_COLUMNS, priestGalleryPath, todayIST } from '@yagnika/shared';
 
 import { supabase } from './supabase';
 
@@ -322,6 +322,31 @@ export async function joinPanditWaitlist(i: { poojaId: string; lat: number; lng:
   unwrap(
     await supabase.rpc('join_pandit_waitlist', { p_pooja_id: i.poojaId, p_lat: i.lat, p_lng: i.lng, p_locality: i.locality, p_city: i.city, p_pincode: i.pincode }),
   );
+}
+
+/** A Pandit's coming days off (IST dates). */
+export async function priestDaysOff(priestId: string): Promise<{ starts_on: string; ends_on: string }[]> {
+  return unwrap<{ starts_on: string; ends_on: string }[]>(await supabase.rpc('priest_days_off', { p_priest_id: priestId })) ?? [];
+}
+
+/** The signed-in Pandit's days off from today. */
+export async function myDaysOff(priestId: string): Promise<{ id: string; starts_on: string; ends_on: string; note: string | null }[]> {
+  const { data, error } = await supabase
+    .from('priest_leaves')
+    .select('id, starts_on, ends_on, note')
+    .eq('priest_id', priestId)
+    .gte('ends_on', todayIST())
+    .order('starts_on');
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function addDaysOff(from: string, to: string, note: string | null): Promise<void> {
+  unwrap(await supabase.rpc('add_priest_leave', { p_starts: from, p_ends: to, p_note: note }));
+}
+
+export async function removeDaysOff(id: string): Promise<void> {
+  unwrap(await supabase.rpc('remove_priest_leave', { p_id: id }));
 }
 
 export async function nearbyPriests(lat: number, lng: number, poojaSlug: string | null): Promise<NearbyPriest[]> {

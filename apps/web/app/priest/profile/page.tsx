@@ -9,6 +9,7 @@ import { PriestProfileForm } from '@/components/priest/PriestProfileForm';
 import { DeleteAccount } from '@/components/account/DeleteAccount';
 import { KycForm } from '@/components/priest/KycForm';
 import { NotificationSettings } from '@/components/notify/NotificationSettings';
+import { DaysOff } from '@/components/priest/DaysOff';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -41,6 +42,9 @@ export default async function PriestProfilePage() {
           avatarUrl={profile.avatar_url}
           poojas={poojas.map((p) => ({ slug: p.slug, name: localized(p, 'name', locale) }))}
         />
+      </div>
+      <div className="mt-10">
+        <DaysOff priestId={user.id} />
       </div>
       <div id="kyc" className="mt-10 scroll-mt-24">
         <KycForm userId={user.id} initial={(kycRow as PriestKyc | null) ?? null} />
