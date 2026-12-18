@@ -5,7 +5,7 @@ import { BOOKING_STATUS_META, formatDateTimeIST, formatINR, PAYMENT_STATUS_LABEL
 import { requireRole } from '@/lib/auth';
 import { offerState } from '@/lib/offers';
 import { SectionHeading } from '@/components/brand/Ornament';
-import { StatusBadge } from '@/components/ui/Feedback';
+import { Alert, StatusBadge } from '@/components/ui/Feedback';
 import { cn } from '@/lib/utils';
 import { AdminPushToggle } from './AdminPushToggle';
 
@@ -15,8 +15,9 @@ const nowMs = () => Date.now();
 
 type RecentBooking = Booking & { poojas: { name: string } | null; profiles: { full_name: string | null; email: string | null } | null };
 
-export default async function AdminDashboard() {
-  const { supabase } = await requireRole(['ADMIN'], '/admin');
+export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
+  const { denied } = await searchParams;
+  const { supabase, profile } = await requireRole(['ADMIN'], '/admin');
   const [{ data: stats, error }, { data: recent, error: recentErr }, { data: offerRows }, { data: offerStats }, { count: upiPending }, { count: duplicates }, { count: noShows }, { count: overdue }] = await Promise.all([
     supabase.rpc('admin_dashboard_stats'),
     supabase.from('bookings').select('*, poojas(name), profiles!bookings_user_id_fkey(full_name, email)').order('created_at', { ascending: false }).limit(12),
@@ -117,6 +118,12 @@ export default async function AdminDashboard() {
           </Link>
         </div>
       </div>
+
+      {denied && profile.admin_access !== 'FULL' && (
+        <Alert tone="warning" className="mt-4">
+          That page is for full admins (money, prices and settings). Ask a full admin if you need it.
+        </Alert>
+      )}
 
       <section aria-labelledby="att-h" className="mt-6">
         <h2 id="att-h" className="text-sm font-bold tracking-widest text-gold-deep uppercase">

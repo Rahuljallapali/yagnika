@@ -22,6 +22,8 @@ export interface Profile {
   phone: string | null;
   avatar_url: string | null;
   preferred_language: 'en' | 'te' | 'hi';
+  /** Admins only: FULL (everything) or SUPPORT (day-to-day work, no money, prices or settings) */
+  admin_access?: 'FULL' | 'SUPPORT';
   /** Set when the user deleted their account (details anonymised, sign-in removed) */
   deleted_at: string | null;
   /** Set by Admin; a blocked account can't book, order, chat or review */

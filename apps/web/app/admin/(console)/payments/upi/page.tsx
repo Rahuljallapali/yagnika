@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { requireRole } from '@/lib/auth';
+import { requireFullAdmin } from '@/lib/auth';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { UpiVerifyList, type UpiRow } from './UpiVerifyList';
 
@@ -9,7 +9,7 @@ const SELECT =
   '*, customer:profiles!payments_user_id_fkey(id, full_name, email, phone), verifier:profiles!payments_verified_by_fkey(full_name, email), bookings(id, booking_code), samagri_orders(id, order_code)';
 
 export default async function AdminUpiPaymentsPage() {
-  const { supabase } = await requireRole(['ADMIN'], '/admin/payments/upi');
+  const { supabase } = await requireFullAdmin('/admin/payments/upi');
   const [{ data: pending, error }, { data: done, error: doneErr }, { data: settings }] = await Promise.all([
     supabase.from('payments').select(SELECT).eq('method', 'UPI_MANUAL').eq('status', 'CREATED').order('submitted_at', { ascending: true }).limit(200),
     supabase.from('payments').select(SELECT).eq('method', 'UPI_MANUAL').neq('status', 'CREATED').order('verified_at', { ascending: false, nullsFirst: false }).limit(60),

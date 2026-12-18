@@ -33,6 +33,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'user.block': 'Blocked a user',
   'user.unblock': 'Unblocked a user',
   'user.role': 'Changed a user’s role',
+  'user.admin_access': 'Changed an admin’s access',
   'user.self_delete': 'User deleted their own account',
   'priest.payout_account_changed': 'Pandit changed their payout account',
   'support.close': 'Closed a support conversation',
@@ -94,6 +95,8 @@ export function auditSummary(a: Pick<AdminAuditEntry, 'action' | 'details'>, nam
       return 'Unblocked';
     case 'user.self_delete':
       return 'Personal details removed; bookings and payments kept anonymised';
+    case 'user.admin_access':
+      return d.access === 'FULL' ? 'Gave full admin access' : 'Set to support staff (no money, prices or settings)';
     case 'user.role':
       return `Role set to ${d.role === 'ADMIN' ? 'Admin' : 'Devotee'}`;
     case 'stock.adjust':

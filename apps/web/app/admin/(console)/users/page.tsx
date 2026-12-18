@@ -19,7 +19,7 @@ function tally(rows: { k: string }[]): Map<string, number> {
 
 export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const { supabase, user } = await requireRole(['ADMIN'], '/admin/users');
+  const { supabase, user, profile } = await requireRole(['ADMIN'], '/admin/users');
   const page = pageParam(sp.page);
   const q = searchTerm(sp.q);
 
@@ -100,7 +100,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
         </div>
       </form>
 
-      <UsersTable users={rows} meId={user.id} />
+      <UsersTable users={rows} meId={user.id} canManage={profile.admin_access === 'FULL'} />
       <Pagination basePath="/admin/users" params={sp} page={page} pageSize={PAGE_SIZE} total={count ?? 0} />
     </div>
   );

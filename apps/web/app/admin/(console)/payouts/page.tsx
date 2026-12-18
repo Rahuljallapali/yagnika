@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import type { PriestBalance, PriestKyc, PriestPayout } from '@yagnika/shared';
-import { requireRole } from '@/lib/auth';
+import { requireFullAdmin } from '@/lib/auth';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { PayoutsManager, type PayoutRow } from './PayoutsManager';
 
@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'Pandit payouts' };
 
 export default async function AdminPayoutsPage({ searchParams }: { searchParams: Promise<{ priest?: string }> }) {
   const sp = await searchParams;
-  const { supabase } = await requireRole(['ADMIN'], '/admin/payouts');
+  const { supabase } = await requireFullAdmin('/admin/payouts');
   const [{ data: balances, error }, { data: payouts, error: payoutErr }, { data: priests, error: priestErr }, { data: kycs }] = await Promise.all([
     supabase.rpc('admin_priest_balances'),
     supabase

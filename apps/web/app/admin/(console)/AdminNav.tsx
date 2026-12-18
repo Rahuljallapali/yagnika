@@ -54,19 +54,19 @@ const GROUPS = [
     links: [
       { href: '/admin/reports', label: 'Reports', Icon: LineChart },
       { href: '/admin/pandits-report', label: 'Pandit report', Icon: ClipboardList },
-      { href: '/admin/payouts', label: 'Pandit payouts', Icon: Wallet },
-      { href: '/admin/offers', label: 'Offers & coupons', Icon: BadgePercent },
-      { href: '/admin/payments/upi', label: 'UPI to verify', Icon: QrCode },
+      { href: '/admin/payouts', label: 'Pandit payouts', Icon: Wallet, full: true },
+      { href: '/admin/offers', label: 'Offers & coupons', Icon: BadgePercent, full: true },
+      { href: '/admin/payments/upi', label: 'UPI to verify', Icon: QrCode, full: true },
       { href: '/admin/transactions', label: 'Transactions', Icon: ReceiptIndianRupee },
     ],
   },
   {
     label: 'Catalogue & settings',
     links: [
-      { href: '/admin/poojas', label: 'Poojas & categories', Icon: BookOpenCheck },
-      { href: '/admin/samagri', label: 'Samagri', Icon: ListChecks },
+      { href: '/admin/poojas', label: 'Poojas & categories', Icon: BookOpenCheck, full: true },
+      { href: '/admin/samagri', label: 'Samagri', Icon: ListChecks, full: true },
       { href: '/admin/stotras', label: 'Stotras & mantras', Icon: ScrollText },
-      { href: '/admin/settings', label: 'Platform settings', Icon: Settings },
+      { href: '/admin/settings', label: 'Platform settings', Icon: Settings, full: true },
       { href: '/admin/activity', label: 'Activity log', Icon: History },
       { href: '/admin/errors', label: 'Errors', Icon: Bug },
       { href: '/admin/security', label: 'Security', Icon: ShieldCheck },
@@ -75,7 +75,7 @@ const GROUPS = [
 ];
 
 /** Sidebar; secured = this session passed the authenticator step (aal2). */
-export function AdminNav({ secured, supportUnread = 0, upiPending = 0 }: { secured: boolean; supportUnread?: number; upiPending?: number }) {
+export function AdminNav({ secured, full = true, supportUnread = 0, upiPending = 0 }: { secured: boolean; full?: boolean; supportUnread?: number; upiPending?: number }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Admin" className="lg:sticky lg:top-24 lg:self-start">
@@ -96,7 +96,9 @@ export function AdminNav({ secured, supportUnread = 0, upiPending = 0 }: { secur
           <li key={g.label} className="contents">
             <p className={cn('hidden px-3.5 text-[10px] font-bold tracking-widest text-muted uppercase lg:block', gi > 0 && 'mt-3')}>{g.label}</p>
             <ul className="contents">
-              {g.links.map(({ href, label, Icon }) => {
+              {g.links
+                .filter((l) => full || !('full' in l && l.full))
+                .map(({ href, label, Icon }) => {
                 const active = href === '/admin' ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
                 return (
                   <li key={href} className="shrink-0">

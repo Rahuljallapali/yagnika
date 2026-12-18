@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import type { Pooja, PoojaCategory } from '@yagnika/shared';
-import { requireRole } from '@/lib/auth';
+import { requireFullAdmin } from '@/lib/auth';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { PoojaAdmin } from './PoojaAdmin';
 import { CategoryAdmin } from './CategoryAdmin';
@@ -8,7 +8,7 @@ import { CategoryAdmin } from './CategoryAdmin';
 export const metadata: Metadata = { title: 'Manage poojas' };
 
 export default async function AdminPoojasPage() {
-  const { supabase } = await requireRole(['ADMIN'], '/admin/poojas');
+  const { supabase } = await requireFullAdmin('/admin/poojas');
   const [{ data: poojas, error: e1 }, { data: categories, error: e2 }, { data: booked, error: e3 }] = await Promise.all([
     supabase.from('poojas').select('*').order('sort_order').order('name'),
     supabase.from('pooja_categories').select('*').order('sort_order').order('name'),

@@ -17,7 +17,8 @@ type Action = { kind: 'block' | 'unblock' | 'promote' | 'demote'; user: AdminUse
 
 const ROLE_LABEL: Record<string, string> = { USER: 'Devotee', PRIEST: 'Pandit', ADMIN: 'Admin' };
 
-export function UsersTable({ users, meId }: { users: AdminUserRow[]; meId: string }) {
+/** canManage = the viewer is a FULL admin (may change who is an admin and their access). */
+export function UsersTable({ users, meId, canManage }: { users: AdminUserRow[]; meId: string; canManage: boolean }) {
   const router = useRouter();
   const [action, setAction] = useState<Action>(null);
   const [reason, setReason] = useState('');
@@ -29,6 +30,14 @@ export function UsersTable({ users, meId }: { users: AdminUserRow[]; meId: strin
     setAction({ kind, user });
     setReason('');
     setError(null);
+  }
+
+  async function setAccess(user: AdminUserRow, access: 'FULL' | 'SUPPORT') {
+    setNotice(null);
+    const { error: err } = await createClient().rpc('admin_set_admin_access', { p_user_id: user.id, p_access: access });
+    if (err) return setNotice(friendlyError(err));
+    setNotice(`${user.full_name ?? user.email ?? 'Admin'} now has ${access === 'FULL' ? 'full' : 'support'} access.`);
+    router.refresh();
   }
 
   async function run() {
@@ -117,6 +126,23 @@ export function UsersTable({ users, meId }: { users: AdminUserRow[]; meId: strin
                         <Link href={`/admin/pandits/${p.id}`} className="font-medium text-saffron hover:underline">
                           Pandit
                         </Link>
+                      ) : isAdmin ? (
+                        <span>
+                          Admin
+                          {canManage ? (
+                            <select
+                              aria-label="Admin access"
+                              className="input mt-1 h-8 py-0 text-xs"
+                              value={p.admin_access ?? 'SUPPORT'}
+                              onChange={(e) => void setAccess(p, e.target.value as 'FULL' | 'SUPPORT')}
+                            >
+                              <option value="FULL">Full access</option>
+                              <option value="SUPPORT">Support staff</option>
+                            </select>
+                          ) : (
+                            <span className="block text-xs text-muted">{p.admin_access === 'FULL' ? 'Full access' : 'Support staff'}</span>
+                          )}
+                        </span>
                       ) : (
                         ROLE_LABEL[p.role]
                       )
@@ -169,7 +195,7 @@ export function UsersTable({ users, meId }: { users: AdminUserRow[]; meId: strin
                               <Ban className="h-3.5 w-3.5" aria-hidden /> Block
                             </button>
                           ))}
-                        {isAdmin ? (
+                        {!canManage ? null : isAdmin ? (
                           <button type="button" className="btn-ghost btn-sm" onClick={() => open('demote', p)}>
                             <ShieldOff className="h-3.5 w-3.5" aria-hidden /> Remove admin
                           </button>
@@ -233,7 +259,7 @@ export function UsersTable({ users, meId }: { users: AdminUserRow[]; meId: strin
         )}
         {action?.kind === 'promote' && (
           <p className="text-sm text-sandalwood-soft">
-            {u?.full_name ?? u?.email} gets full access to this admin console — bookings, users, money and settings. Only do this for Yagnika staff.
+            {u?.full_name ?? u?.email} gets access to this admin console as support staff — bookings, Pandits, users and the support inbox, but not money, prices or settings. You can give full access afterwards. Only do this for Yagnika staff.
           </p>
         )}
         {action?.kind === 'demote' && <p className="text-sm text-sandalwood-soft">{u?.full_name ?? u?.email} becomes a regular devotee account and loses admin access.</p>}

@@ -52,8 +52,10 @@ Deno.serve(async (req) => {
     const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
     const { data: auth, error: authErr } = await db.auth.getUser(jwt);
     if (authErr || !auth.user) throw new HttpError(401, 'NOT_AUTHENTICATED');
-    const { data: profile } = await db.from('profiles').select('role').eq('id', auth.user.id).single();
+    const { data: profile } = await db.from('profiles').select('role, admin_access').eq('id', auth.user.id).single();
     if (profile?.role !== 'ADMIN') throw new HttpError(403, 'FORBIDDEN');
+    // Money leaves Yagnika: full admins only (support staff can't approve refunds).
+    if (profile.admin_access !== 'FULL') throw new HttpError(403, 'FULL_ADMIN_ONLY');
     // Admin powers need the authenticator step (aal2), same rule as public.is_admin()
     const { data: settings } = await db.from('platform_settings').select('admin_mfa_required').eq('id', 1).single();
     if (settings?.admin_mfa_required !== false && jwtClaim(jwt, 'aal') !== 'aal2') throw new HttpError(403, 'MFA_REQUIRED');

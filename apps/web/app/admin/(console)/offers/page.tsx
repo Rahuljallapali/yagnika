@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import type { AdminOfferStats, Offer } from '@yagnika/shared';
-import { requireRole } from '@/lib/auth';
+import { requireFullAdmin } from '@/lib/auth';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { OffersAdmin } from './OffersAdmin';
 
 export const metadata: Metadata = { title: 'Offers & coupons' };
 
 export default async function AdminOffersPage() {
-  const { supabase } = await requireRole(['ADMIN'], '/admin/offers');
+  const { supabase } = await requireFullAdmin('/admin/offers');
   const [{ data: offers, error }, { data: stats, error: statsErr }, { data: poojas }, { data: items }] = await Promise.all([
     supabase.from('offers').select('*').order('created_at', { ascending: false }),
     supabase.rpc('admin_offer_stats'),

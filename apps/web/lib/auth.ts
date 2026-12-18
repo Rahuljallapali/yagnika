@@ -39,6 +39,13 @@ export async function requireRole(roles: UserRole[], nextPath: string) {
   return { supabase: session.supabase, user: session.user, profile: session.profile as Profile & { role: UserRole } };
 }
 
+/** Admin pages only a FULL admin may use (settings, money, prices); support staff go back to the dashboard. */
+export async function requireFullAdmin(nextPath: string) {
+  const r = await requireRole(['ADMIN'], nextPath);
+  if (r.profile.admin_access !== 'FULL') redirect('/admin?denied=1');
+  return r;
+}
+
 /** The signed-in account's admin sign-in state (role, aal, whether the authenticator step is required). */
 export const getAdminSecurity = cache(async (): Promise<AdminSecurity | null> => {
   const { supabase, user } = await getSession();
