@@ -7,7 +7,7 @@
  */
 import { corsHeaders, json, HttpError } from '../_shared/http.ts';
 import { adminClient } from '../_shared/supabase.ts';
-import { findCaptured, refundSurplus, settlePayment, type PaymentRow } from '../_shared/settle.ts';
+import { findCaptured, settlePayment, type PaymentRow } from '../_shared/settle.ts';
 
 const COLUMNS = 'id, user_id, method, status, surplus, amount_paise, razorpay_order_id, razorpay_payment_link_id, razorpay_payment_id, created_at';
 /** Older payments are left to the webhook (the order / link has long expired). */
@@ -34,8 +34,6 @@ Deno.serve(async (req) => {
     if (p.method === 'RAZORPAY' && (p.status === 'CREATED' || p.status === 'FAILED') && Date.now() - Date.parse(p.created_at) < MAX_AGE_MS) {
       const hit = await findCaptured(p);
       if (hit) row = await settlePayment(db, p.id, hit.razorpayPaymentId, hit.amountPaise, hit.raw);
-    } else if (p.surplus && p.status === 'CAPTURED') {
-      await refundSurplus(db, p.id); // a refund that did not start earlier
     }
     return json({ status: row.status, surplus: row.surplus });
   } catch (e) {

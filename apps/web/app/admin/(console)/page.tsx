@@ -17,12 +17,13 @@ type RecentBooking = Booking & { poojas: { name: string } | null; profiles: { fu
 
 export default async function AdminDashboard() {
   const { supabase } = await requireRole(['ADMIN'], '/admin');
-  const [{ data: stats, error }, { data: recent, error: recentErr }, { data: offerRows }, { data: offerStats }, { count: upiPending }] = await Promise.all([
+  const [{ data: stats, error }, { data: recent, error: recentErr }, { data: offerRows }, { data: offerStats }, { count: upiPending }, { count: duplicates }] = await Promise.all([
     supabase.rpc('admin_dashboard_stats'),
     supabase.from('bookings').select('*, poojas(name), profiles!bookings_user_id_fkey(full_name, email)').order('created_at', { ascending: false }).limit(12),
     supabase.from('offers').select('id, is_active, starts_at, ends_at, usage_limit'),
     supabase.rpc('admin_offer_stats'),
     supabase.from('payments').select('id', { count: 'exact', head: true }).eq('method', 'UPI_MANUAL').eq('status', 'CREATED'),
+    supabase.from('payments').select('id', { count: 'exact', head: true }).eq('surplus', true).eq('status', 'CAPTURED').eq('refunded_paise', 0),
   ]);
   if (error) throw new Error(`Could not load stats: ${error.message}`);
   if (recentErr) throw new Error(`Could not load bookings: ${recentErr.message}`);
@@ -58,6 +59,13 @@ export default async function AdminDashboard() {
 
   // Things someone should act on, most urgent first. Zero-count cards stay visible but calm.
   const attention = [
+    {
+      label: 'Refunds waiting for your approval',
+      value: `${formatINR(s.refunds_due)}${duplicates ? ` + ${duplicates} duplicate payment${duplicates === 1 ? '' : 's'}` : ''}`,
+      href: duplicates && !s.refunds_due ? '/admin/transactions' : '/admin/transactions#refunds',
+      level: s.refunds_due > 0 || (duplicates ?? 0) > 0 ? 'urgent' : 'ok',
+      Icon: Wallet,
+    },
     {
       label: 'Urgent: no Pandit, starts within 24 h (cancelled automatically at the deadline)',
       value: String(s.urgent_unassigned),

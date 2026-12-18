@@ -87,7 +87,7 @@ export function messageFor(e: EventRow, l: Locale, b: BookingInfo | undefined, n
         const amount = Number(e.data.amount) || 0;
         const online = Math.min(amount, Number(e.data.online) || 0);
         const refund = [
-          online > 0 ? ` Refunding ${formatINR(online)} through Razorpay.` : '',
+          online > 0 ? ` Approve the ${formatINR(online)} Razorpay refund on the booking page.` : '',
           amount > online ? ` Return ${formatINR(amount - online)} paid by UPI yourself.` : '',
         ].join('');
         return { title: 'Booking cancelled: no Pandit', body: `${at}.${refund}`, ...admin };

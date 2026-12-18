@@ -210,11 +210,11 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
                 <td className="px-4 py-2.5">
                   <StatusBadge tone={statusTone(p.status)}>{p.status}</StatusBadge>
                   {p.surplus && (
-                    <span className="block text-[11px] font-semibold text-danger" title="Paid twice, or after cancelling: not counted, refunded automatically">
+                    <span className="block text-[11px] font-semibold text-danger" title="Paid twice, or after cancelling: not counted. Approve the refund to return it.">
                       Duplicate · not counted
                     </span>
                   )}
-                  {p.surplus && p.status === 'CAPTURED' && p.method === 'RAZORPAY' && p.refunded_paise === 0 && <RetrySurplusRefundButton paymentId={p.id} />}
+                  {p.surplus && p.status === 'CAPTURED' && p.method === 'RAZORPAY' && p.refunded_paise === 0 && <RetrySurplusRefundButton paymentId={p.id} amount={p.amount_paise / 100} />}
                 </td>
                 <td className="px-4 py-2.5 text-right font-semibold">{formatINR(p.amount_paise / 100)}</td>
                 <td className="px-4 py-2.5 font-mono text-[11px] text-muted">{p.razorpay_payment_id ?? p.razorpay_order_id ?? p.razorpay_payment_link_id ?? p.id.slice(0, 8)}</td>
@@ -229,7 +229,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           Refunds
         </h2>
         <p className="mt-1 text-sm text-muted">
-          Every refund issued — through Razorpay (PENDING until Razorpay confirms, then PROCESSED) or recorded manually. FAILED ones were released and can be retried from the booking / order; for a duplicate payment, use “Retry refund” on its row above (failed automatic refunds are also retried whenever a new payment comes in).
+          Every refund issued — through Razorpay (PENDING until Razorpay confirms, then PROCESSED) or recorded manually. FAILED ones were released and can be retried from the booking / order; for a duplicate payment, use “Approve refund” on its row above. No refund is ever sent without an admin approving it.
         </p>
         <div className="card mt-4 overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-sm">

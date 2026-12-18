@@ -87,7 +87,10 @@ export async function reconcileUnsentRefund(db: SupabaseClient, input: { refundI
   }
 }
 
-/** Refunds a surplus Razorpay payment (once; a failure is recorded on the refund for the admin). */
+/**
+ * Refunds a surplus Razorpay payment (once; a failure is recorded on the refund for the admin).
+ * Called only from admin-refund: every refund waits for an admin to approve it.
+ */
 export async function refundSurplus(db: SupabaseClient, paymentId: string): Promise<void> {
   const { data: refundId, error } = await db.rpc('begin_surplus_refund', { p_payment_id: paymentId });
   if (error) throw error;
@@ -102,26 +105,9 @@ export async function refundSurplus(db: SupabaseClient, paymentId: string): Prom
 }
 
 /**
- * Retries automatic refunds that failed earlier (usually because the Razorpay balance was too low).
- * Called when new money arrives (a captured payment), and from the admin Transactions page.
+ * Marks a payment captured (idempotent). A payment that turned out to be surplus (paid twice or after
+ * cancelling) is not counted; its refund waits on Admin → Transactions for an admin to approve it.
  */
-export async function retryFailedSurplusRefunds(db: SupabaseClient, limit = 5): Promise<void> {
-  const { data } = await db
-    .from('payments')
-    .select('id')
-    .eq('surplus', true)
-    .eq('status', 'CAPTURED')
-    .eq('method', 'RAZORPAY')
-    .eq('refunded_paise', 0)
-    .not('razorpay_payment_id', 'is', null)
-    .order('captured_at', { ascending: true })
-    .limit(limit);
-  for (const { id } of (data ?? []) as { id: string }[]) {
-    await refundSurplus(db, id).catch((e) => console.error('[settle] refund retry failed', id, e instanceof Error ? e.message : e));
-  }
-}
-
-/** Marks a payment captured (idempotent) and refunds it if it turned out to be surplus. */
 export async function settlePayment(
   db: SupabaseClient,
   paymentId: string,
@@ -136,7 +122,5 @@ export async function settlePayment(
     p_raw: raw,
   });
   if (error) throw error;
-  const row = data as PaymentRow;
-  if (row?.surplus && row.status === 'CAPTURED') await refundSurplus(db, row.id);
-  return row;
+  return data as PaymentRow;
 }
