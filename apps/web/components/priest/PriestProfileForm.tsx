@@ -55,6 +55,8 @@ export function PriestProfileForm({
   const [qualDetail, setQualDetail] = useState(initialQ.detail);
   const [languages, setLanguages] = useState<string[]>(priest?.languages ?? ['Sanskrit']);
   const [specs, setSpecs] = useState<string[]>(priest?.specializations ?? []);
+  // An empty list means every pooja: an explicit choice here, so a new Pandit picks one or the other.
+  const [allPoojas, setAllPoojas] = useState(!!priest && (priest.specializations ?? []).length === 0);
   const [years, setYears] = useState<string>(String(priest?.years_experience ?? ''));
   const [bio, setBio] = useState(priest?.bio ?? '');
   const [city, setCity] = useState(priest?.base_city ?? '');
@@ -91,6 +93,7 @@ export function PriestProfileForm({
     if (!shakha) return setError(F.errShakha);
     if (shakha === OTHER && qualDetail.trim().length < 2) return setError(F.errQual);
     if (languages.length === 0) return setError(F.errLang);
+    if (!allPoojas && specs.length === 0) return setError(F.errPoojas);
     if (!Number.isInteger(yrs) || yrs < 0 || yrs > 80) return setError(F.errYears);
     if (city.trim().length < 2) return setError(F.errCity);
     if (lat === null || lng === null) return setError(F.errLocation);
@@ -119,7 +122,7 @@ export function PriestProfileForm({
       p_vedic_school: school.trim(),
       p_vedic_qualification: qualification,
       p_languages: languages,
-      p_specializations: specs,
+      p_specializations: allPoojas ? [] : specs,
       p_years_experience: yrs,
       p_bio: bio.trim(),
       p_base_city: city.trim(),
@@ -228,8 +231,28 @@ export function PriestProfileForm({
           <legend className="label">{F.specialisations}</legend>
           <p className="hint -mt-1 mb-2">{F.specialisationsHint}</p>
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="chip text-xs font-bold"
+              aria-pressed={allPoojas}
+              onClick={() => {
+                setAllPoojas(!allPoojas);
+                if (!allPoojas) setSpecs([]);
+              }}
+            >
+              {F.allPoojas}
+            </button>
             {poojas.map((p) => (
-              <button key={p.slug} type="button" className="chip text-xs" aria-pressed={specs.includes(p.slug)} onClick={() => setSpecs(toggle(specs, p.slug))}>
+              <button
+                key={p.slug}
+                type="button"
+                className="chip text-xs"
+                aria-pressed={!allPoojas && specs.includes(p.slug)}
+                onClick={() => {
+                  setAllPoojas(false);
+                  setSpecs(toggle(allPoojas ? [] : specs, p.slug));
+                }}
+              >
                 {p.name}
               </button>
             ))}

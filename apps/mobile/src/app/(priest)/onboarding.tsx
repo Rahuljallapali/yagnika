@@ -38,7 +38,7 @@ function splitQualification(q: string | null): { shakha: string | null; detail: 
   return { shakha: known, detail: q.slice(known.length).replace(/^[,\s·-]+/, '') };
 }
 
-type Errors = Partial<Record<'fullName' | 'phone' | 'baseCity' | 'location' | 'radius' | 'years' | 'idProof' | 'languages', string>>;
+type Errors = Partial<Record<'fullName' | 'phone' | 'baseCity' | 'location' | 'radius' | 'years' | 'idProof' | 'languages' | 'poojas', string>>;
 
 function Form({ existing }: { existing: Priest | null }) {
   const { t, fmt, locale } = useI18n();
@@ -58,6 +58,8 @@ function Form({ existing }: { existing: Priest | null }) {
   const [qualDetail, setQualDetail] = useState(initialQ.detail);
   const [languages, setLanguages] = useState<string[]>(existing?.languages ?? ['Sanskrit']);
   const [specs, setSpecs] = useState<string[]>(existing?.specializations ?? []);
+  // An empty list means every pooja: an explicit choice here, so a new Pandit picks one or the other.
+  const [allPoojas, setAllPoojas] = useState(!!existing && existing.specializations.length === 0);
   const [years, setYears] = useState(existing ? String(existing.years_experience) : '');
   const [bio, setBio] = useState(existing?.bio ?? '');
   const [city, setCity] = useState(existing?.base_city ?? '');
@@ -115,6 +117,7 @@ function Form({ existing }: { existing: Priest | null }) {
     if (!Number.isInteger(radiusN) || radiusN < 1 || radiusN > 200) e.radius = F.errRadius;
     if (!Number.isInteger(yearsN) || yearsN < 0 || yearsN > 80) e.years = F.errYears;
     if (!languages.length) e.languages = F.errLang;
+    if (!allPoojas && !specs.length) e.poojas = F.errPoojas;
     if (!existing?.id_proof_path && !idFile) e.idProof = existing?.verification_status === 'REJECTED' ? F.errIdRejected : F.errId;
     setErrors(e);
     if (Object.keys(e).length) {
@@ -132,7 +135,7 @@ function Form({ existing }: { existing: Priest | null }) {
         vedicSchool: school.trim(),
         vedicQualification: qualification,
         languages,
-        specializations: specs,
+        specializations: allPoojas ? [] : specs,
         yearsExperience: yearsN,
         bio: bio.trim(),
         baseCity: city.trim(),
@@ -252,11 +255,28 @@ function Form({ existing }: { existing: Priest | null }) {
           <LoadingView />
         ) : (
           <View className="flex-row flex-wrap">
+            <Chip
+              label={F.allPoojas}
+              selected={allPoojas}
+              onPress={() => {
+                setAllPoojas(!allPoojas);
+                if (!allPoojas) setSpecs([]);
+              }}
+            />
             {(poojas.data ?? []).map((p) => (
-              <Chip key={p.slug} label={localized(p, 'name', locale)} selected={specs.includes(p.slug)} onPress={() => setSpecs((x) => toggle(x, p.slug))} />
+              <Chip
+                key={p.slug}
+                label={localized(p, 'name', locale)}
+                selected={!allPoojas && specs.includes(p.slug)}
+                onPress={() => {
+                  setAllPoojas(false);
+                  setSpecs((x) => toggle(allPoojas ? [] : x, p.slug));
+                }}
+              />
             ))}
           </View>
         )}
+        {errors.poojas ? <Text className="font-body-medium text-xs text-danger">{errors.poojas}</Text> : null}
         {poojas.error ? <Text className="font-body-medium text-xs text-danger">{poojas.error}</Text> : null}
       </Card>
 
