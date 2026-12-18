@@ -30,6 +30,7 @@ import { useLiveBooking } from '@/components/booking/useLiveBooking';
 import { StatusStepper } from '@/components/booking/StatusStepper';
 import { PoojaDoneCheck } from './PoojaDoneCheck';
 import { RescheduleBooking } from './RescheduleBooking';
+import { SankalpamCard } from './SankalpamCard';
 import { Chat } from '@/components/booking/Chat';
 import { PrivacyNote } from '@/components/booking/PrivacyNote';
 import { RefundStatus } from '@/components/payments/RefundStatus';
@@ -241,6 +242,8 @@ export function BookingTracker({
               </div>
             </section>
           )}
+
+          {status !== 'CANCELLED' && <SankalpamCard booking={booking} meId={meId} />}
 
           {status !== 'COMPLETED' && chat}
 

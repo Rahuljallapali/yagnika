@@ -7,6 +7,7 @@ import type {
   AssignmentMode,
   Booking,
   BookingContact,
+  BookingSankalpam,
   BookingLiveLocation,
   BookingOtp,
   BookingStatus,
@@ -400,6 +401,8 @@ export interface CreateBookingInput {
   samagriItems: CartLineInput[] | null;
   /** Typed offer code; null = the server applies the best automatic offer */
   couponCode: string | null;
+  /** AUTO only: offer the booking first to Pandits who speak this language (null = any) */
+  language?: string | null;
 }
 
 export async function createBooking(i: CreateBookingInput): Promise<Booking> {
@@ -423,6 +426,7 @@ export async function createBooking(i: CreateBookingInput): Promise<Booking> {
       p_notes: i.notes,
       p_samagri_items: i.samagriOption === 'KIT' ? i.samagriItems : null,
       p_coupon_code: i.couponCode,
+      p_language: i.assignmentMode === 'AUTO' ? (i.language ?? null) : null,
     }),
   );
 }
@@ -450,6 +454,34 @@ export async function regenerateOtp(bookingId: string): Promise<string> {
 /** Change the date and time once, more than 24 hours before the pooja. */
 export async function rescheduleBooking(bookingId: string, newStart: string, muhuratLabel: string): Promise<Booking> {
   return unwrap<Booking>(await supabase.rpc('reschedule_booking', { p_booking_id: bookingId, p_new_start: newStart, p_muhurat_label: muhuratLabel }));
+}
+
+/** Sankalpam details of a booking (devotee, or the Pandit once he has accepted); null if none yet. */
+export async function fetchSankalpam(bookingId: string): Promise<BookingSankalpam | null> {
+  const { data, error } = await supabase.from('booking_sankalpam').select('*').eq('booking_id', bookingId).maybeSingle();
+  if (error) throw error;
+  return (data as BookingSankalpam | null) ?? null;
+}
+
+/** The devotee's most recent sankalpam on another booking, to start a new one from. */
+export async function lastSankalpam(userId: string, exceptBookingId: string): Promise<Pick<BookingSankalpam, 'gotra' | 'members'> | null> {
+  const { data } = await supabase
+    .from('booking_sankalpam')
+    .select('gotra, members, bookings!inner(user_id)')
+    .eq('bookings.user_id', userId)
+    .neq('booking_id', exceptBookingId)
+    .order('updated_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!data) return null;
+  const row = data as unknown as Pick<BookingSankalpam, 'gotra' | 'members'>;
+  return { gotra: row.gotra, members: row.members };
+}
+
+export async function saveSankalpam(bookingId: string, gotra: string, members: BookingSankalpam['members'], purpose: string): Promise<BookingSankalpam> {
+  return unwrap<BookingSankalpam>(
+    await supabase.rpc('set_booking_sankalpam', { p_booking_id: bookingId, p_gotra: gotra, p_members: members, p_purpose: purpose }),
+  );
 }
 
 export async function cancelBooking(bookingId: string, reason: string): Promise<Booking> {

@@ -28,6 +28,7 @@ import { RefundStatus } from '@/components/RefundStatus';
 import { StatusStepper } from '@/components/StatusStepper';
 import { PoojaDoneCheck } from '@/components/PoojaDoneCheck';
 import { RescheduleBooking } from '@/components/RescheduleBooking';
+import { SankalpamCard } from '@/components/Sankalpam';
 import { Diya } from '@/components/brand/Diya';
 import { TempleArchCard } from '@/components/brand/TempleArch';
 import { KitOrderCard } from '@/components/samagri/OrderParts';
@@ -412,6 +413,8 @@ export default function BookingTracker() {
         <Caption className="mt-2">{SAMAGRI_OPTION_LABEL_I18N[locale][b.samagri_option]}</Caption>
         {b.notes ? <Caption className="mt-1">{`${t.tracker.yourNotes}: ${b.notes}`}</Caption> : null}
       </Card>
+
+      {b.status !== 'CANCELLED' ? <SankalpamCard bookingId={b.id} status={b.status} /> : null}
 
       {kit.data ? <KitOrderCard initialOrder={kit.data} audience="devotee" /> : null}
 

@@ -338,7 +338,25 @@ export interface Booking {
   pandits_needed: number;
   /** The start time before the last change, if moved */
   rescheduled_from: string | null;
+  /** Language the devotee asked the Pandit to speak (auto-matched bookings); null = any */
+  preferred_language: string | null;
   created_at: string;
+  updated_at: string;
+}
+
+/** One person named in the sankalpam */
+export interface SankalpamMember {
+  name: string;
+  /** 1–27 (Ashwini … Revati); null = not known */
+  nakshatra: number | null;
+}
+
+/** Table `booking_sankalpam`: what the Pandit says in the sankalpam */
+export interface BookingSankalpam {
+  booking_id: string;
+  gotra: string | null;
+  members: SankalpamMember[];
+  purpose: string | null;
   updated_at: string;
 }
 
@@ -375,6 +393,8 @@ export interface Lead {
   commission_amount: number | null;
   /** What the Pandit collects from the devotee directly */
   direct_balance: number | null;
+  /** Language the devotee prefers; null = any */
+  preferred_language: string | null;
 }
 
 /** RPC `start_ritual` */

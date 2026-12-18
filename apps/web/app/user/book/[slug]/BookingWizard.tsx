@@ -10,6 +10,7 @@ import {
   Check,
   Clock,
   Home,
+  Languages,
   MapPin,
   Search,
   ShieldCheck,
@@ -32,6 +33,7 @@ import {
   PANCHANG_LABELS,
   formatINR,
   formatTimeIST,
+  INDIAN_LANGUAGES,
   localized,
   muhuratSlots,
   normalizeIndianMobile,
@@ -162,6 +164,8 @@ export function BookingWizard({
   const lng = address?.lng ?? null;
   const locationKey = lat != null && lng != null ? `${lat},${lng}` : null;
   const [mode, setMode] = useState<AssignmentMode>(preferredPriestId ? 'MANUAL' : 'AUTO');
+  // Auto-match: Pandits who speak this language are offered the booking first ('' = any)
+  const [language, setLanguage] = useState<string>(locale === 'te' ? 'Telugu' : locale === 'hi' ? 'Hindi' : '');
   const [priestResults, setPriestResults] = useState<{ key: string; list: NearbyPriest[] } | null>(null);
   const priests = priestResults && priestResults.key === locationKey ? priestResults.list : null;
   const [pick, setPick] = useState<{ key: string; id: string } | null>(null);
@@ -402,6 +406,7 @@ export function BookingWizard({
       p_lat: address.lat,
       p_lng: address.lng,
       p_notes: notes.trim() || null,
+      p_language: mode === 'AUTO' && language ? language : null,
       p_samagri_items: samagri === 'KIT' ? cartToInput(cart.lines) : null,
       // null = the server applies the best automatic offer itself
       p_coupon_code: offer.code,
@@ -631,6 +636,25 @@ export function BookingWizard({
                   </label>
                 ))}
               </div>
+
+              {mode === 'AUTO' && (
+                <div className="sm:max-w-sm">
+                  <label htmlFor="p-lang" className="label flex items-center gap-2">
+                    <Languages className="h-4 w-4 text-saffron" aria-hidden /> {b.panditLanguage}
+                  </label>
+                  <select id="p-lang" className="input" value={language} onChange={(e) => setLanguage(e.target.value)} aria-describedby="p-lang-hint">
+                    <option value="">{b.panditLanguageAny}</option>
+                    {INDIAN_LANGUAGES.map((l) => (
+                      <option key={l} value={l}>
+                        {t.priestForm.languageNames[l] ?? l}
+                      </option>
+                    ))}
+                  </select>
+                  <p id="p-lang-hint" className="mt-1 text-xs text-muted">
+                    {b.panditLanguageHint}
+                  </p>
+                </div>
+              )}
 
               {mode === 'MANUAL' && (
                 <div>

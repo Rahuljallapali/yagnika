@@ -24,6 +24,7 @@ import {
   type NearbyPriest,
   type PaymentOption,
   type SamagriOption,
+  INDIAN_LANGUAGES,
 } from '@yagnika/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -63,11 +64,13 @@ import { AppHeader, Screen } from '@/components/ui/Screen';
 import { Sheet } from '@/components/ui/Sheet';
 import { Banner, BannerText, EmptyState, ErrorView, InlineLoader, LoadingView } from '@/components/ui/States';
 import { Caption, H2, Overline } from '@/components/ui/Text';
+import { Dropdown } from '@/components/ui/Dropdown';
 import { useAsync } from '@/hooks/useAsync';
 import { useOffers, useSamagriCatalog } from '@/hooks/useCatalog';
 import { useOfferPreview } from '@/hooks/useOfferPreview';
 import { usePayment } from '@/hooks/usePayment';
 import { clearStoredCart, usePoojaCart } from '@/hooks/usePoojaCart';
+import { languageName } from '@/i18n';
 import { formatDateL, formatPoojaDurationL } from '@/i18n/format';
 import { createAddress, createBooking, fetchAddresses, fetchPoojaBySlug, fetchSamagri, fetchSettings, joinPanditWaitlist, nearbyPriests, panditCoverage, priestDaysOff, previewBookingOffer } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -217,6 +220,8 @@ export default function BookPooja() {
   const [savingAddress, setSavingAddress] = useState(false);
 
   const [mode, setMode] = useState<AssignmentMode>('AUTO');
+  // Auto-match: Pandits who speak this language are offered the booking first ('' = any)
+  const [language, setLanguage] = useState<string>(() => (locale === 'te' ? 'Telugu' : locale === 'hi' ? 'Hindi' : ''));
   const [priest, setPriest] = useState<NearbyPriest | null>(null);
   const [priestQuery, setPriestQuery] = useState('');
 
@@ -494,6 +499,7 @@ export default function BookPooja() {
         notes: notes.trim() || null,
         samagriItems: samagri === 'KIT' ? cartToInput(cart.lines) : null,
         couponCode: offer.code,
+        language: mode === 'AUTO' && language ? language : null,
       });
       haptic.success();
       setCreated(booking);
@@ -668,7 +674,16 @@ export default function BookPooja() {
               <BannerText tone="warn">{t.booking.noPanditsText}</BannerText>
             </Banner>
           ) : mode === 'AUTO' ? (
-            <Caption className="text-center text-[13px]">{plural(availableCount, t.booking.panditsServe)}</Caption>
+            <View>
+              <Caption className="mb-3 text-center text-[13px]">{plural(availableCount, t.booking.panditsServe)}</Caption>
+              <Dropdown
+                label={t.booking.panditLanguage}
+                value={language}
+                onChange={setLanguage}
+                options={[{ value: '', label: t.booking.panditLanguageAny }, ...INDIAN_LANGUAGES.map((l) => ({ value: l, label: languageName(t, l) }))]}
+                hint={t.booking.panditLanguageHint}
+              />
+            </View>
           ) : (
             <View className="mt-1">
               <View className="mb-3 h-11 flex-row items-center rounded-full border border-line bg-white px-3.5">

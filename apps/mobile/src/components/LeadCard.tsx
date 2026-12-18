@@ -1,11 +1,12 @@
 import { formatINR, formatTimeIST, localized, type Lead, type Pooja } from '@yagnika/shared';
-import { CalendarClock, Check, MapPin, PackageCheck, ShoppingBasket, Users, X, Zap } from 'lucide-react-native';
+import { CalendarClock, Check, Languages, MapPin, PackageCheck, ShoppingBasket, Users, X, Zap } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { PoojaImage } from './media/PoojaImage';
 import { Text } from './ui/AppText';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Card';
+import { languageName } from '@/i18n';
 import { formatDateL, muhuratLabelL, timeAgoL } from '@/i18n/format';
 import { cardShadow, colors } from '@/lib/theme';
 import { useI18n } from '@/providers/I18nProvider';
@@ -59,6 +60,14 @@ export function LeadCard({
               <Users size={12} color={colors.saffronDark} />
               <Text numberOfLines={2} className="flex-1 font-body-semibold text-xs text-saffron-dark">
                 {fmt(P.team, { n: pooja.pandits_needed })}
+              </Text>
+            </View>
+          ) : null}
+          {lead.preferred_language ? (
+            <View className="mt-0.5 flex-row items-center gap-1">
+              <Languages size={12} color={colors.goldDeep} />
+              <Text numberOfLines={1} className="flex-1 font-body-semibold text-xs text-sandalwood">
+                {fmt(P.langPref, { lang: languageName(t, lead.preferred_language) })}
               </Text>
             </View>
           ) : null}

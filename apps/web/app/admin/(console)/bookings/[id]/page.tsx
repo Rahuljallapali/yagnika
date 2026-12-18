@@ -8,12 +8,14 @@ import {
   formatDateTimeIST,
   formatINR,
   mapsLink,
+  PANCHANG_NAMES,
   PAYMENT_PURPOSE_LABEL,
   PAYMENT_STATUS_LABEL,
   SAMAGRI_OPTION_LABEL,
   VERIFICATION_LABEL,
   type AdminAuditEntry,
   type Booking,
+  type BookingSankalpam,
   type Message,
   type Payment,
   type Review,
@@ -88,6 +90,8 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
   const p = priv as Private | null;
   const { data: issueRow } = await supabase.from('booking_issues').select('id, status, note, arrived, resolution, created_at, resolved_at').eq('booking_id', id).maybeSingle();
   const issue = issueRow as NoShowIssue | null;
+  const { data: skRow } = await supabase.from('booking_sankalpam').select('*').eq('booking_id', id).maybeSingle();
+  const sankalpam = skRow as BookingSankalpam | null;
   const msgs = (messages ?? []) as Message[];
   const pays = (payments ?? []) as Payment[];
   const auditRows = (audit ?? []) as AuditRow[];
@@ -186,6 +190,7 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
                   ],
                   ['Pandits', b.pandits_needed > 1 ? `${b.pandits_needed} — the lead Pandit brings the others` : '1'],
                   ['Assignment', b.assignment_mode === 'AUTO' ? 'Auto-match' : 'Devotee chose a Pandit'],
+                  ['Pandit language', b.preferred_language ?? 'Any'],
                   ['Samagri', SAMAGRI_OPTION_LABEL[b.samagri_option]],
                   [
                     'Payment model',
@@ -208,6 +213,19 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
               <div className="mt-3 rounded-lg border border-line px-3 py-2 text-sm">
                 <p className="text-[11px] font-semibold tracking-wide text-gold-deep uppercase">Devotee&apos;s notes</p>
                 <p className="whitespace-pre-line text-sandalwood">{b.notes}</p>
+              </div>
+            )}
+            {sankalpam && (sankalpam.gotra || sankalpam.purpose || sankalpam.members.length > 0) && (
+              <div className="mt-3 rounded-lg border border-line px-3 py-2 text-sm">
+                <p className="text-[11px] font-semibold tracking-wide text-gold-deep uppercase">Sankalpam</p>
+                {sankalpam.gotra && <p className="text-sandalwood">Gotra: {sankalpam.gotra}</p>}
+                {sankalpam.members.map((m, i) => (
+                  <p key={i} className="text-sandalwood">
+                    {m.name}
+                    {m.nakshatra ? ` · ${PANCHANG_NAMES.en.nakshatra[m.nakshatra - 1]}` : ''}
+                  </p>
+                ))}
+                {sankalpam.purpose && <p className="text-sandalwood-soft">Purpose: {sankalpam.purpose}</p>}
               </div>
             )}
             {b.cancel_reason && <p className="mt-3 rounded-lg bg-stone-100 px-3 py-2 text-sm text-muted">Cancellation reason: {b.cancel_reason}</p>}

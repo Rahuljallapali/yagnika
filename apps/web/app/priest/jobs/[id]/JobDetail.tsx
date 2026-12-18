@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Banknote, CalendarDays, LifeBuoy, Users, CheckCircle2, KeyRound, MapPin, Navigation, PackageCheck, Play, Undo2 } from 'lucide-react';
+import { Banknote, CalendarDays, Languages, LifeBuoy, Users, CheckCircle2, KeyRound, MapPin, Navigation, PackageCheck, Play, Undo2 } from 'lucide-react';
 import {
   contactUnlocked,
   localized,
@@ -27,8 +27,12 @@ import { Modal } from '@/components/ui/Modal';
 import { PoojaImage } from '@/components/media/PoojaImage';
 import { LiveDot } from '@/components/brand/Diya';
 import { ShareLocation } from '@/components/live/ShareLocation';
+import { SankalpamPanel } from '@/components/booking/SankalpamPanel';
 import { paymentSplit } from '@/lib/payment-split';
 import { cn } from '@/lib/utils';
+
+/** The Pandit sees the sankalpam details once he has accepted. */
+const SANKALPAM_STATUSES: string[] = ['ACCEPTED', 'PRIEST_EN_ROUTE', 'IN_PROGRESS', 'COMPLETED'];
 
 export function JobDetail({
   meId,
@@ -168,6 +172,11 @@ export function JobDetail({
           {booking.pandits_needed > 1 && (
             <p className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-saffron-dark">
               <Users className="h-4 w-4" aria-hidden /> {fmt(P.team, { n: booking.pandits_needed })}
+            </p>
+          )}
+          {booking.preferred_language && (
+            <p className="mt-1 ml-3 inline-flex items-center gap-1 text-sm text-sandalwood-soft">
+              <Languages className="h-4 w-4" aria-hidden /> {fmt(P.langPref, { lang: t.priestForm.languageNames[booking.preferred_language] ?? booking.preferred_language })}
             </p>
           )}
         </div>
@@ -310,6 +319,8 @@ export function JobDetail({
             )}
             {mine && <PrivacyNote text={t.privacy.priestNote} chatHref={unlocked ? '#chat' : null} />}
           </section>
+
+          {mine && SANKALPAM_STATUSES.includes(status) && <SankalpamPanel bookingId={booking.id} />}
 
           <section className="card px-5 py-5" aria-labelledby="pay-h">
             <div className="flex items-center justify-between">

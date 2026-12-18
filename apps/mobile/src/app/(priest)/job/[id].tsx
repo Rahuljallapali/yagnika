@@ -9,7 +9,7 @@ import {
   PAYMENT_STATUS_LABEL_I18N,
 } from '@yagnika/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Banknote, CalendarClock, Users, CircleCheckBig, KeyRound, MapPin, Navigation, PackageCheck, Route, ShoppingBasket, Undo2 } from 'lucide-react-native';
+import { Banknote, CalendarClock, Users, CircleCheckBig, KeyRound, Languages, MapPin, Navigation, PackageCheck, Route, ShoppingBasket, Undo2 } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
 
@@ -17,6 +17,7 @@ import { PrivacyNote } from '@/components/Notices';
 import { LiveShare } from '@/components/live/LiveShare';
 import { ContactSupportButton } from '@/components/support/Support';
 import { StatusStepper } from '@/components/StatusStepper';
+import { SankalpamPanel } from '@/components/Sankalpam';
 import { TempleArchCard } from '@/components/brand/TempleArch';
 import { KitOrderCard } from '@/components/samagri/OrderParts';
 import { Text } from '@/components/ui/AppText';
@@ -45,9 +46,13 @@ import { errorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 import { colors } from '@/lib/theme';
 import { useSignedInUser } from '@/providers/AuthProvider';
+import { languageName } from '@/i18n';
 import { useI18n } from '@/providers/I18nProvider';
 
 type Busy = 'enroute' | 'start' | 'complete' | 'cash' | 'release' | null;
+
+/** The Pandit sees the sankalpam details once he has accepted. */
+const SANKALPAM_STATUSES: string[] = ['ACCEPTED', 'PRIEST_EN_ROUTE', 'IN_PROGRESS', 'COMPLETED'];
 
 export default function JobDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -299,6 +304,12 @@ export default function JobDetail() {
             <Text className="flex-1 font-body-semibold text-[13px] text-saffron-dark">{fmt(P.team, { n: b.pandits_needed })}</Text>
           </View>
         ) : null}
+        {b.preferred_language ? (
+          <View className="mt-3 flex-row items-center gap-2">
+            <Languages size={16} color={colors.goldDeep} />
+            <Text className="flex-1 font-body-semibold text-[13px] text-sandalwood">{fmt(P.langPref, { lang: languageName(t, b.preferred_language) })}</Text>
+          </View>
+        ) : null}
         <View className="mt-3 flex-row items-center gap-2">
           {isKit ? <PackageCheck size={16} color={colors.vermilion} /> : <ShoppingBasket size={16} color={colors.goldDeep} />}
           <Text className="font-body-semibold text-[13px]" style={{ color: isKit ? colors.vermilion : colors.ink }}>
@@ -312,6 +323,8 @@ export default function JobDetail() {
           </>
         ) : null}
       </Card>
+
+      {assignedToMe && SANKALPAM_STATUSES.includes(b.status) ? <SankalpamPanel bookingId={b.id} refreshKey={b.updated_at} /> : null}
 
       {kit.data ? <KitOrderCard initialOrder={kit.data} audience="priest" /> : null}
       {!kit.data && groups.length ? (

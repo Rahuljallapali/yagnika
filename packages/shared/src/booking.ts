@@ -96,6 +96,7 @@ export const RPC_ERROR_MESSAGES: Record<string, string> = {
   INVALID_PINCODE: 'Please enter a valid 6-digit pincode.',
   INVALID_ADDRESS: 'Please enter the full address.',
   PRIEST_UNAVAILABLE: 'This Pandit is not available for your location. Try Auto-Assign.',
+  INVALID_SANKALPAM: 'Please check the sankalpam details (at most 15 people).',
   FULL_ADMIN_ONLY: 'Only a full admin can do this.',
   LAST_FULL_ADMIN: 'Yagnika needs at least one full admin. Give someone else full access first.',
   PRIEST_ON_LEAVE: 'This Pandit is away on that day. Pick another date or another Pandit.',

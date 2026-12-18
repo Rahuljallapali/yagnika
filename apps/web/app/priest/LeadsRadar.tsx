@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, CalendarOff, Users, Check, Clock, MapPin, Navigation, PackageCheck, Radar, ShoppingBasket, Star, X } from 'lucide-react';
+import { CalendarDays, CalendarOff, Users, Check, Clock, Languages, MapPin, Navigation, PackageCheck, Radar, ShoppingBasket, Star, X } from 'lucide-react';
 import {
   localized,
   formatINR,
@@ -416,6 +416,12 @@ function LeadCard({
               <div className="flex items-center gap-1.5 sm:col-span-2">
                 <Users className="h-4 w-4 text-saffron" aria-hidden />
                 <dd className="font-semibold text-saffron-dark">{fmt(t.priest.team, { n: team })}</dd>
+              </div>
+            )}
+            {l.preferred_language && (
+              <div className="flex items-center gap-1.5 sm:col-span-2">
+                <Languages className="h-4 w-4 text-saffron" aria-hidden />
+                <dd>{fmt(P.langPref, { lang: t.priestForm.languageNames[l.preferred_language] ?? l.preferred_language })}</dd>
               </div>
             )}
             <div className="flex items-center gap-1.5">
