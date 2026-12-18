@@ -3,7 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
 import { AArrowDown, AArrowUp, BadgeCheck, BookOpenText, Check, Copy, Heart, Info } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 
 import { ChantPlayer } from '@/components/bhakti/ChantPlayer';
 import { TempleArchCard } from '@/components/brand/TempleArch';
@@ -38,7 +38,7 @@ export default function StotraReaderScreen() {
 }
 
 function Reader({ stotra }: { stotra: NonNullable<Awaited<ReturnType<typeof fetchStotra>>> }) {
-  const { t, locale } = useI18n();
+  const { t, locale, fmt } = useI18n();
   const s = t.stotras;
   const scripts = stotraScripts(stotra);
   const [script, setScript] = useState<StotraScript>(() => defaultStotraScript(stotra, locale));
@@ -146,6 +146,18 @@ function Reader({ stotra }: { stotra: NonNullable<Awaited<ReturnType<typeof fetc
           </View>
           <Text className="font-body text-[15px] leading-6 text-ink">{meaning}</Text>
         </Card>
+      ) : null}
+
+      {stotra.source ? (
+        <Pressable
+          accessibilityRole={stotra.source_url ? 'link' : undefined}
+          disabled={!stotra.source_url}
+          onPress={() => stotra.source_url && void Linking.openURL(stotra.source_url)}
+          className="mt-4 px-1">
+          <Text className={`font-body text-xs text-muted ${stotra.source_url ? 'underline' : ''}`}>
+            {fmt(s.sourceNote, { source: stotra.source, license: stotra.source_license ?? '' })}
+          </Text>
+        </Pressable>
       ) : null}
     </View>
   );

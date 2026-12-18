@@ -25,6 +25,9 @@ type Draft = {
   sort_order: string;
   is_published: boolean;
   reviewed: boolean;
+  source: string;
+  source_url: string;
+  source_license: string;
 };
 
 const emptyDraft = (category: StotraCategory = 'SLOKA'): Draft => ({
@@ -43,6 +46,9 @@ const emptyDraft = (category: StotraCategory = 'SLOKA'): Draft => ({
   sort_order: '0',
   is_published: false,
   reviewed: false,
+  source: '',
+  source_url: '',
+  source_license: '',
 });
 
 const toDraft = (s: Stotra): Draft => ({
@@ -61,6 +67,9 @@ const toDraft = (s: Stotra): Draft => ({
   sort_order: String(s.sort_order),
   is_published: s.is_published,
   reviewed: s.reviewed,
+  source: s.source ?? '',
+  source_url: s.source_url ?? '',
+  source_license: s.source_license ?? '',
 });
 
 const slugify = (v: string) =>
@@ -119,6 +128,7 @@ export function StotraAdmin({ stotras }: { stotras: Stotra[] }) {
     if (!d.text_te.trim() && !d.text_sa.trim() && !d.text_en.trim()) return setError('Add the text in at least one script.');
     const sort = Number(d.sort_order || 0);
     if (!Number.isInteger(sort)) return setError('Sort order must be a whole number.');
+    if (d.source_url.trim() && !/^https:\/\//.test(d.source_url.trim())) return setError('The source link must start with https://');
     if (d.reviewed && !d.is_published && !window.confirm('This text is marked verified but not published. Save it unpublished?')) return;
     const row = {
       slug,
@@ -133,6 +143,9 @@ export function StotraAdmin({ stotras }: { stotras: Stotra[] }) {
       sort_order: sort,
       is_published: d.is_published,
       reviewed: d.reviewed,
+      source: d.source.trim() || null,
+      source_url: d.source_url.trim() || null,
+      source_license: d.source_license.trim() || null,
     };
     setBusy('save');
     const { error: err } = editing.id ? await supabase.from('stotras').update(row).eq('id', editing.id) : await supabase.from('stotras').insert(row);
@@ -366,6 +379,23 @@ export function StotraAdmin({ stotras }: { stotras: Stotra[] }) {
                 </div>
               ))}
             </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {(
+                [
+                  ['source', 'Source (e.g. Sanskrit Wikisource)', 120],
+                  ['source_url', 'Source link (https://…)', 500],
+                  ['source_license', 'Licence (e.g. CC BY-SA 4.0)', 60],
+                ] as const
+              ).map(([k, label, max]) => (
+                <div key={k}>
+                  <label htmlFor={`st-${k}`} className="label">
+                    {label}
+                  </label>
+                  <input id={`st-${k}`} className="input text-sm" maxLength={max} value={editing.draft[k]} onChange={(e) => set(k, e.target.value)} />
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-muted">Fill the source for texts taken from elsewhere: it is shown under the text, and licences such as CC BY-SA require it.</p>
             <div className="flex flex-wrap gap-5">
               <label className="inline-flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={editing.draft.is_published} onChange={(e) => set('is_published', e.target.checked)} /> Published (visible in the app)

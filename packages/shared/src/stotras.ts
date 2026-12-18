@@ -34,6 +34,11 @@ export interface Stotra {
   sort_order: number;
   is_published: boolean;
   reviewed: boolean;
+  /** Where the text comes from (shown under it), e.g. "Sanskrit Wikisource"; null = typed for Yagnika */
+  source?: string | null;
+  source_url?: string | null;
+  /** e.g. "CC BY-SA 4.0" */
+  source_license?: string | null;
   created_at: string;
   updated_at: string;
 }

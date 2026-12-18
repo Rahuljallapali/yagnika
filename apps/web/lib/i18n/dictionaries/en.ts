@@ -278,6 +278,7 @@ export const en = {
     smaller: 'Smaller text',
     larger: 'Larger text',
     meaning: 'Meaning',
+    sourceNote: 'Text from {source}, shared under {license}. The Telugu and English versions are transliterated from it.',
     favourite: 'Add to favourites',
     unfavourite: 'Remove from favourites',
     back: 'All texts',

@@ -1184,6 +1184,7 @@ export const webHi: WebDictionary = {
     "smaller": "छोटे अक्षर",
     "larger": "बड़े अक्षर",
     "meaning": "अर्थ",
+    "sourceNote": "पाठ: {source}, {license} लाइसेंस के अंतर्गत। तेलुगु और अंग्रेज़ी पाठ इसी से लिप्यंतरित हैं।",
     "favourite": "पसंदीदा में जोड़ें",
     "unfavourite": "पसंदीदा से हटाएँ",
     "back": "सभी पाठ",

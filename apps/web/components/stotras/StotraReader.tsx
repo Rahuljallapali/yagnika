@@ -14,7 +14,7 @@ const SCRIPT_LANG: Record<StotraScript, string> = { te: 'te', sa: 'sa', en: 'en'
 
 /** Reader: script switch, text size, favourite, copy, listen & chant, meaning. */
 export function StotraReader({ stotra }: { stotra: Stotra }) {
-  const { locale, t } = useI18n();
+  const { locale, t, fmt } = useI18n();
   const s = t.stotras;
   const scripts = stotraScripts(stotra);
   const [script, setScript] = useState<StotraScript>(() => defaultStotraScript(stotra, locale));
@@ -120,6 +120,18 @@ export function StotraReader({ stotra }: { stotra: Stotra }) {
           </h2>
           <p className="mt-2 leading-relaxed whitespace-pre-line text-ink">{meaning}</p>
         </section>
+      )}
+
+      {stotra.source && (
+        <p className="text-xs text-muted">
+          {stotra.source_url ? (
+            <a href={stotra.source_url} target="_blank" rel="noopener noreferrer" className="underline hover:text-saffron">
+              {fmt(s.sourceNote, { source: stotra.source, license: stotra.source_license ?? '' })}
+            </a>
+          ) : (
+            fmt(s.sourceNote, { source: stotra.source, license: stotra.source_license ?? '' })
+          )}
+        </p>
       )}
     </div>
   );
