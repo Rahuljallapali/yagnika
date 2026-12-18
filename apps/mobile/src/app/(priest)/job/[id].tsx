@@ -10,7 +10,7 @@ import {
 } from '@yagnika/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Banknote, CalendarClock, CircleCheckBig, KeyRound, MapPin, Navigation, PackageCheck, Route, ShoppingBasket, Undo2 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
 
 import { PrivacyNote } from '@/components/Notices';
@@ -74,6 +74,17 @@ export default function JobDetail() {
   const [otpError, setOtpError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [releaseLocked, setReleaseLocked] = useState(false);
+  const start = b?.scheduled_start;
+
+  // Within 24 hours of the pooja a Pandit can't drop the job in the app: support finds a replacement.
+  useEffect(() => {
+    if (!start) return;
+    const check = () => setReleaseLocked(Date.parse(start) - Date.now() < 24 * 3600_000);
+    check();
+    const timer = setInterval(check, 60_000);
+    return () => clearInterval(timer);
+  }, [start]);
 
   const title = b?.poojas ? localized(b.poojas, 'name', locale) : t.app.pooja;
   const header = <AppHeader title={title} subtitle={b?.booking_code} fallback="/jobs" />;
@@ -368,7 +379,12 @@ export default function JobDetail() {
         </Card>
       )}
 
-      {b.status === 'ACCEPTED' || b.status === 'PRIEST_EN_ROUTE' ? (
+      {(b.status === 'ACCEPTED' || b.status === 'PRIEST_EN_ROUTE') && releaseLocked ? (
+        <Banner tone="warn">
+          <BannerText tone="warn">{P.releaseLocked}</BannerText>
+        </Banner>
+      ) : null}
+      {(b.status === 'ACCEPTED' || b.status === 'PRIEST_EN_ROUTE') && !releaseLocked ? (
         <Button title={P.release} icon={Undo2} variant="danger" loading={busy === 'release'} disabled={!!busy} onPress={confirmRelease} />
       ) : null}
       <ContactSupportButton bookingId={b.id} code={b.booking_code} />

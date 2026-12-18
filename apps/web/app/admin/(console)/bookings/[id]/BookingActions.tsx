@@ -65,6 +65,7 @@ export function BookingActions({ booking: b, priestName, requestedName }: { book
   const [conflict, setConflict] = useState(false);
   // unassign / advance / cancel
   const [autoMatch, setAutoMatch] = useState(true);
+  const [countStrike, setCountStrike] = useState(false);
   const [target, setTarget] = useState<BookingStatus | null>(null);
   const [reason, setReason] = useState('');
   const [dakshina, setDakshina] = useState('');
@@ -125,7 +126,7 @@ export function BookingActions({ booking: b, priestName, requestedName }: { book
   async function unassign() {
     setBusy('unassign');
     setError(null);
-    const { data, error: err } = await supabase.rpc('admin_unassign_booking', { p_booking_id: b.id, p_auto_match: autoMatch, p_note: note.trim() || null });
+    const { data, error: err } = await supabase.rpc('admin_unassign_booking', { p_booking_id: b.id, p_auto_match: autoMatch, p_note: note.trim() || null, p_count_strike: countStrike });
     setBusy(null);
     if (err) return setError(friendlyError(err));
     const after = data as Booking | null;
@@ -401,6 +402,15 @@ export function BookingActions({ booking: b, priestName, requestedName }: { book
           <span>
             Auto-match another Pandit now
             <span className="block text-xs font-normal text-muted">Otherwise it stays open for nearby Pandits to accept, or you can assign one.</span>
+          </span>
+        </label>
+        <label className="mt-3 flex items-start gap-2 text-sm font-semibold text-sandalwood">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-saffron" checked={countStrike} onChange={(e) => setCountStrike(e.target.checked)} />
+          <span>
+            The Pandit asked to drop out — count it on his record
+            <span className="block text-xs font-normal text-muted">
+              Recorded as a late drop-out when the pooja is less than 24 hours away. Leave it unticked when the change is not his fault.
+            </span>
           </span>
         </label>
         <label htmlFor="unassign-note" className="label mt-4">

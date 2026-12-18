@@ -55,6 +55,7 @@ export function JobDetail({
   const [otp, setOtp] = useState('');
   const [otpState, setOtpState] = useState<{ error: string; attemptsLeft: number; locked: boolean } | null>(null);
   const [confirm, setConfirm] = useState<'release' | 'complete' | 'cash' | null>(null);
+  const [releaseLocked, setReleaseLocked] = useState(false);
 
   const status = booking.status;
   const mine = booking.priest_id === meId;
@@ -137,6 +138,14 @@ export function JobDetail({
 
   const canStart = mine && (status === 'ACCEPTED' || status === 'PRIEST_EN_ROUTE');
   const canRelease = mine && (status === 'ACCEPTED' || status === 'PRIEST_EN_ROUTE');
+
+  // Within 24 hours of the pooja a Pandit can't drop the job in the app: support finds a replacement.
+  useEffect(() => {
+    const check = () => setReleaseLocked(Date.parse(booking.scheduled_start) - Date.now() < 24 * 3600_000);
+    check();
+    const id = setInterval(check, 60_000);
+    return () => clearInterval(id);
+  }, [booking.scheduled_start]);
   const canCash = mine && (status === 'IN_PROGRESS' || status === 'COMPLETED') && due > 0;
 
   return (
@@ -401,10 +410,15 @@ export function JobDetail({
             </section>
           )}
 
-          {canRelease && (
+          {canRelease && !releaseLocked && (
             <button type="button" className="btn-danger w-full" onClick={() => setConfirm('release')} disabled={busy !== null}>
               <Undo2 className="h-4 w-4" aria-hidden /> {P.release}
             </button>
+          )}
+          {canRelease && releaseLocked && (
+            <p className="rounded-xl border border-gold/40 bg-parchment px-4 py-3 text-xs text-sandalwood" data-testid="release-locked">
+              {P.releaseLocked}
+            </p>
           )}
         </aside>
       </div>

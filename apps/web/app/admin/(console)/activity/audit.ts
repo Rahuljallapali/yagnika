@@ -22,6 +22,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'booking.auto_cancel': 'Cancelled automatically: no Pandit accepted in time',
   'booking.no_show_confirmed': 'Confirmed a Pandit no-show (booking cancelled)',
   'booking.no_show_dismissed': 'Dismissed a no-show report',
+  'priest.strike_removed': 'Removed a no-show / drop-out from a Pandit’s record',
   'priest.review': 'Reviewed a Pandit',
   'priest.suspend': 'Suspended a Pandit',
   'priest.reinstate': 'Reinstated a Pandit',
@@ -66,7 +67,7 @@ export function auditSummary(a: Pick<AdminAuditEntry, 'action' | 'details'>, nam
     case 'booking.reassign':
       return `Reassigned from ${who('previous_priest_id') ?? 'a Pandit'} to ${who('priest_id') ?? 'a Pandit'}${d.forced ? ' (despite a schedule clash)' : ''}${tail}`;
     case 'booking.unassign':
-      return `Released ${who('previous_priest_id') ?? 'the Pandit'}${d.auto_match ? ' and re-ran auto-match' : ''}${tail}`;
+      return `Released ${who('previous_priest_id') ?? 'the Pandit'}${d.auto_match ? ' and re-ran auto-match' : ''}${d.strike === 'LATE_DROP_OUT' ? ' · counted as a late drop-out' : d.strike === 'DROP_OUT' ? ' · counted as a drop-out' : ''}${tail}`;
     case 'booking.auto_match':
       return who('requested_priest_id') ? `Auto-match sent a request to ${who('requested_priest_id')}` : 'Auto-match found no Pandit — open to nearby Pandits';
     case 'booking.status':

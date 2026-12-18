@@ -29,6 +29,7 @@ import { PanditActions, PanditEarningsChart } from './PanditActions';
 import { AdminGallery } from './AdminGallery';
 import { KycPanel, kycOf } from '../../_ui/KycPanel';
 import { RefundPanel } from '../../_ui/RefundPanel';
+import { StrikeRecord, type StrikeRow } from './StrikeRecord';
 
 export const metadata: Metadata = { title: 'Pandit' };
 
@@ -36,6 +37,11 @@ type SP = { range?: string; from?: string; to?: string };
 type BookingRow = Booking & { poojas: { name: string } | null };
 type DeclineRow = { booking_id: string; created_at: string; bookings: { id: string; booking_code: string; scheduled_start: string; status: Booking['status']; poojas: { name: string } | null } | null };
 type AuditRow = AdminAuditEntry & { admin: { full_name: string | null; email: string | null } | null };
+
+/** Start of the 90-day reliability window. */
+function ninetyDaysAgo() {
+  return new Date(Date.now() - 90 * 86_400_000).toISOString();
+}
 
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -52,7 +58,7 @@ export default async function AdminPanditPage({ params, searchParams }: { params
   if (!priestRow) notFound();
   const p = priestRow as Priest & { profiles: { email: string | null; avatar_url: string | null; is_blocked: boolean; blocked_reason: string | null; created_at: string } | null };
 
-  const [{ data: inRange }, { data: allTime }, { data: bookings }, { data: declines }, { data: payouts }, { data: reviews }, { data: audit }, { data: specs }] = await Promise.all([
+  const [{ data: inRange }, { data: allTime }, { data: bookings }, { data: declines }, { data: payouts }, { data: reviews }, { data: audit }, { data: specs }, { data: strikes }] = await Promise.all([
     supabase.rpc('admin_priest_report', { p_from: range.from, p_to: range.to }),
     supabase.rpc('admin_priest_report', { p_from: '2020-01-01', p_to: today }),
     supabase.from('bookings').select('*, poojas(name)').eq('priest_id', id).order('scheduled_start', { ascending: false }).limit(1000),
@@ -66,6 +72,12 @@ export default async function AdminPanditPage({ params, searchParams }: { params
       .order('created_at', { ascending: false })
       .limit(100),
     p.specializations.length ? supabase.from('poojas').select('slug, name').in('slug', p.specializations) : Promise.resolve({ data: [] }),
+    supabase
+      .from('priest_strikes')
+      .select('id, kind, note, created_at, created_by, bookings(id, booking_code, scheduled_start, poojas(name))')
+      .eq('priest_id', id)
+      .order('created_at', { ascending: false })
+      .limit(200),
   ]);
   const r = ((inRange ?? []) as PriestReportRow[]).find((x) => x.priest_id === id);
   const a = ((allTime ?? []) as PriestReportRow[]).find((x) => x.priest_id === id);
@@ -273,6 +285,8 @@ export default async function AdminPanditPage({ params, searchParams }: { params
           </table>
         </div>
       </section>
+
+      <StrikeRecord strikes={(strikes ?? []) as unknown as StrikeRow[]} since={ninetyDaysAgo()} />
 
       <div className="mt-10 grid gap-8 xl:grid-cols-2">
         <section aria-labelledby="pd-dec">
