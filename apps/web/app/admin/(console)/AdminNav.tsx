@@ -13,6 +13,7 @@ import {
   LineChart,
   LayoutDashboard,
   ListChecks,
+  MapPinOff,
   MessageSquareWarning,
   Package,
   QrCode,
@@ -42,6 +43,7 @@ const GROUPS = [
     label: 'People',
     links: [
       { href: '/admin/priests', label: 'Pandits', Icon: UserCheck },
+      { href: '/admin/waitlist', label: 'Waiting for a Pandit', Icon: MapPinOff },
       { href: '/admin/users', label: 'Users', Icon: Users },
       { href: '/admin/reviews', label: 'Reviews', Icon: MessageSquareWarning },
     ],

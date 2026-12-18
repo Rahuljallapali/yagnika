@@ -131,6 +131,12 @@ export function messageFor(e: EventRow, l: Locale, b: BookingInfo | undefined, n
     case 'SUPPORT_REPLY':
       if (!e.ref_id) return null;
       return { title: E.supportTitle, body: text(e.data.body), url: `/support/${e.ref_id}`, appRoute: `/support/${e.ref_id}`, tag: `support-${e.ref_id}` };
+    case 'PANDIT_AVAILABLE': {
+      const slug = text(e.data.slug);
+      if (!slug) return null;
+      const pooja = localized({ name: text(e.data.name), translations: (e.data.translations ?? null) as Translations | null }, 'name', l);
+      return { title: fmt(E.availableTitle, { pooja }), body: E.availableBody, url: `/user/book/${slug}`, appRoute: `/book/${slug}`, tag: `available-${slug}` };
+    }
     case 'PRIEST_APPROVED':
       return { title: E.approvedTitle, body: E.approvedBody, url: '/priest', appRoute: '/leads', tag: 'priest-status' };
     case 'PRIEST_REJECTED':

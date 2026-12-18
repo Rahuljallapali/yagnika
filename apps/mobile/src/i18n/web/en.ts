@@ -422,6 +422,10 @@ export const webEn = {
     "finding": "Finding Pandits near you…",
     "noPanditsTitle": "No Pandits currently serve this exact location",
     "noPanditsText": "Choose Auto-Assign — your request will be offered to verified Pandits as soon as one covering your area is available.",
+    "noAreaTitle": "No Pandit serves this address yet",
+    "noAreaText": "No verified Pandit covers this address for {pooja} yet, so we won’t take a booking or any payment. We can tell you as soon as one does.",
+    "notifyMe": "Notify me",
+    "notifyMeDone": "Done. We will tell you as soon as a Pandit serves this address.",
     "filterPandits": "Filter Pandits",
     "filterPlaceholder": "Filter by name, shakha or language",
     "panditsServe": {

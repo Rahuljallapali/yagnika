@@ -69,7 +69,7 @@ import { useOfferPreview } from '@/hooks/useOfferPreview';
 import { usePayment } from '@/hooks/usePayment';
 import { clearStoredCart, usePoojaCart } from '@/hooks/usePoojaCart';
 import { formatDateL, formatPoojaDurationL } from '@/i18n/format';
-import { createAddress, createBooking, fetchAddresses, fetchPoojaBySlug, fetchSamagri, fetchSettings, nearbyPriests, previewBookingOffer } from '@/lib/api';
+import { createAddress, createBooking, fetchAddresses, fetchPoojaBySlug, fetchSamagri, fetchSettings, joinPanditWaitlist, nearbyPriests, panditCoverage, previewBookingOffer } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 import { soldOutLines } from '@/lib/samagri';
@@ -286,6 +286,24 @@ export default function BookPooja() {
     [place?.lat, place?.lng, pooja?.slug],
     step >= 1 && !!place && !!pooja,
   );
+  // Does any Pandit serve this address for this pooja? If not: no booking (and no payment), offer "Notify me".
+  const coverage = useAsync(
+    () => (place && pooja ? panditCoverage(place.lat, place.lng, pooja.slug) : Promise.resolve(1)),
+    [place?.lat, place?.lng, pooja?.slug],
+    step >= 1 && !!place && !!pooja,
+  );
+  const noPanditHere = coverage.data === 0;
+  const [waitlisted, setWaitlisted] = useState<string | null>(null);
+  const placeKey = place ? `${place.lat},${place.lng}` : null;
+  const joinWaitlist = async () => {
+    if (!place || !pooja) return;
+    try {
+      await joinPanditWaitlist({ poojaId: pooja.id, lat: place.lat, lng: place.lng, locality: place.locality, city: place.city, pincode: place.pincode });
+      setWaitlisted(placeKey);
+    } catch (e) {
+      setStepError(errorMessage(e));
+    }
+  };
 
   // Slots must fit the longest the pooja can take — the Pandit is reserved for that long.
   const duration = pooja ? Math.max(pooja.duration_minutes, pooja.duration_max_minutes ?? 0) : 0;
@@ -377,6 +395,11 @@ export default function BookPooja() {
       }
     }
     if (step === 1) {
+      if (noPanditHere) {
+        setStepError(t.booking.noAreaTitle);
+        haptic.warning();
+        return;
+      }
       if (mode === 'MANUAL' && !priest) {
         setStepError(t.booking.errPandit);
         haptic.warning();
@@ -611,6 +634,17 @@ export default function BookPooja() {
         <View>
           <H2 className="mb-1">{t.booking.whoTitle}</H2>
           <Caption className="mb-4">{t.bookApp.verified}</Caption>
+          {noPanditHere && pooja ? (
+            <Banner tone="warn">
+              <Text className="font-body-bold text-[13px] text-sandalwood">{t.booking.noAreaTitle}</Text>
+              <BannerText tone="warn">{fmt(t.booking.noAreaText, { pooja: localized(pooja, 'name', locale) })}</BannerText>
+              {waitlisted === placeKey ? (
+                <Text className="mt-2 font-body-bold text-[13px] text-success">{t.booking.notifyMeDone}</Text>
+              ) : (
+                <Button title={t.booking.notifyMe} size="sm" className="mt-2" onPress={() => void joinWaitlist()} />
+              )}
+            </Banner>
+          ) : null}
           <ChoiceCard selected={mode === 'AUTO'} onPress={() => setMode('AUTO')} icon={Sparkles} title={t.booking.autoTitle} body={t.booking.autoSub} />
           <ChoiceCard selected={mode === 'MANUAL'} onPress={() => setMode('MANUAL')} icon={UserRoundSearch} title={t.booking.manualTitle} body={t.booking.manualSub} />
           {priests.loading ? (

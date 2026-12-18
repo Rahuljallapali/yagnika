@@ -263,6 +263,36 @@ export function BookingWizard({
   }, [mode, lat, lng, locationKey, slug, supabase, errText]);
   const priestsLoading = mode === 'MANUAL' && priests === null;
 
+  // Does any Pandit serve this address for this pooja? If not, no booking (and no payment): offer "Notify me".
+  const [coverage, setCoverage] = useState<{ key: string; n: number } | null>(null);
+  const [waitlisted, setWaitlisted] = useState<string | null>(null);
+  useEffect(() => {
+    if (lat == null || lng == null || !locationKey) return;
+    let cancelled = false;
+    supabase.rpc('pandit_coverage', { p_lat: lat, p_lng: lng, p_pooja_slug: slug }).then(({ data, error: err }) => {
+      if (!cancelled && !err) setCoverage({ key: locationKey, n: Number(data ?? 0) });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [lat, lng, locationKey, slug, supabase]);
+  const noPanditHere = coverage?.key === locationKey && coverage.n === 0;
+
+  async function joinWaitlist() {
+    if (!address || lat == null || lng == null) return;
+    setError(null);
+    const { error: err } = await supabase.rpc('join_pandit_waitlist', {
+      p_pooja_id: pooja.id,
+      p_lat: lat,
+      p_lng: lng,
+      p_locality: address.locality,
+      p_city: address.city,
+      p_pincode: address.pincode,
+    });
+    if (err) return setError(errText(err));
+    setWaitlisted(locationKey);
+  }
+
   async function next() {
     setError(null);
     if (step === 0) {
@@ -298,6 +328,7 @@ export function BookingWizard({
       }
     }
     if (step === 1) {
+      if (noPanditHere) return setError(b.noAreaTitle);
       if (mode === 'MANUAL' && !priestId) return setError(b.errPandit);
       // Entering the muhurat step: if today has no bookable slot left, start on tomorrow.
       if (!slot && date === today && address?.lat != null && address?.lng != null) {
@@ -546,6 +577,18 @@ export function BookingWizard({
               <h2 id="s2" className="text-xl font-bold">
                 {b.whoTitle}
               </h2>
+              {noPanditHere && (
+                <Alert tone="warning" title={b.noAreaTitle}>
+                  <p>{fmt(b.noAreaText, { pooja: pooja.name })}</p>
+                  {waitlisted === locationKey ? (
+                    <p className="mt-2 font-semibold text-success">{b.notifyMeDone}</p>
+                  ) : (
+                    <button type="button" className="btn-primary btn-sm mt-3" onClick={joinWaitlist}>
+                      {b.notifyMe}
+                    </button>
+                  )}
+                </Alert>
+              )}
               <div role="radiogroup" aria-label={b.assignment} className="grid gap-3 sm:grid-cols-2">
                 {(
                   [

@@ -96,6 +96,7 @@ export const RPC_ERROR_MESSAGES: Record<string, string> = {
   INVALID_PINCODE: 'Please enter a valid 6-digit pincode.',
   INVALID_ADDRESS: 'Please enter the full address.',
   PRIEST_UNAVAILABLE: 'This Pandit is not available for your location. Try Auto-Assign.',
+  NO_PANDIT_NEARBY: 'No Pandit serves this address for this pooja yet, so we have not booked it or taken any payment. Tap “Notify me” and we will tell you when one does.',
   TOO_EARLY: 'You can tell us about this from 30 minutes after the pooja’s start time.',
   TOO_LATE: 'This is too long after the pooja. Please contact support.',
   ALREADY_REPORTED: 'You have already reported this. Our team is checking it.',

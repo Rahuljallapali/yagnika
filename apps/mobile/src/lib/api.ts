@@ -312,6 +312,18 @@ const normalizePriest = <T extends PriestPublic>(p: T): T => ({
   specializations: p.specializations ?? [],
 });
 
+/** How many active Pandits serve a place for a pooja (0 → no booking or payment; offer "Notify me"). */
+export async function panditCoverage(lat: number, lng: number, poojaSlug: string): Promise<number> {
+  return Number(unwrap<number>(await supabase.rpc('pandit_coverage', { p_lat: lat, p_lng: lng, p_pooja_slug: poojaSlug })) ?? 0);
+}
+
+/** "Notify me when a Pandit serves this place for this pooja." */
+export async function joinPanditWaitlist(i: { poojaId: string; lat: number; lng: number; locality: string; city: string; pincode: string }): Promise<void> {
+  unwrap(
+    await supabase.rpc('join_pandit_waitlist', { p_pooja_id: i.poojaId, p_lat: i.lat, p_lng: i.lng, p_locality: i.locality, p_city: i.city, p_pincode: i.pincode }),
+  );
+}
+
 export async function nearbyPriests(lat: number, lng: number, poojaSlug: string | null): Promise<NearbyPriest[]> {
   const rows = unwrap<NearbyPriest[]>(
     await supabase.rpc('nearby_priests', { p_lat: lat, p_lng: lng, p_pooja_slug: poojaSlug, p_limit: 50 }),
