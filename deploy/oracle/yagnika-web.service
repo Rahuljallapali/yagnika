@@ -1,0 +1,22 @@
+[Unit]
+Description=Yagnika website (Next.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=yagnika
+Group=yagnika
+# `current` points at the live release; a restart picks up a newly linked one.
+WorkingDirectory=/srv/yagnika/current/apps/web
+Environment=NODE_ENV=production
+# Only Caddy (on this server) can reach the site directly.
+ExecStart=/srv/yagnika/current/apps/web/node_modules/.bin/next start -H 127.0.0.1 -p 3000
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

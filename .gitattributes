@@ -1,0 +1,2 @@
+# Scripts and configs that run on the Linux server must keep LF line endings
+deploy/** text eol=lf

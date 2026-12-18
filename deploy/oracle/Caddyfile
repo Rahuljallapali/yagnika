@@ -1,0 +1,17 @@
+# Caddy sits in front of the website: HTTPS (Cloudflare origin certificate), compression,
+# and forwarding to Next.js on 127.0.0.1:3000. Copied to /etc/caddy/Caddyfile by setup-server.sh.
+
+(cloudflare_tls) {
+	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin-key.pem
+}
+
+www.yagnika.co.in, test.yagnika.co.in {
+	import cloudflare_tls
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3000
+}
+
+yagnika.co.in {
+	import cloudflare_tls
+	redir https://www.yagnika.co.in{uri} permanent
+}

@@ -1,0 +1,33 @@
+# Deploys the website to the Oracle server when main changes.
+# Does nothing until the repository variable ORACLE_DEPLOY is set to "true"
+# (GitHub > Settings > Secrets and variables > Actions > Variables) — see deploy/oracle/README.md, part G.
+name: Deploy website to Oracle
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/web/**', 'packages/shared/**', 'deploy/oracle/**']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-oracle
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.ORACLE_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Build and switch on the server
+        env:
+          SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.ORACLE_KNOWN_HOSTS }}
+          HOST: ${{ secrets.ORACLE_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -o BatchMode=yes "yagnika@$HOST" \
+            "cd /srv/yagnika/repo && git fetch -q origin main && git reset -q --hard origin/main && bash deploy/oracle/deploy.sh $GITHUB_SHA"
