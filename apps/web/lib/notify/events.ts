@@ -28,7 +28,9 @@ interface BookingInfo {
   poojas: { name: string; translations: Translations | null } | null;
 }
 
-const BOOKING_KINDS = new Set(['BOOKING_ACCEPTED', 'JOB_ASSIGNED', 'JOB_REMOVED', 'BOOKING_RELEASED', 'BOOKING_EN_ROUTE', 'BOOKING_COMPLETED', 'BOOKING_CANCELLED', 'JOB_CANCELLED', 'BOOKING_REFUNDED', 'CHAT']);
+/** Alerts to the admins about bookings no Pandit has taken (English: the admin console is English). */
+const ADMIN_KINDS = ['ADMIN_NO_PANDIT', 'ADMIN_WAITING', 'ADMIN_AUTO_CANCELLED'];
+const BOOKING_KINDS = new Set(['BOOKING_ACCEPTED', 'JOB_ASSIGNED', 'JOB_REMOVED', 'BOOKING_RELEASED', 'BOOKING_EN_ROUTE', 'BOOKING_COMPLETED', 'BOOKING_CANCELLED', 'JOB_CANCELLED', 'BOOKING_REFUNDED', 'BOOKING_NO_PANDIT', 'CHAT', ...ADMIN_KINDS]);
 /** Older events are dropped: "your Pandit is on the way" is no use hours later. */
 const MAX_AGE_MS = 6 * 3_600_000;
 
@@ -71,6 +73,25 @@ export function messageFor(e: EventRow, l: Locale, b: BookingInfo | undefined, n
         return { title: fmt(E.cancelledTitle, { pooja }), body: fmt(E.cancelledBody, when), ...devoteeBooking(b.id), tag };
       case 'BOOKING_REFUNDED':
         return { title: fmt(E.refundTitle, { pooja }), body: E.refundBody, ...devoteeBooking(b.id), tag: `refund-${b.id}` };
+      case 'BOOKING_NO_PANDIT':
+        return { title: E.noPanditTitle, body: fmt(E.noPanditBody, { pooja, date: when.date }), ...devoteeBooking(b.id), tag };
+      case 'ADMIN_NO_PANDIT':
+      case 'ADMIN_WAITING':
+      case 'ADMIN_AUTO_CANCELLED': {
+        const at = `${b.booking_code} · ${pooja} · ${formatDateL(b.scheduled_start, 'en')}, ${formatTimeL(b.scheduled_start)}${place ? ` · ${place}` : ''}`;
+        const deadline = typeof e.data.accept_by === 'string' ? `${formatDateL(e.data.accept_by, 'en')}, ${formatTimeL(e.data.accept_by)}` : '';
+        const admin = { url: `/admin/bookings/${b.id}`, appRoute: '/', tag: `admin-${b.id}` };
+        if (e.kind === 'ADMIN_NO_PANDIT') return { title: 'No Pandit can take a booking', body: `${at}. No available Pandit serves this address, or all declined. Assign one by hand.`, ...admin };
+        if (e.kind === 'ADMIN_WAITING')
+          return { title: 'Booking still waiting for a Pandit', body: `${at}.${deadline ? ` Cancelled automatically at ${deadline} if no one accepts.` : ''}`, ...admin };
+        const amount = Number(e.data.amount) || 0;
+        const online = Math.min(amount, Number(e.data.online) || 0);
+        const refund = [
+          online > 0 ? ` Refunding ${formatINR(online)} through Razorpay.` : '',
+          amount > online ? ` Return ${formatINR(amount - online)} paid by UPI yourself.` : '',
+        ].join('');
+        return { title: 'Booking cancelled: no Pandit', body: `${at}.${refund}`, ...admin };
+      }
       case 'CHAT': {
         const sender = names.get(String(e.data.sender ?? ''));
         const toPriest = e.data.to_priest === true;

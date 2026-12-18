@@ -24,7 +24,7 @@ import { LiveTrackMap } from '@/components/live/LiveTrackMap';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/client';
-import { formatDateL, muhuratLabelL } from '@/lib/i18n/format';
+import { formatDateL, formatTimeL, muhuratLabelL } from '@/lib/i18n/format';
 import type { BookingWithPooja } from '@/components/booking/BookingListItem';
 import { useLiveBooking } from '@/components/booking/useLiveBooking';
 import { StatusStepper } from '@/components/booking/StatusStepper';
@@ -273,11 +273,16 @@ export function BookingTracker({
             ) : (
               <p className="mt-2 text-sm text-sandalwood-soft">
                 {status === 'CANCELLED'
-                  ? tr.noPandit
+                  ? booking.auto_cancelled
+                    ? tr.autoCancelled
+                    : tr.noPandit
                   : booking.assignment_mode === 'AUTO'
                     ? tr.autoWaiting
                     : tr.manualWaiting}
               </p>
+            )}
+            {status === 'PENDING' && !booking.priest_id && booking.accept_by && !needsAdvance && (
+              <p className="mt-2 text-xs text-muted">{fmt(tr.acceptBy, { time: `${formatDateL(booking.accept_by, locale)}, ${formatTimeL(booking.accept_by)}` })}</p>
             )}
           </section>
 

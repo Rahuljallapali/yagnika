@@ -7,6 +7,7 @@ import { offerState } from '@/lib/offers';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { StatusBadge } from '@/components/ui/Feedback';
 import { cn } from '@/lib/utils';
+import { AdminPushToggle } from './AdminPushToggle';
 
 export const metadata: Metadata = { title: 'Admin dashboard' };
 
@@ -58,7 +59,7 @@ export default async function AdminDashboard() {
   // Things someone should act on, most urgent first. Zero-count cards stay visible but calm.
   const attention = [
     {
-      label: 'Urgent: no Pandit, starts within 24 h',
+      label: 'Urgent: no Pandit, starts within 24 h (cancelled automatically at the deadline)',
       value: String(s.urgent_unassigned),
       href: '/admin/bookings?status=NEEDS_PANDIT',
       level: s.urgent_unassigned > 0 ? 'urgent' : 'ok',
@@ -90,7 +91,8 @@ export default async function AdminDashboard() {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <SectionHeading as="h1" eyebrow="Admin" title="Dashboard" />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-start gap-2">
+          <AdminPushToggle />
           <Link href="/admin/reports" className="btn-outline btn-sm">
             Reports <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>

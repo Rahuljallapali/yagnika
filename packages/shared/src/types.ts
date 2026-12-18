@@ -217,6 +217,8 @@ export interface PlatformSettings {
   support_email: string | null;
   business_address: string | null;
   gstin: string | null;
+  /** Bookings still without a Pandit this many hours before the pooja are cancelled and refunded in full */
+  auto_cancel_hours: number;
   /** Admin pages need the authenticator-app step (false only on local demo data) */
   admin_mfa_required: boolean;
   updated_at: string;
@@ -322,6 +324,10 @@ export interface Booking {
   /** Kept under the cancellation policy when the devotee cancelled late (credited to the Pandit) */
   cancellation_fee: number;
   refunded_at: string | null;
+  /** Cancelled automatically (with a full refund) if no Pandit has accepted by then; null for older bookings */
+  accept_by: string | null;
+  /** Cancelled by Yagnika because no Pandit accepted in time */
+  auto_cancelled: boolean;
   created_at: string;
   updated_at: string;
 }

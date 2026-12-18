@@ -205,6 +205,12 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
               </div>
             )}
             {b.cancel_reason && <p className="mt-3 rounded-lg bg-stone-100 px-3 py-2 text-sm text-muted">Cancellation reason: {b.cancel_reason}</p>}
+            {b.status === 'PENDING' && !b.priest_id && b.accept_by && (
+              <p className="mt-3 rounded-lg border border-marigold/50 bg-amber-50/70 px-3 py-2 text-sm text-sandalwood">
+                No Pandit yet. If no one accepts by <strong>{formatDateTimeIST(b.accept_by)}</strong>, the booking is cancelled automatically and the
+                devotee gets a full refund. Assign a Pandit below to keep it.
+              </p>
+            )}
             <ol className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
               {timeline.map(([k, v]) => (
                 <li key={k}>

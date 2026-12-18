@@ -12,6 +12,7 @@ type Draft = {
   platform_fee: string;
   delivery_fee: string;
   free_delivery_min: string;
+  auto_cancel_hours: string;
 };
 
 const FIELDS: { key: keyof Draft; label: string; hint: string; min: number; max?: number; suffix: string }[] = [
@@ -33,6 +34,14 @@ const FIELDS: { key: keyof Draft; label: string; hint: string; min: number; max?
   },
   { key: 'delivery_fee', label: 'Samagri delivery fee', hint: 'Charged on home-delivery Samagri orders below the free-delivery minimum.', min: 0, suffix: '₹' },
   { key: 'free_delivery_min', label: 'Free delivery minimum', hint: 'Samagri orders with an item subtotal at or above this ship free (0 = always free).', min: 0, suffix: '₹' },
+  {
+    key: 'auto_cancel_hours',
+    label: 'Cancel if no Pandit accepts',
+    hint: 'Hours before the pooja. A paid booking still without a Pandit then is cancelled with a full refund, and the devotee is told. Bookings made later than this wait half the time left. Applies to new bookings (2–72).',
+    min: 2,
+    max: 72,
+    suffix: 'hours',
+  },
 ];
 
 const ANNOUNCEMENT_MAX = 280;
@@ -91,6 +100,7 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
     platform_fee: String(initial.platform_fee),
     delivery_fee: String(initial.delivery_fee),
     free_delivery_min: String(initial.free_delivery_min),
+    auto_cancel_hours: String(initial.auto_cancel_hours ?? 24),
   });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
@@ -179,7 +189,7 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
                 onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value.replace(/\D/g, '') })}
                 aria-describedby={`set-${f.key}-hint`}
               />
-              {f.suffix === '%' && <span className="inline-flex items-center rounded-r-xl border border-l-0 border-line bg-sand px-3 font-semibold">%</span>}
+              {f.suffix !== '₹' && <span className="inline-flex items-center rounded-r-xl border border-l-0 border-line bg-sand px-3 font-semibold">{f.suffix}</span>}
             </div>
             <p id={`set-${f.key}-hint`} className="hint">
               {f.hint}

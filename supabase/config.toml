@@ -130,6 +130,10 @@ verify_jwt = false
 [functions.admin-refund]
 verify_jwt = true
 
+# Called by pg_cron every 10 minutes; safe without a login (see the function's header)
+[functions.booking-sweeper]
+verify_jwt = false
+
 [functions.delete-account]
 verify_jwt = true
 

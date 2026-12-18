@@ -73,6 +73,20 @@ export async function issueRefund(
   }
 }
 
+/**
+ * A refund that was reserved but never sent (the sender stopped half-way): records it if Razorpay
+ * has it (matched by notes.refund_id), otherwise marks it failed so it can be tried again.
+ */
+export async function reconcileUnsentRefund(db: SupabaseClient, input: { refundId: string; razorpayPaymentId: string }): Promise<void> {
+  const { items } = await fetchPaymentRefunds(input.razorpayPaymentId);
+  const made = (items ?? []).find((x) => !Array.isArray(x.notes) && x.notes?.refund_id === input.refundId);
+  if (made && made.status !== 'failed') {
+    await db.rpc('complete_refund', { p_refund_id: input.refundId, p_razorpay_refund_id: made.id, p_processed: made.status === 'processed', p_raw: made });
+  } else {
+    await db.rpc('fail_refund', { p_refund_id: input.refundId, p_error: made ? 'Razorpay returned failed' : 'Not sent to Razorpay (interrupted)', p_raw: made ?? null });
+  }
+}
+
 /** Refunds a surplus Razorpay payment (once; a failure is recorded on the refund for the admin). */
 export async function refundSurplus(db: SupabaseClient, paymentId: string): Promise<void> {
   const { data: refundId, error } = await db.rpc('begin_surplus_refund', { p_payment_id: paymentId });

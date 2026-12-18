@@ -19,6 +19,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'booking.auto_match': 'Re-ran auto-match',
   'booking.status': 'Moved the booking forward',
   'booking.cancel': 'Cancelled the booking',
+  'booking.auto_cancel': 'Cancelled automatically: no Pandit accepted in time',
   'priest.review': 'Reviewed a Pandit',
   'priest.suspend': 'Suspended a Pandit',
   'priest.reinstate': 'Reinstated a Pandit',

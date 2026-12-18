@@ -508,6 +508,8 @@ export const webEn = {
     "noPandit": "No Pandit is assigned.",
     "autoWaiting": "We are offering your request to the best-matched verified Pandits nearby.",
     "manualWaiting": "Waiting for the Pandit you chose to accept. If they don’t respond within 30 minutes, nearby Pandits can accept too.",
+    "acceptBy": "If no Pandit accepts by {time}, we will cancel the booking and refund your payment in full.",
+    "autoCancelled": "No Pandit accepted this booking in time, so we cancelled it. Your payment is refunded in full to your original payment method (usually within 5–7 working days).",
     "payment": "Payment",
     "paid": "Paid",
     "tip": "Dakshina tip",

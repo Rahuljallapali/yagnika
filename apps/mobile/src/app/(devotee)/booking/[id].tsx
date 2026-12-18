@@ -355,13 +355,23 @@ export default function BookingTracker() {
             <Diya size={22} />
             <Body className="flex-1">{advanceUnpaid ? t.trackerApp.matchingAfterAdvance : t.tracker.autoWaiting}</Body>
           </View>
+          {!advanceUnpaid && b.accept_by ? <Caption className="mt-2">{fmt(t.tracker.acceptBy, { time: formatDateTimeL(b.accept_by, locale) })}</Caption> : null}
         </Card>
       ) : b.status !== 'CANCELLED' ? (
         <Card className="mb-3">
           <Caption>{t.tracker.noPandit}</Caption>
         </Card>
+      ) : b.auto_cancelled ? (
+        <Card className="mb-3">
+          <Body>{t.tracker.autoCancelled}</Body>
+        </Card>
       ) : null}
-      {b.status === 'PENDING' && b.requested_priest_id && !b.priest_id ? <Caption className="-mt-1 mb-3">{t.tracker.manualWaiting}</Caption> : null}
+      {b.status === 'PENDING' && b.requested_priest_id && !b.priest_id ? (
+        <Caption className="-mt-1 mb-3">
+          {t.tracker.manualWaiting}
+          {!advanceUnpaid && b.accept_by ? ` ${fmt(t.tracker.acceptBy, { time: formatDateTimeL(b.accept_by, locale) })}` : ''}
+        </Caption>
+      ) : null}
 
       {b.status !== 'CANCELLED' ? (
         <View className="mb-4">
