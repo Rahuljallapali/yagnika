@@ -29,8 +29,8 @@ interface BookingInfo {
 }
 
 /** Alerts to the admins about bookings no Pandit has taken (English: the admin console is English). */
-const ADMIN_KINDS = ['ADMIN_NO_PANDIT', 'ADMIN_WAITING', 'ADMIN_AUTO_CANCELLED'];
-const BOOKING_KINDS = new Set(['BOOKING_ACCEPTED', 'JOB_ASSIGNED', 'JOB_REMOVED', 'BOOKING_RELEASED', 'BOOKING_EN_ROUTE', 'BOOKING_COMPLETED', 'BOOKING_CANCELLED', 'JOB_CANCELLED', 'BOOKING_REFUNDED', 'BOOKING_NO_PANDIT', 'CHAT', ...ADMIN_KINDS]);
+const ADMIN_KINDS = ['ADMIN_NO_PANDIT', 'ADMIN_WAITING', 'ADMIN_AUTO_CANCELLED', 'ADMIN_NO_SHOW', 'ADMIN_OVERDUE'];
+const BOOKING_KINDS = new Set(['BOOKING_ACCEPTED', 'JOB_ASSIGNED', 'JOB_REMOVED', 'BOOKING_RELEASED', 'BOOKING_EN_ROUTE', 'BOOKING_COMPLETED', 'BOOKING_CANCELLED', 'JOB_CANCELLED', 'BOOKING_REFUNDED', 'BOOKING_NO_PANDIT', 'BOOKING_CHECK', 'NO_SHOW_DISMISSED', 'JOB_CHECK', 'JOB_NO_SHOW_REPORTED', 'CHAT', ...ADMIN_KINDS]);
 /** Older events are dropped: "your Pandit is on the way" is no use hours later. */
 const MAX_AGE_MS = 6 * 3_600_000;
 
@@ -75,13 +75,30 @@ export function messageFor(e: EventRow, l: Locale, b: BookingInfo | undefined, n
         return { title: fmt(E.refundTitle, { pooja }), body: E.refundBody, ...devoteeBooking(b.id), tag: `refund-${b.id}` };
       case 'BOOKING_NO_PANDIT':
         return { title: E.noPanditTitle, body: fmt(E.noPanditBody, { pooja, date: when.date }), ...devoteeBooking(b.id), tag };
+      case 'BOOKING_CHECK':
+        return { title: fmt(E.checkTitle, { pooja }), body: E.checkBody, ...devoteeBooking(b.id), tag };
+      case 'NO_SHOW_DISMISSED':
+        return { title: fmt(E.noShowDismissedTitle, { pooja }), body: E.noShowDismissedBody, ...devoteeBooking(b.id), tag };
+      case 'JOB_CHECK':
+        return { title: fmt(E.jobCheckTitle, { pooja }), body: E.jobCheckBody, ...priestJob(b.id), tag };
+      case 'JOB_NO_SHOW_REPORTED':
+        return { title: fmt(E.noShowReportedTitle, { pooja }), body: E.noShowReportedBody, ...priestJob(b.id), tag };
       case 'ADMIN_NO_PANDIT':
       case 'ADMIN_WAITING':
+      case 'ADMIN_NO_SHOW':
+      case 'ADMIN_OVERDUE':
       case 'ADMIN_AUTO_CANCELLED': {
         const at = `${b.booking_code} · ${pooja} · ${formatDateL(b.scheduled_start, 'en')}, ${formatTimeL(b.scheduled_start)}${place ? ` · ${place}` : ''}`;
         const deadline = typeof e.data.accept_by === 'string' ? `${formatDateL(e.data.accept_by, 'en')}, ${formatTimeL(e.data.accept_by)}` : '';
         const admin = { url: `/admin/bookings/${b.id}`, appRoute: '/', tag: `admin-${b.id}` };
         if (e.kind === 'ADMIN_NO_PANDIT') return { title: 'No Pandit can take a booking', body: `${at}. No available Pandit serves this address, or all declined. Assign one by hand.`, ...admin };
+        if (e.kind === 'ADMIN_NO_SHOW')
+          return {
+            title: 'Devotee reports the Pandit did not come',
+            body: `${at}. ${e.data.arrived === true ? 'The Pandit had entered the arrival code.' : 'The arrival code was never entered.'} Review it on the booking page.`,
+            ...admin,
+          };
+        if (e.kind === 'ADMIN_OVERDUE') return { title: 'Booking not completed after the pooja time', body: `${at}. Check with the devotee and the Pandit.`, ...admin };
         if (e.kind === 'ADMIN_WAITING')
           return { title: 'Booking still waiting for a Pandit', body: `${at}.${deadline ? ` Cancelled automatically at ${deadline} if no one accepts.` : ''}`, ...admin };
         const amount = Number(e.data.amount) || 0;

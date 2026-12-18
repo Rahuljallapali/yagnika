@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AlertTriangle, ArrowRight, Ban, Boxes, CalendarClock, EyeOff, PackageX, ShieldAlert, UserCheck, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Ban, Boxes, CalendarClock, Clock, EyeOff, PackageX, ShieldAlert, UserCheck, UserX, Wallet } from 'lucide-react';
 import { BOOKING_STATUS_META, formatDateTimeIST, formatINR, PAYMENT_STATUS_LABEL, type AdminOfferStats, type AdminStats, type Booking, type Offer } from '@yagnika/shared';
 import { requireRole } from '@/lib/auth';
 import { offerState } from '@/lib/offers';
@@ -17,13 +17,19 @@ type RecentBooking = Booking & { poojas: { name: string } | null; profiles: { fu
 
 export default async function AdminDashboard() {
   const { supabase } = await requireRole(['ADMIN'], '/admin');
-  const [{ data: stats, error }, { data: recent, error: recentErr }, { data: offerRows }, { data: offerStats }, { count: upiPending }, { count: duplicates }] = await Promise.all([
+  const [{ data: stats, error }, { data: recent, error: recentErr }, { data: offerRows }, { data: offerStats }, { count: upiPending }, { count: duplicates }, { count: noShows }, { count: overdue }] = await Promise.all([
     supabase.rpc('admin_dashboard_stats'),
     supabase.from('bookings').select('*, poojas(name), profiles!bookings_user_id_fkey(full_name, email)').order('created_at', { ascending: false }).limit(12),
     supabase.from('offers').select('id, is_active, starts_at, ends_at, usage_limit'),
     supabase.rpc('admin_offer_stats'),
     supabase.from('payments').select('id', { count: 'exact', head: true }).eq('method', 'UPI_MANUAL').eq('status', 'CREATED'),
     supabase.from('payments').select('id', { count: 'exact', head: true }).eq('surplus', true).eq('status', 'CAPTURED').eq('refunded_paise', 0),
+    supabase.from('booking_issues').select('id', { count: 'exact', head: true }).eq('status', 'OPEN'),
+    supabase
+      .from('bookings')
+      .select('id', { count: 'exact', head: true })
+      .in('status', ['ACCEPTED', 'PRIEST_EN_ROUTE', 'IN_PROGRESS'])
+      .lt('scheduled_end', new Date(nowMs() - 3 * 3600_000).toISOString()),
   ]);
   if (error) throw new Error(`Could not load stats: ${error.message}`);
   if (recentErr) throw new Error(`Could not load bookings: ${recentErr.message}`);
@@ -66,6 +72,8 @@ export default async function AdminDashboard() {
       level: s.refunds_due > 0 || (duplicates ?? 0) > 0 ? 'urgent' : 'ok',
       Icon: Wallet,
     },
+    { label: 'No-show reports to review', value: String(noShows ?? 0), href: '/admin/bookings?status=NO_SHOW', level: (noShows ?? 0) > 0 ? 'urgent' : 'ok', Icon: UserX },
+    { label: 'Not completed after the pooja time', value: String(overdue ?? 0), href: '/admin/bookings?status=OVERDUE', level: (overdue ?? 0) > 0 ? 'warn' : 'ok', Icon: Clock },
     {
       label: 'Urgent: no Pandit, starts within 24 h (cancelled automatically at the deadline)',
       value: String(s.urgent_unassigned),

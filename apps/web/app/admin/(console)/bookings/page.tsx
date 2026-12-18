@@ -27,6 +27,8 @@ export type AdminBookingRow = Booking & {
 };
 
 const nowIso = () => new Date().toISOString();
+/** Open bookings this long past their end time count as overdue (no one marked them complete). */
+const overdueBefore = () => new Date(Date.now() - 3 * 3600_000).toISOString();
 
 export default async function AdminBookingsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -42,7 +44,12 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
       { count: 'exact' },
     );
 
+  const { data: openIssues } = await supabase.from('booking_issues').select('booking_id').eq('status', 'OPEN').limit(500);
+  const issueIds = (openIssues ?? []).map((r: { booking_id: string }) => r.booking_id);
+
   if (status === 'OPEN') query = query.in('status', OPEN);
+  else if (status === 'NO_SHOW') query = query.in('id', issueIds.length ? issueIds : ['00000000-0000-0000-0000-000000000000']);
+  else if (status === 'OVERDUE') query = query.in('status', ['ACCEPTED', 'PRIEST_EN_ROUTE', 'IN_PROGRESS']).lt('scheduled_end', overdueBefore());
   else if (status === 'NEEDS_PANDIT') query = query.eq('status', 'PENDING').is('priest_id', null).gt('scheduled_end', nowIso());
   else if (STATUSES.includes(status as BookingStatus)) query = query.eq('status', status);
 
@@ -65,7 +72,7 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
   }
 
   // Upcoming work soonest-first (urgent unassigned bookings surface at the top); history newest-first.
-  const upcomingFirst = status === 'OPEN' || status === 'NEEDS_PANDIT' || status === 'PENDING' || status === 'ACCEPTED' || status === 'PRIEST_EN_ROUTE' || status === 'IN_PROGRESS';
+  const upcomingFirst = status === 'OPEN' || status === 'OVERDUE' || status === 'NEEDS_PANDIT' || status === 'PENDING' || status === 'ACCEPTED' || status === 'PRIEST_EN_ROUTE' || status === 'IN_PROGRESS';
   query = upcomingFirst
     ? query.order('scheduled_start', { ascending: true })
     : status === 'ALL'
@@ -73,9 +80,10 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
       : query.order('scheduled_start', { ascending: false });
   query = query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 
-  const [{ data, error, count }, { count: needsCount }] = await Promise.all([
+  const [{ data, error, count }, { count: needsCount }, { count: overdueCount }] = await Promise.all([
     query,
     supabase.from('bookings').select('id', { count: 'exact', head: true }).eq('status', 'PENDING').is('priest_id', null).gt('scheduled_end', nowIso()),
+    supabase.from('bookings').select('id', { count: 'exact', head: true }).in('status', ['ACCEPTED', 'PRIEST_EN_ROUTE', 'IN_PROGRESS']).lt('scheduled_end', overdueBefore()),
   ]);
   if (error) throw new Error(`Could not load bookings: ${error.message}`);
   const rows = (data ?? []) as unknown as AdminBookingRow[];
@@ -84,6 +92,8 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
   const filters: { v: string; l: string; n?: number | null }[] = [
     { v: 'OPEN', l: 'Open' },
     { v: 'NEEDS_PANDIT', l: 'Needs a Pandit', n: needsCount },
+    { v: 'NO_SHOW', l: 'No-show reports', n: issueIds.length },
+    { v: 'OVERDUE', l: 'Not completed', n: overdueCount },
     ...STATUSES.map((s) => ({ v: s, l: BOOKING_STATUS_META[s].label })),
     { v: 'ALL', l: 'All' },
   ];

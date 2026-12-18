@@ -28,6 +28,7 @@ import { LiveBookingsRefresher } from '@/components/booking/LiveBookingsRefreshe
 import { OrderItemsTable, OrderStatusBadge, OrderTotals, type OrderWithItems } from '@/components/samagri/OrderParts';
 import { RefundPanel } from '../../_ui/RefundPanel';
 import { BookingActions } from './BookingActions';
+import { NoShowPanel, type NoShowIssue } from './NoShowPanel';
 import { ChatTranscript } from './ChatTranscript';
 import { auditSummary } from '../../activity/audit';
 
@@ -85,6 +86,8 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
       .limit(50),
   ]);
   const p = priv as Private | null;
+  const { data: issueRow } = await supabase.from('booking_issues').select('id, status, note, arrived, resolution, created_at, resolved_at').eq('booking_id', id).maybeSingle();
+  const issue = issueRow as NoShowIssue | null;
   const msgs = (messages ?? []) as Message[];
   const pays = (payments ?? []) as Payment[];
   const auditRows = (audit ?? []) as AuditRow[];
@@ -138,6 +141,8 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
         </div>
         <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
       </div>
+
+      {issue && <NoShowPanel issue={issue} />}
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_340px]">
         <div className="min-w-0 space-y-6">

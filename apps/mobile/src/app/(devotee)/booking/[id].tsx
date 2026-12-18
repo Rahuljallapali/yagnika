@@ -26,6 +26,7 @@ import { ContactSupportButton } from '@/components/support/Support';
 import { UpiStatusNote, useUpiStatus } from '@/components/payments/UpiStatus';
 import { RefundStatus } from '@/components/RefundStatus';
 import { StatusStepper } from '@/components/StatusStepper';
+import { PoojaDoneCheck } from '@/components/PoojaDoneCheck';
 import { Diya } from '@/components/brand/Diya';
 import { TempleArchCard } from '@/components/brand/TempleArch';
 import { KitOrderCard } from '@/components/samagri/OrderParts';
@@ -262,6 +263,7 @@ export default function BookingTracker() {
           <StatusStepper booking={b} />
         </TempleArchCard>
       )}
+      <PoojaDoneCheck booking={b} onChange={() => void booking.reload({ silent: true })} />
 
       {actionError ? (
         <Banner tone="error">

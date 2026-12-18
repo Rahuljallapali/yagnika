@@ -20,6 +20,8 @@ export const ACTION_LABEL: Record<string, string> = {
   'booking.status': 'Moved the booking forward',
   'booking.cancel': 'Cancelled the booking',
   'booking.auto_cancel': 'Cancelled automatically: no Pandit accepted in time',
+  'booking.no_show_confirmed': 'Confirmed a Pandit no-show (booking cancelled)',
+  'booking.no_show_dismissed': 'Dismissed a no-show report',
   'priest.review': 'Reviewed a Pandit',
   'priest.suspend': 'Suspended a Pandit',
   'priest.reinstate': 'Reinstated a Pandit',

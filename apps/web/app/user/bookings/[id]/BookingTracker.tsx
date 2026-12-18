@@ -28,6 +28,7 @@ import { formatDateL, formatTimeL, muhuratLabelL } from '@/lib/i18n/format';
 import type { BookingWithPooja } from '@/components/booking/BookingListItem';
 import { useLiveBooking } from '@/components/booking/useLiveBooking';
 import { StatusStepper } from '@/components/booking/StatusStepper';
+import { PoojaDoneCheck } from './PoojaDoneCheck';
 import { Chat } from '@/components/booking/Chat';
 import { PrivacyNote } from '@/components/booking/PrivacyNote';
 import { RefundStatus } from '@/components/payments/RefundStatus';
@@ -171,6 +172,7 @@ export function BookingTracker({
         <div className="min-w-0 space-y-6">
           <section className="card-arch px-5 pt-7 pb-6" aria-label={t.stepper.progress}>
             <StatusStepper booking={booking} />
+            <PoojaDoneCheck booking={booking} onChange={() => void refetch()} />
             {needsAdvance && upiAdvance.pending && <UpiStatusNote status={upiAdvance} kind="booking" className="mt-5" />}
             {needsAdvance && !upiAdvance.pending && upiAdvance.rejected && <UpiStatusNote status={upiAdvance} kind="booking" className="mt-5" />}
             {needsAdvance && !upiAdvance.pending && (
