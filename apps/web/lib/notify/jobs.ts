@@ -89,7 +89,7 @@ export class Sender {
     for (const t of r.invalid) this.invalid.add(t);
   }
 
-  async email(r: Recipient, subject: string, content: Omit<Parameters<typeof emailHtml>[0], 'greeting' | 'footer' | 'unsubscribe' | 'lang'>) {
+  async email(r: Recipient, subject: string, content: Omit<Parameters<typeof emailHtml>[0], 'greeting' | 'footer' | 'unsubscribe' | 'lang'>, footer?: string) {
     if (!r.email || !r.reminder_emails || !emailConfigured()) return;
     const N = dictionaries[r.locale].notify;
     const first = r.full_name?.trim().split(/\s+/)[0];
@@ -97,7 +97,7 @@ export class Sender {
     const html = emailHtml({
       ...content,
       greeting: first ? fmt(N.greeting, { name: first }) : N.greetingNoName,
-      footer: N.emailFooter,
+      footer: footer ?? N.emailFooter,
       unsubscribe: { label: N.unsubscribe, url: unsubscribeUrl },
       lang: r.locale,
     });

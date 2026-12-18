@@ -30,7 +30,11 @@ interface BookingInfo {
 
 /** Alerts to the admins about bookings no Pandit has taken (English: the admin console is English). */
 const ADMIN_KINDS = ['ADMIN_NO_PANDIT', 'ADMIN_WAITING', 'ADMIN_AUTO_CANCELLED', 'ADMIN_NO_SHOW', 'ADMIN_OVERDUE'];
-const BOOKING_KINDS = new Set(['BOOKING_ACCEPTED', 'JOB_ASSIGNED', 'JOB_REMOVED', 'BOOKING_RELEASED', 'BOOKING_EN_ROUTE', 'BOOKING_COMPLETED', 'BOOKING_CANCELLED', 'JOB_CANCELLED', 'BOOKING_REFUNDED', 'BOOKING_NO_PANDIT', 'BOOKING_CHECK', 'NO_SHOW_DISMISSED', 'JOB_CHECK', 'JOB_NO_SHOW_REPORTED', 'JOB_RESCHEDULED', 'BOOKING_RESCHEDULED', 'CHAT', ...ADMIN_KINDS]);
+const BOOKING_KINDS = new Set(['BOOKING_ACCEPTED', 'JOB_ASSIGNED', 'JOB_REMOVED', 'BOOKING_RELEASED', 'BOOKING_EN_ROUTE', 'BOOKING_COMPLETED', 'BOOKING_CANCELLED', 'JOB_CANCELLED', 'BOOKING_REFUNDED', 'BOOKING_NO_PANDIT', 'BOOKING_CHECK', 'NO_SHOW_DISMISSED', 'JOB_CHECK', 'JOB_NO_SHOW_REPORTED', 'JOB_RESCHEDULED', 'BOOKING_RESCHEDULED', 'BOOKING_CONFIRMED', 'CHAT', ...ADMIN_KINDS]);
+/** Events also sent by email (to people with an email address and booking emails on). */
+const EMAIL_KINDS = new Set(['PANDIT_AVAILABLE', 'BOOKING_CONFIRMED', 'BOOKING_ACCEPTED', 'BOOKING_RELEASED', 'BOOKING_CANCELLED', 'BOOKING_NO_PANDIT', 'BOOKING_REFUNDED', 'BOOKING_RESCHEDULED', 'NO_SHOW_DISMISSED', 'JOB_ASSIGNED', 'JOB_REMOVED', 'JOB_CANCELLED', 'JOB_RESCHEDULED', 'JOB_NO_SHOW_REPORTED', ...ADMIN_KINDS]);
+/** Email only: the devotee has just paid in the app, a push would only repeat the screen. */
+const EMAIL_ONLY = new Set(['BOOKING_CONFIRMED']);
 /** Older events are dropped: "your Pandit is on the way" is no use hours later. */
 const MAX_AGE_MS = 6 * 3_600_000;
 
@@ -87,6 +91,8 @@ export function messageFor(e: EventRow, l: Locale, b: BookingInfo | undefined, n
         return e.data.kept === false
           ? { title: fmt(E.jobMovedAwayTitle, { pooja }), body: fmt(E.jobMovedAwayBody, when), url: '/priest', appRoute: '/jobs', tag }
           : { title: fmt(E.jobMovedTitle, { pooja }), body: fmt(E.jobMovedBody, when), ...priestJob(b.id), tag };
+      case 'BOOKING_CONFIRMED':
+        return { title: fmt(E.confirmedTitle, { pooja }), body: fmt(E.confirmedBody, { code: b.booking_code, ...when }), ...devoteeBooking(b.id), tag };
       case 'BOOKING_RESCHEDULED':
         return { title: fmt(E.bookingMovedTitle, { pooja }), body: fmt(E.bookingMovedBody, when), ...devoteeBooking(b.id), tag };
       case 'ADMIN_NO_PANDIT':
@@ -194,9 +200,22 @@ export async function runEvents(db: SupabaseClient, origin: string): Promise<Run
   const recipients = await s.recipients(events.map((e) => e.user_id));
   for (const e of events) {
     const r = recipients.get(e.user_id);
-    if (!r?.tokens.length) continue;
-    const m = messageFor(e, r.locale, e.ref_id ? bookings.get(e.ref_id) : undefined, names);
-    if (m) await s.push(r.tokens, m);
+    if (!r) continue;
+    const b = e.ref_id ? bookings.get(e.ref_id) : undefined;
+    const m = messageFor(e, r.locale, b, names);
+    if (!m) continue;
+    if (r.tokens.length && !EMAIL_ONLY.has(e.kind)) await s.push(r.tokens, m);
+    if (EMAIL_KINDS.has(e.kind)) {
+      const N = dictionaries[r.locale].notify;
+      const admin = ADMIN_KINDS.includes(e.kind);
+      const detail = b ? `#${b.booking_code} · ${formatDateL(b.scheduled_start, admin ? 'en' : r.locale)}, ${formatTimeL(b.scheduled_start)}` : '';
+      await s.email(
+        r,
+        m.title,
+        { title: m.title, lines: [m.body, detail].filter(Boolean), cta: m.url ? { label: admin ? 'Open in the admin console' : N.openBooking, url: `${s.origin}${m.url}` } : undefined },
+        admin ? 'You get this email as a Yagnika admin.' : N.bookingEmailFooter,
+      );
+    }
   }
   return s.finish();
 }
