@@ -17,6 +17,7 @@ import { SiteHeader } from '@/components/layout/SiteHeader';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteBanners } from '@/components/layout/SiteBanners';
 import { NavigationDiya } from '@/components/layout/NavigationDiya';
+import { ErrorReporter } from '@/components/layout/ErrorReporter';
 import './globals.css';
 
 const cinzel = Cinzel({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-cinzel', display: 'swap' });
@@ -76,6 +77,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {children}
           </main>
           <SiteFooter />
+          <ErrorReporter />
         </I18nProvider>
       </body>
     </html>

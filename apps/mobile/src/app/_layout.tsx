@@ -18,10 +18,11 @@ import { PlusJakartaSans_500Medium } from '@expo-google-fonts/plus-jakarta-sans/
 import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-sans/600SemiBold';
 import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -30,11 +31,35 @@ import { ConfigMissing } from '@/components/ConfigMissing';
 import { LanguageSync } from '@/components/LanguageSync';
 import { PushSync } from '@/components/PushSync';
 import { isConfigured } from '@/lib/env';
+import { installGlobalErrorHandler, reportAppError } from '@/lib/errorReport';
 import { colors } from '@/lib/theme';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { I18nProvider, useI18n } from '@/providers/I18nProvider';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+installGlobalErrorHandler();
+
+/** Shown when a screen crashes (outside the providers, so plain English); the error is reported. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    reportAppError(error, 'Screen error');
+  }, [error]);
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colors.parchment }}>
+      <Text style={{ fontSize: 44, color: colors.gold }}>ॐ</Text>
+      <Text style={{ marginTop: 12, fontSize: 20, fontWeight: '700', color: colors.sandalwood, textAlign: 'center' }}>Something went wrong</Text>
+      <Text style={{ marginTop: 8, fontSize: 15, color: colors.sandalwoodSoft, textAlign: 'center' }}>
+        Please try again. If it keeps happening, contact Yagnika support.
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => void retry()}
+        style={{ marginTop: 20, paddingVertical: 12, paddingHorizontal: 24, borderRadius: 999, backgroundColor: colors.saffron }}>
+        <Text style={{ color: colors.white, fontWeight: '700', fontSize: 15 }}>Try again</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({

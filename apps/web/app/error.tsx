@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { useEffect } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/client';
+import { reportClientError } from '@/lib/errors/report';
 
 export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const { t, fmt } = useI18n();
   useEffect(() => {
     console.error(error);
+    reportClientError(error, 'Page error');
   }, [error]);
 
   const notConfigured = error.message.includes('Supabase is not configured');
