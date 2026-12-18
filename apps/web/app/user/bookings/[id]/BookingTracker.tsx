@@ -29,6 +29,7 @@ import type { BookingWithPooja } from '@/components/booking/BookingListItem';
 import { useLiveBooking } from '@/components/booking/useLiveBooking';
 import { StatusStepper } from '@/components/booking/StatusStepper';
 import { PoojaDoneCheck } from './PoojaDoneCheck';
+import { RescheduleBooking } from './RescheduleBooking';
 import { Chat } from '@/components/booking/Chat';
 import { PrivacyNote } from '@/components/booking/PrivacyNote';
 import { RefundStatus } from '@/components/payments/RefundStatus';
@@ -152,6 +153,11 @@ export function BookingTracker({
             <span className="inline-flex items-center gap-1">
               <CalendarDays className="h-4 w-4" aria-hidden /> {formatDateL(booking.scheduled_start, locale)} · {muhuratLabelL(booking.muhurat_label, locale)}
             </span>
+            {booking.rescheduled_from && (
+              <span className="text-xs text-muted">
+                {fmt(tr.rescheduledFrom, { date: formatDateL(booking.rescheduled_from, locale), time: formatTimeL(booking.rescheduled_from) })}
+              </span>
+            )}
             <span className="inline-flex items-center gap-1">
               <MapPin className="h-4 w-4" aria-hidden /> {booking.locality}, {booking.city}
             </span>
@@ -352,6 +358,13 @@ export function BookingTracker({
             </Link>
           </section>
 
+          <RescheduleBooking
+            booking={booking}
+            onDone={(text) => {
+              setNotice({ tone: 'success', text });
+              void refetch();
+            }}
+          />
           {devoteeCanCancel(status) && <CancelBooking bookingId={booking.id} onCancelled={refetch} />}
 
           {booking.notes && (

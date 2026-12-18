@@ -30,7 +30,7 @@ interface BookingInfo {
 
 /** Alerts to the admins about bookings no Pandit has taken (English: the admin console is English). */
 const ADMIN_KINDS = ['ADMIN_NO_PANDIT', 'ADMIN_WAITING', 'ADMIN_AUTO_CANCELLED', 'ADMIN_NO_SHOW', 'ADMIN_OVERDUE'];
-const BOOKING_KINDS = new Set(['BOOKING_ACCEPTED', 'JOB_ASSIGNED', 'JOB_REMOVED', 'BOOKING_RELEASED', 'BOOKING_EN_ROUTE', 'BOOKING_COMPLETED', 'BOOKING_CANCELLED', 'JOB_CANCELLED', 'BOOKING_REFUNDED', 'BOOKING_NO_PANDIT', 'BOOKING_CHECK', 'NO_SHOW_DISMISSED', 'JOB_CHECK', 'JOB_NO_SHOW_REPORTED', 'CHAT', ...ADMIN_KINDS]);
+const BOOKING_KINDS = new Set(['BOOKING_ACCEPTED', 'JOB_ASSIGNED', 'JOB_REMOVED', 'BOOKING_RELEASED', 'BOOKING_EN_ROUTE', 'BOOKING_COMPLETED', 'BOOKING_CANCELLED', 'JOB_CANCELLED', 'BOOKING_REFUNDED', 'BOOKING_NO_PANDIT', 'BOOKING_CHECK', 'NO_SHOW_DISMISSED', 'JOB_CHECK', 'JOB_NO_SHOW_REPORTED', 'JOB_RESCHEDULED', 'BOOKING_RESCHEDULED', 'CHAT', ...ADMIN_KINDS]);
 /** Older events are dropped: "your Pandit is on the way" is no use hours later. */
 const MAX_AGE_MS = 6 * 3_600_000;
 
@@ -83,6 +83,12 @@ export function messageFor(e: EventRow, l: Locale, b: BookingInfo | undefined, n
         return { title: fmt(E.jobCheckTitle, { pooja }), body: E.jobCheckBody, ...priestJob(b.id), tag };
       case 'JOB_NO_SHOW_REPORTED':
         return { title: fmt(E.noShowReportedTitle, { pooja }), body: E.noShowReportedBody, ...priestJob(b.id), tag };
+      case 'JOB_RESCHEDULED':
+        return e.data.kept === false
+          ? { title: fmt(E.jobMovedAwayTitle, { pooja }), body: fmt(E.jobMovedAwayBody, when), url: '/priest', appRoute: '/jobs', tag }
+          : { title: fmt(E.jobMovedTitle, { pooja }), body: fmt(E.jobMovedBody, when), ...priestJob(b.id), tag };
+      case 'BOOKING_RESCHEDULED':
+        return { title: fmt(E.bookingMovedTitle, { pooja }), body: fmt(E.bookingMovedBody, when), ...devoteeBooking(b.id), tag };
       case 'ADMIN_NO_PANDIT':
       case 'ADMIN_WAITING':
       case 'ADMIN_NO_SHOW':

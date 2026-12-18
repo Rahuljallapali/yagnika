@@ -96,6 +96,8 @@ export const RPC_ERROR_MESSAGES: Record<string, string> = {
   INVALID_PINCODE: 'Please enter a valid 6-digit pincode.',
   INVALID_ADDRESS: 'Please enter the full address.',
   PRIEST_UNAVAILABLE: 'This Pandit is not available for your location. Try Auto-Assign.',
+  RESCHEDULE_LIMIT: 'You have already changed the time once. Contact support to change it again.',
+  RESCHEDULE_TOO_LATE: 'The pooja is less than 24 hours away, so the time can’t be changed in the app. Contact support.',
   RELEASE_TOO_LATE: 'The pooja is less than 24 hours away. Contact Yagnika support to drop this job.',
   NO_PANDIT_NEARBY: 'No Pandit serves this address for this pooja yet, so we have not booked it or taken any payment. Tap “Notify me” and we will tell you when one does.',
   TOO_EARLY: 'You can tell us about this from 30 minutes after the pooja’s start time.',

@@ -2,8 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { ArrowRight, Ban, CheckCircle2, IndianRupee, MapPin, Search, Shuffle, Star, UserMinus, UserPlus, Users, XCircle } from 'lucide-react';
-import { formatINR, friendlyError, type AdminBookingCandidate, type AssignmentMode, type Booking, type BookingStatus } from '@yagnika/shared';
+import { ArrowRight, Ban, CalendarClock, CheckCircle2, IndianRupee, MapPin, Search, Shuffle, Star, UserMinus, UserPlus, Users, XCircle } from 'lucide-react';
+import { formatDateTimeIST, formatINR, friendlyError, istDateTime, todayIST, type AdminBookingCandidate, type AssignmentMode, type Booking, type BookingStatus } from '@yagnika/shared';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
@@ -44,7 +44,10 @@ const NEXT_STATUSES: Partial<Record<BookingStatus, { to: BookingStatus; label: s
   IN_PROGRESS: [{ to: 'COMPLETED', label: 'Pooja is complete', hint: 'Marks it done; the devotee is invited to review and offer Dakshina.' }],
 };
 
-type Dialog = 'assign' | 'unassign' | 'advance' | 'cancel' | 'dakshina' | null;
+type Dialog = 'assign' | 'unassign' | 'advance' | 'cancel' | 'dakshina' | 'move' | null;
+
+/** IST "HH:MM" of an instant. */
+const istHHMM = (iso: string) => new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(11, 16);
 const nowMs = () => Date.now();
 
 /** Admin control of one booking: assign / reassign / release / auto-match / move forward / cancel. */
@@ -69,6 +72,9 @@ export function BookingActions({ booking: b, priestName, requestedName }: { book
   const [target, setTarget] = useState<BookingStatus | null>(null);
   const [reason, setReason] = useState('');
   const [dakshina, setDakshina] = useState('');
+  const [moveDate, setMoveDate] = useState('');
+  const [moveTime, setMoveTime] = useState('');
+  const canMove = (b.status === 'PENDING' || b.status === 'ACCEPTED') && Date.parse(b.scheduled_start) > nowMs();
   const canSetDakshina = b.status !== 'COMPLETED' && b.status !== 'CANCELLED';
   const newDakshina = Number(dakshina);
   const newTotal = Number.isInteger(newDakshina) && newDakshina > 0 ? Math.max(0, newDakshina + b.samagri_amount + b.platform_fee - b.discount_amount) : null;
@@ -89,6 +95,8 @@ export function BookingActions({ booking: b, priestName, requestedName }: { book
     setAutoMatch(true);
     setTarget(nextOptions[0]?.to ?? null);
     setDakshina(String(b.dakshina_amount));
+    setMoveDate(todayIST(new Date(b.scheduled_start)));
+    setMoveTime(istHHMM(b.scheduled_start));
     setDialog(d);
     if (d === 'assign') void loadCandidates();
   }
@@ -102,6 +110,21 @@ export function BookingActions({ booking: b, priestName, requestedName }: { book
       return;
     }
     setCandidates((data ?? []) as AdminBookingCandidate[]);
+  }
+
+  async function move() {
+    setBusy('move');
+    setError(null);
+    const start = istDateTime(moveDate, moveTime);
+    const { data, error: err } = await supabase.rpc('admin_reschedule_booking', { p_booking_id: b.id, p_new_start: start.toISOString(), p_note: note.trim() || null });
+    setBusy(null);
+    if (err) return setError(friendlyError(err));
+    const after = data as Booking | null;
+    done(
+      b.priest_id && after?.priest_id !== b.priest_id
+        ? `Moved to ${formatDateTimeIST(start)}. ${priestName ?? 'The Pandit'} is busy then, so the booking is open again for other Pandits.`
+        : `Moved to ${formatDateTimeIST(start)}.`,
+    );
   }
 
   function done(text: string, tone: 'success' | 'info' = 'success') {
@@ -253,6 +276,11 @@ export function BookingActions({ booking: b, priestName, requestedName }: { book
         {nextOptions.length > 0 && (
           <button type="button" className="btn-outline btn-sm" onClick={() => open('advance')}>
             <ArrowRight className="h-4 w-4" aria-hidden /> Move forward
+          </button>
+        )}
+        {canMove && (
+          <button type="button" className="btn-outline btn-sm" onClick={() => open('move')}>
+            <CalendarClock className="h-4 w-4" aria-hidden /> Change date &amp; time
           </button>
         )}
         {canSetDakshina && (
@@ -462,6 +490,52 @@ export function BookingActions({ booking: b, priestName, requestedName }: { book
             {error}
           </Alert>
         )}
+      </Modal>
+
+      {/* Change date & time */}
+      <Modal
+        open={dialog === 'move'}
+        onClose={() => setDialog(null)}
+        title={`Change date & time · ${b.booking_code}`}
+        size="sm"
+        footer={
+          <>
+            <button type="button" className="btn-ghost" onClick={() => setDialog(null)}>
+              Cancel
+            </button>
+            <button type="button" className="btn-primary" onClick={move} disabled={busy !== null || !moveDate || !moveTime}>
+              {busy === 'move' ? <Spinner /> : <CheckCircle2 className="h-4 w-4" aria-hidden />} Move booking
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4 text-sm">
+          <p className="text-sandalwood-soft">
+            Now {formatDateTimeIST(b.scheduled_start)}. The booking keeps its length. {priestName ?? 'The Pandit'} keeps it if free at the new time; otherwise it goes back to
+            finding a Pandit (not counted against him). The devotee and the Pandit are told. This does not use up the devotee’s one free change.
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="mv-date" className="label">
+                Date
+              </label>
+              <input id="mv-date" type="date" className="input" value={moveDate} onChange={(e) => setMoveDate(e.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="mv-time" className="label">
+                Time (IST)
+              </label>
+              <input id="mv-time" type="time" step={300} className="input" value={moveTime} onChange={(e) => setMoveTime(e.target.value)} />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="mv-note" className="label">
+              Note <span className="font-normal text-muted">(optional)</span>
+            </label>
+            <input id="mv-note" className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Devotee called, family function moved" />
+          </div>
+          {error && <Alert tone="error">{error}</Alert>}
+        </div>
       </Modal>
 
       {/* Final dakshina */}

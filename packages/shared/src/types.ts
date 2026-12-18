@@ -328,6 +328,10 @@ export interface Booking {
   accept_by: string | null;
   /** Cancelled by Yagnika because no Pandit accepted in time */
   auto_cancelled: boolean;
+  /** Times the devotee changed the date and time (once allowed, 24h+ before) */
+  reschedule_count: number;
+  /** The start time before the last change, if moved */
+  rescheduled_from: string | null;
   created_at: string;
   updated_at: string;
 }

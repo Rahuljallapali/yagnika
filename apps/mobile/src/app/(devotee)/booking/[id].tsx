@@ -27,6 +27,7 @@ import { UpiStatusNote, useUpiStatus } from '@/components/payments/UpiStatus';
 import { RefundStatus } from '@/components/RefundStatus';
 import { StatusStepper } from '@/components/StatusStepper';
 import { PoojaDoneCheck } from '@/components/PoojaDoneCheck';
+import { RescheduleBooking } from '@/components/RescheduleBooking';
 import { Diya } from '@/components/brand/Diya';
 import { TempleArchCard } from '@/components/brand/TempleArch';
 import { KitOrderCard } from '@/components/samagri/OrderParts';
@@ -99,6 +100,7 @@ export default function BookingTracker() {
   const receipt = useReceipt();
   const booking = useAsync(() => fetchBooking(id), [id]);
   const b = booking.data ?? null;
+  const [moved, setMoved] = useState<string | null>(null);
 
   const otp = useAsync<BookingOtp | null>(() => fetchBookingOtp(id), [id], !!b && ['PENDING', 'ACCEPTED', 'PRIEST_EN_ROUTE'].includes(b.status));
   const priestId = b?.priest_id ?? b?.requested_priest_id ?? null;
@@ -392,6 +394,9 @@ export default function BookingTracker() {
           {formatTimeIST(b.scheduled_start)} – {formatTimeIST(b.scheduled_end)}
         </Text>
         <Caption>{muhuratLabelL(b.muhurat_label, locale)}</Caption>
+        {b.rescheduled_from ? (
+          <Caption>{fmt(t.tracker.rescheduledFrom, { date: formatDateL(b.rescheduled_from, locale), time: formatTimeIST(b.rescheduled_from) })}</Caption>
+        ) : null}
         <View className="mt-3 flex-row items-start gap-2">
           <MapPin size={16} color={colors.saffron} style={{ marginTop: 2 }} />
           <Body className="flex-1 text-[14px]">
@@ -548,6 +553,18 @@ export default function BookingTracker() {
         </>
       ) : null}
 
+      {moved ? (
+        <Banner tone="success">
+          <BannerText tone="success">{moved}</BannerText>
+        </Banner>
+      ) : null}
+      <RescheduleBooking
+        booking={b}
+        onDone={(text) => {
+          setMoved(text);
+          void booking.reload({ silent: true });
+        }}
+      />
       {devoteeCanCancel(b.status) ? <Button title={t.tracker.cancelBooking} variant="danger" icon={CircleX} onPress={() => void openCancel()} /> : null}
       <ContactSupportButton bookingId={b.id} code={b.booking_code} />
       {(b.status === 'COMPLETED' || b.status === 'CANCELLED') && b.poojas ? (

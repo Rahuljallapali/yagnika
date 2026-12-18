@@ -1,4 +1,4 @@
-import { formatINR, type AdminAuditEntry } from '@yagnika/shared';
+import { formatDateTimeIST, formatINR, type AdminAuditEntry } from '@yagnika/shared';
 
 const STATUS: Record<string, string> = {
   PENDING: 'Requested',
@@ -18,6 +18,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'booking.unassign': 'Released the Pandit',
   'booking.auto_match': 'Re-ran auto-match',
   'booking.status': 'Moved the booking forward',
+  'booking.reschedule': 'Changed the date & time',
   'booking.cancel': 'Cancelled the booking',
   'booking.auto_cancel': 'Cancelled automatically: no Pandit accepted in time',
   'booking.no_show_confirmed': 'Confirmed a Pandit no-show (booking cancelled)',
@@ -72,6 +73,8 @@ export function auditSummary(a: Pick<AdminAuditEntry, 'action' | 'details'>, nam
       return who('requested_priest_id') ? `Auto-match sent a request to ${who('requested_priest_id')}` : 'Auto-match found no Pandit — open to nearby Pandits';
     case 'booking.status':
       return `Moved ${STATUS[String(d.from)] ?? d.from} → ${STATUS[String(d.to)] ?? d.to}${tail}`;
+    case 'booking.reschedule':
+      return `Changed ${str(d.from) ? formatDateTimeIST(String(d.from)) : '?'} → ${str(d.to) ? formatDateTimeIST(String(d.to)) : '?'}${d.kept === false ? ` · ${who('previous_priest_id') ?? 'the Pandit'} was busy, booking reopened` : ''}${tail}`;
     case 'booking.cancel':
       return `Cancelled${tail}`;
     case 'priest.review':

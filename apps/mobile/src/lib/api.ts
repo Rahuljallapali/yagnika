@@ -422,6 +422,11 @@ export async function regenerateOtp(bookingId: string): Promise<string> {
   return unwrap<string>(await supabase.rpc('regenerate_booking_otp', { p_booking_id: bookingId }));
 }
 
+/** Change the date and time once, more than 24 hours before the pooja. */
+export async function rescheduleBooking(bookingId: string, newStart: string, muhuratLabel: string): Promise<Booking> {
+  return unwrap<Booking>(await supabase.rpc('reschedule_booking', { p_booking_id: bookingId, p_new_start: newStart, p_muhurat_label: muhuratLabel }));
+}
+
 export async function cancelBooking(bookingId: string, reason: string): Promise<Booking> {
   return unwrap<Booking>(await supabase.rpc('cancel_booking', { p_booking_id: bookingId, p_reason: reason }));
 }
