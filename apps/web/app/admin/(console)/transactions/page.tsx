@@ -16,6 +16,7 @@ import { requireRole } from '@/lib/auth';
 import { SectionHeading } from '@/components/brand/Ornament';
 import { StatusBadge } from '@/components/ui/Feedback';
 import { MarkRefundedButton } from './MarkRefundedButton';
+import { RetrySurplusRefundButton } from './RetrySurplusRefundButton';
 
 export const metadata: Metadata = { title: 'Transactions' };
 
@@ -49,7 +50,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
 
   let q = supabase
     .from('payments')
-    .select('id, user_id, booking_id, purpose, method, amount_paise, currency, status, utr, razorpay_order_id, razorpay_payment_link_id, razorpay_payment_id, created_at, captured_at, profiles!payments_user_id_fkey(full_name, email), bookings!payments_booking_id_fkey(booking_code), samagri_orders!payments_samagri_order_id_fkey(order_code)')
+    .select('id, user_id, booking_id, purpose, method, amount_paise, currency, status, surplus, refunded_paise, utr, razorpay_order_id, razorpay_payment_link_id, razorpay_payment_id, created_at, captured_at, profiles!payments_user_id_fkey(full_name, email), bookings!payments_booking_id_fkey(booking_code), samagri_orders!payments_samagri_order_id_fkey(order_code)')
     .order('created_at', { ascending: false })
     .limit(LIMIT);
   if (sp.purpose && PURPOSES.includes(sp.purpose as PaymentPurpose)) q = q.eq('purpose', sp.purpose);
@@ -82,7 +83,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const rows = (payments ?? []) as unknown as PaymentRow[];
   const refundRows = (refunds ?? []) as RefundRow[];
   const sum = (list: PaymentRow[]) => list.reduce((n, p) => n + p.amount_paise, 0) / 100;
-  const captured = rows.filter((p) => p.status === 'CAPTURED');
+  const captured = rows.filter((p) => p.status === 'CAPTURED' && !p.surplus);
   const totals = [
     { label: 'Captured', value: formatINR(sum(captured)), sub: `${captured.length} payments` },
     { label: 'Online (Razorpay)', value: formatINR(sum(captured.filter((p) => p.method === 'RAZORPAY'))) },
@@ -208,6 +209,12 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
                 </td>
                 <td className="px-4 py-2.5">
                   <StatusBadge tone={statusTone(p.status)}>{p.status}</StatusBadge>
+                  {p.surplus && (
+                    <span className="block text-[11px] font-semibold text-danger" title="Paid twice, or after cancelling: not counted, refunded automatically">
+                      Duplicate · not counted
+                    </span>
+                  )}
+                  {p.surplus && p.status === 'CAPTURED' && p.method === 'RAZORPAY' && p.refunded_paise === 0 && <RetrySurplusRefundButton paymentId={p.id} />}
                 </td>
                 <td className="px-4 py-2.5 text-right font-semibold">{formatINR(p.amount_paise / 100)}</td>
                 <td className="px-4 py-2.5 font-mono text-[11px] text-muted">{p.razorpay_payment_id ?? p.razorpay_order_id ?? p.razorpay_payment_link_id ?? p.id.slice(0, 8)}</td>
@@ -222,7 +229,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           Refunds
         </h2>
         <p className="mt-1 text-sm text-muted">
-          Every refund issued — through Razorpay (PENDING until Razorpay confirms, then PROCESSED) or recorded manually. FAILED ones were released and can be retried from the booking / order.
+          Every refund issued — through Razorpay (PENDING until Razorpay confirms, then PROCESSED) or recorded manually. FAILED ones were released and can be retried from the booking / order; for a duplicate payment, use “Retry refund” on its row above (failed automatic refunds are also retried whenever a new payment comes in).
         </p>
         <div className="card mt-4 overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-sm">

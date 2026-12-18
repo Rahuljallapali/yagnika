@@ -13,7 +13,7 @@
 import { json, requireEnv } from '../_shared/http.ts';
 import { adminClient } from '../_shared/supabase.ts';
 import { hmacSha256Hex, timingSafeEqual } from '../_shared/razorpay.ts';
-import { settlePayment } from '../_shared/settle.ts';
+import { retryFailedSurplusRefunds, settlePayment } from '../_shared/settle.ts';
 
 interface PaymentEntity {
   id: string;
@@ -79,6 +79,7 @@ Deno.serve(async (req) => {
           break;
         }
         await settlePayment(db, paymentId, p.id, p.amount, event);
+        await retryFailedSurplusRefunds(db); // new money in the balance: earlier refunds may now go through
         break;
       }
       case 'payment_link.paid': {
@@ -95,6 +96,7 @@ Deno.serve(async (req) => {
           break;
         }
         await settlePayment(db, paymentId, p?.id ?? null, p?.amount ?? link.amount_paid, event);
+        await retryFailedSurplusRefunds(db);
         break;
       }
       case 'refund.processed':

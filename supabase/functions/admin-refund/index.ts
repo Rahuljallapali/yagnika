@@ -6,6 +6,8 @@
  *   ORDER      — a cancelled delivery order (defaults to the amount due), or a paid / delivered order
  *                for damaged, wrong or missing items (amount required)
  *   ONBOARDING — a Pandit's joining fee while the application is pending (withdrawn) or rejected
+ *   SURPLUS    — id is a payment that was not counted (paid twice / after cancelling) whose
+ *                automatic refund failed: tries that refund again
  *
  * prepare_refund() validates the policy and reserves the amount on the Razorpay payments; this
  * function then asks Razorpay to refund each part and records the result. The final status arrives
@@ -14,9 +16,10 @@
 import { corsHeaders, json, HttpError } from '../_shared/http.ts';
 import { adminClient } from '../_shared/supabase.ts';
 import { refundPayment } from '../_shared/razorpay.ts';
+import { refundSurplus } from '../_shared/settle.ts';
 
 interface Body {
-  kind: 'BOOKING' | 'ORDER' | 'ONBOARDING';
+  kind: 'BOOKING' | 'ORDER' | 'ONBOARDING' | 'SURPLUS';
   id: string;
   amount?: number;
   reason?: string;
@@ -57,8 +60,18 @@ Deno.serve(async (req) => {
     if (settings?.admin_mfa_required !== false && jwtClaim(jwt, 'aal') !== 'aal2') throw new HttpError(403, 'MFA_REQUIRED');
 
     const body = (await req.json()) as Body;
-    if (!body || !['BOOKING', 'ORDER', 'ONBOARDING'].includes(body.kind) || !UUID.test(body.id ?? '')) {
+    if (!body || !['BOOKING', 'ORDER', 'ONBOARDING', 'SURPLUS'].includes(body.kind) || !UUID.test(body.id ?? '')) {
       throw new HttpError(400, 'INVALID_REQUEST');
+    }
+
+    if (body.kind === 'SURPLUS') {
+      const { data: pay } = await db.from('payments').select('surplus, status, refunded_paise, amount_paise').eq('id', body.id).maybeSingle();
+      if (!pay?.surplus || pay.status !== 'CAPTURED' || pay.refunded_paise > 0) throw new HttpError(409, 'INVALID_STATUS');
+      await refundSurplus(db, body.id);
+      const { data: last } = await db.from('refunds').select('id, status, error').eq('payment_id', body.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      const failed = !last || last.status === 'FAILED';
+      const refunds = [{ refund_id: last?.id ?? '', amount: pay.amount_paise / 100, status: last?.status ?? 'FAILED', ...(last?.error ? { error: last.error as string } : {}) }];
+      return json({ ok: !failed, amount: pay.amount_paise / 100, refunds }, failed ? 502 : 200);
     }
     const amount = body.amount == null ? null : Math.floor(Number(body.amount));
     if (amount !== null && (!Number.isFinite(amount) || amount <= 0)) throw new HttpError(400, 'INVALID_REFUND');

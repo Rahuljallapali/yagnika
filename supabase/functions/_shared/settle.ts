@@ -59,6 +59,26 @@ export async function refundSurplus(db: SupabaseClient, paymentId: string): Prom
   }
 }
 
+/**
+ * Retries automatic refunds that failed earlier (usually because the Razorpay balance was too low).
+ * Called when new money arrives (a captured payment), and from the admin Transactions page.
+ */
+export async function retryFailedSurplusRefunds(db: SupabaseClient, limit = 5): Promise<void> {
+  const { data } = await db
+    .from('payments')
+    .select('id')
+    .eq('surplus', true)
+    .eq('status', 'CAPTURED')
+    .eq('method', 'RAZORPAY')
+    .eq('refunded_paise', 0)
+    .not('razorpay_payment_id', 'is', null)
+    .order('captured_at', { ascending: true })
+    .limit(limit);
+  for (const { id } of (data ?? []) as { id: string }[]) {
+    await refundSurplus(db, id).catch((e) => console.error('[settle] refund retry failed', id, e instanceof Error ? e.message : e));
+  }
+}
+
 /** Marks a payment captured (idempotent) and refunds it if it turned out to be surplus. */
 export async function settlePayment(
   db: SupabaseClient,

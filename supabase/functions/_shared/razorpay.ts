@@ -103,13 +103,34 @@ export interface RazorpayRefund {
   status: 'pending' | 'processed' | 'failed';
 }
 
-/** Refund part or all of a captured payment back to the original method ("normal" speed, 5–7 working days). */
-export function refundPayment(input: { razorpayPaymentId: string; amountPaise: number; notes: Record<string, string> }) {
-  return call<RazorpayRefund>(`/payments/${encodeURIComponent(input.razorpayPaymentId)}/refund`, {
-    amount: input.amountPaise,
-    speed: 'normal',
-    notes: input.notes,
-  });
+/** Money Razorpay holds for us (not yet paid out to the bank) plus prepaid refund credits, in paise. */
+export async function fetchRefundableBalance(): Promise<number> {
+  const b = await get<{ balance?: number; refund_credits?: number }>('/balance');
+  return (b.balance ?? 0) + (b.refund_credits ?? 0);
+}
+
+/**
+ * Refund part or all of a captured payment back to the original method ("normal" speed, 5–7 working days).
+ * Razorpay pays refunds from the balance it holds for us; when that is too low it answers only
+ * "invalid request sent", so that case is reported in plain words.
+ */
+export async function refundPayment(input: { razorpayPaymentId: string; amountPaise: number; notes: Record<string, string> }) {
+  try {
+    return await call<RazorpayRefund>(`/payments/${encodeURIComponent(input.razorpayPaymentId)}/refund`, {
+      amount: input.amountPaise,
+      speed: 'normal',
+      notes: input.notes,
+    });
+  } catch (e) {
+    const available = await fetchRefundableBalance().catch(() => null);
+    if (available !== null && available < input.amountPaise) {
+      throw new Error(
+        `Razorpay balance too low: ₹${(available / 100).toFixed(2)} available for a ₹${(input.amountPaise / 100).toFixed(2)} refund. ` +
+          'Add refund credits in Razorpay, or retry after new payments come in.',
+      );
+    }
+    throw e;
+  }
 }
 
 const encoder = new TextEncoder();

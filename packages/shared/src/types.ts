@@ -394,6 +394,8 @@ export interface Payment {
   razorpay_payment_id: string | null;
   /** Amount refunded so far (paise) */
   refunded_paise: number;
+  /** Paid for something already paid or cancelled: not counted, refunded automatically */
+  surplus: boolean;
   /** UPI_MANUAL: transaction reference the customer entered (status CREATED = being verified) */
   utr: string | null;
   submitted_at: string | null;
