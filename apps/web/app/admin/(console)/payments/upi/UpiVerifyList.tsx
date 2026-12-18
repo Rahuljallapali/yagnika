@@ -86,6 +86,11 @@ export function UpiVerifyList({ pending, history }: { pending: UpiRow[]; history
     setError(null);
     const { error: err } = await createClient().rpc('admin_verify_upi_payment', { p_payment_id: action.row.id, p_approve: action.approve, p_note: note.trim() || null });
     setBusy(false);
+    if (err?.message?.includes('ALREADY_PAID')) {
+      return setError(
+        'This booking / order is already paid or cancelled, so this money is extra and cannot be counted. Reject it (for example "Already paid — refunding to you") and send the amount back to the customer by UPI.',
+      );
+    }
     if (err) return setError(friendlyError(err));
     const amt = formatINR(action.row.amount_paise / 100);
     setNotice(action.approve ? `Confirmed ${amt} (UTR ${action.row.utr}). ${PAYMENT_PURPOSE_LABEL[action.row.purpose]} is now marked paid.` : `Rejected ${amt} (UTR ${action.row.utr}). The customer has been asked to try again.`);

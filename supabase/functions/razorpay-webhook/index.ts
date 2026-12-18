@@ -50,17 +50,31 @@ Deno.serve(async (req) => {
   const event = JSON.parse(raw) as WebhookEvent;
   const db = adminClient();
 
+  /**
+   * Matches the event to our payments row. The order / link id we created comes first. Notes can be
+   * set by the browser (Checkout), so a notes id is used only for a row with no order of its own or
+   * the same order: it can never redirect a payment to another order's row.
+   */
   async function findPaymentId(opts: { notesId?: string; orderId?: string | null; linkId?: string; referenceId?: string }) {
-    const tryEq = async (col: string, val?: string | null) => {
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const byCol = async (col: string, val?: string | null) => {
       if (!val) return null;
       const { data } = await db.from('payments').select('id').eq(col, val).maybeSingle();
       return data?.id ?? null;
     };
+    const byId = async (val?: string | null) => {
+      if (!val || !UUID.test(val)) return null;
+      const { data } = await db.from('payments').select('id, razorpay_order_id, razorpay_payment_link_id').eq('id', val).maybeSingle();
+      if (!data) return null;
+      if (data.razorpay_order_id && data.razorpay_order_id !== opts.orderId) return null;
+      if (opts.linkId && data.razorpay_payment_link_id && data.razorpay_payment_link_id !== opts.linkId) return null;
+      return data.id as string;
+    };
     return (
-      (await tryEq('id', opts.notesId)) ??
-      (await tryEq('id', opts.referenceId)) ??
-      (await tryEq('razorpay_order_id', opts.orderId)) ??
-      (await tryEq('razorpay_payment_link_id', opts.linkId))
+      (await byCol('razorpay_order_id', opts.orderId)) ??
+      (await byCol('razorpay_payment_link_id', opts.linkId)) ??
+      (await byId(opts.referenceId)) ??
+      (await byId(opts.notesId))
     );
   }
 

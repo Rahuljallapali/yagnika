@@ -103,6 +103,14 @@ export interface RazorpayRefund {
   status: 'pending' | 'processed' | 'failed';
 }
 
+export interface RazorpayRefundDetails extends RazorpayRefund {
+  notes?: Record<string, string> | [];
+}
+
+/** Refunds Razorpay has made on a payment (to find one after an unclear error). */
+export const fetchPaymentRefunds = (paymentId: string) =>
+  get<{ items: RazorpayRefundDetails[] }>(`/payments/${encodeURIComponent(paymentId)}/refunds`);
+
 /** Money Razorpay holds for us (not yet paid out to the bank) plus prepaid refund credits, in paise. */
 export async function fetchRefundableBalance(): Promise<number> {
   const b = await get<{ balance?: number; refund_credits?: number }>('/balance');

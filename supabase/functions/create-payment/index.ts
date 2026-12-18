@@ -7,7 +7,7 @@
  * Amounts are always derived server-side. A payment is marked paid only on Razorpay's word (the
  * signature-verified webhook, or an API lookup with our secret key in settle.ts).
  *
- * No double charges: a payment for the same thing that is still open (last 25 minutes) is reused,
+ * No double charges: a payment for the same thing that is still open is reused,
  * so Razorpay lets it be paid only once. If one was in fact paid already (webhook not here yet),
  * it is settled now and the request answers ALREADY_PAID. Older payment links for it are
  * cancelled so they cannot be paid later.
@@ -29,8 +29,11 @@ interface Body {
   return_url?: string;
 }
 
-/** How long an unpaid Razorpay order / link is offered again (links expire after 30 minutes). */
-const REUSE_MS = 25 * 60 * 1000;
+/**
+ * Earlier attempts looked at: payment links stay payable for 30 minutes, and one marked FAILED (a
+ * declined try) can still be paid, so all of them are checked (already paid?) and old links cancelled.
+ */
+const LOOKBACK_MS = 35 * 60 * 1000;
 
 const TIP_MIN = 11;
 const TIP_MAX = 50000;
@@ -133,18 +136,18 @@ Deno.serve(async (req) => {
     // ---- An open payment for the same thing? --------------------------------------------------
     let openQ = db
       .from('payments')
-      .select('id, amount_paise, razorpay_order_id, razorpay_payment_link_id')
+      .select('id, status, amount_paise, razorpay_order_id, razorpay_payment_link_id')
       .eq('user_id', user.id)
       .eq('purpose', body.purpose)
       .eq('method', 'RAZORPAY')
-      .eq('status', 'CREATED')
-      .gte('created_at', new Date(Date.now() - REUSE_MS).toISOString())
+      .in('status', ['CREATED', 'FAILED'])
+      .gte('created_at', new Date(Date.now() - LOOKBACK_MS).toISOString())
       .order('created_at', { ascending: false })
       .limit(5);
     openQ = bookingId ? openQ.eq('booking_id', bookingId) : openQ.is('booking_id', null);
     openQ = samagriOrderId ? openQ.eq('samagri_order_id', samagriOrderId) : openQ.is('samagri_order_id', null);
     const { data: open } = await openQ;
-    const openPayments = (open ?? []) as { id: string; amount_paise: number; razorpay_order_id: string | null; razorpay_payment_link_id: string | null }[];
+    const openPayments = (open ?? []) as { id: string; status: string; amount_paise: number; razorpay_order_id: string | null; razorpay_payment_link_id: string | null }[];
 
     for (const o of openPayments) {
       const hit = await findCaptured(o);
@@ -155,7 +158,8 @@ Deno.serve(async (req) => {
     }
 
     const contact = profile.phone ? String(profile.phone).replace(/\D/g, '').slice(-10) : undefined;
-    const sameAmount = openPayments.filter((o) => o.amount_paise === amountPaise);
+    // Only one still waiting (CREATED) is offered again.
+    const sameAmount = openPayments.filter((o) => o.status === 'CREATED' && o.amount_paise === amountPaise);
     if (body.channel === 'web') {
       const reuse = sameAmount.find((o) => o.razorpay_order_id);
       if (reuse) {

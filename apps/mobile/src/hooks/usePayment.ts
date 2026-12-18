@@ -125,18 +125,25 @@ function waitForTerminalStatus(paymentId: string, timeoutMs: number, signal: Abo
       resolve(outcome);
     };
 
-    const apply = (status: PaymentStatus | undefined, surplus?: boolean) => {
+    // FAILED from the row can be an earlier declined try on the same link, while a later try went
+    // through: it is final only once verify-payment (which asks Razorpay) also says so.
+    let verifyNext = false;
+    const apply = (status: PaymentStatus | undefined, surplus?: boolean, fromVerify = false) => {
       if (surplus && (status === 'CAPTURED' || status === 'REFUNDED')) finish('DUPLICATE');
       else if (status === 'CAPTURED') finish('CAPTURED');
-      else if (status === 'FAILED') finish('FAILED');
+      else if (status === 'FAILED') {
+        if (fromVerify) finish('FAILED');
+        else verifyNext = true;
+      }
     };
 
     let ticks = 0;
     const check = async () => {
       ticks++;
-      if (ticks % 3 === 1) {
+      if (ticks % 3 === 1 || verifyNext) {
+        verifyNext = false;
         const { data } = await supabase.functions.invoke<{ status: PaymentStatus; surplus: boolean }>('verify-payment', { body: { payment_id: paymentId } });
-        if (data?.status) return apply(data.status, data.surplus);
+        if (data?.status) return apply(data.status, data.surplus, true);
       }
       const { data } = await supabase.from('payments').select('status, surplus').eq('id', paymentId).maybeSingle();
       const row = data as { status: PaymentStatus; surplus: boolean } | null;

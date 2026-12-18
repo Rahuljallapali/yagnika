@@ -6,7 +6,7 @@
  * for something already paid or cancelled (`surplus`) is refunded automatically.
  */
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
-import { fetchOrderPayments, fetchPaymentLink, refundPayment } from './razorpay.ts';
+import { fetchOrderPayments, fetchPaymentLink, fetchPaymentRefunds, refundPayment, type RazorpayRefund } from './razorpay.ts';
 
 export interface PaymentRow {
   id: string;
@@ -39,24 +39,52 @@ export async function findCaptured(p: Pick<PaymentRow, 'razorpay_order_id' | 'ra
   return null;
 }
 
+/**
+ * Asks Razorpay to make a refund that has been reserved in the refunds table, and records the result.
+ * After an error the refund may still have been made (a timeout, a lost answer): Razorpay's list of
+ * refunds for the payment is checked for ours (by the refund_id in its notes) before it is marked
+ * FAILED, so the same money is never refunded twice.
+ */
+export async function issueRefund(
+  db: SupabaseClient,
+  input: { refundId: string; razorpayPaymentId: string; amountPaise: number; notes: Record<string, string> },
+): Promise<{ status: 'PROCESSED' | 'PENDING' | 'FAILED'; error?: string }> {
+  const done = async (r: RazorpayRefund) => {
+    if (r.status === 'failed') {
+      await db.rpc('fail_refund', { p_refund_id: input.refundId, p_error: 'Razorpay returned failed', p_raw: r });
+      return { status: 'FAILED' as const, error: 'Razorpay returned failed' };
+    }
+    await db.rpc('complete_refund', { p_refund_id: input.refundId, p_razorpay_refund_id: r.id, p_processed: r.status === 'processed', p_raw: r });
+    return { status: r.status === 'processed' ? ('PROCESSED' as const) : ('PENDING' as const) };
+  };
+  try {
+    return await done(
+      await refundPayment({ razorpayPaymentId: input.razorpayPaymentId, amountPaise: input.amountPaise, notes: { ...input.notes, refund_id: input.refundId } }),
+    );
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    const made = await fetchPaymentRefunds(input.razorpayPaymentId)
+      .then(({ items }) => (items ?? []).find((x) => !Array.isArray(x.notes) && x.notes?.refund_id === input.refundId))
+      .catch(() => undefined);
+    if (made) return await done(made);
+    console.error('[settle] refund failed', input.refundId, message);
+    await db.rpc('fail_refund', { p_refund_id: input.refundId, p_error: message, p_raw: null });
+    return { status: 'FAILED', error: message };
+  }
+}
+
 /** Refunds a surplus Razorpay payment (once; a failure is recorded on the refund for the admin). */
 export async function refundSurplus(db: SupabaseClient, paymentId: string): Promise<void> {
   const { data: refundId, error } = await db.rpc('begin_surplus_refund', { p_payment_id: paymentId });
   if (error) throw error;
   if (!refundId) return;
   const { data: pay } = await db.from('payments').select('razorpay_payment_id, amount_paise').eq('id', paymentId).single();
-  try {
-    const r = await refundPayment({
-      razorpayPaymentId: pay!.razorpay_payment_id,
-      amountPaise: pay!.amount_paise,
-      notes: { refund_id: String(refundId), reason: 'Paid twice or after cancelling' },
-    });
-    await db.rpc('complete_refund', { p_refund_id: refundId, p_razorpay_refund_id: r.id, p_processed: r.status === 'processed', p_raw: r });
-  } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    console.error('[settle] automatic refund failed', paymentId, message);
-    await db.rpc('fail_refund', { p_refund_id: refundId, p_error: message, p_raw: null });
-  }
+  await issueRefund(db, {
+    refundId: String(refundId),
+    razorpayPaymentId: pay!.razorpay_payment_id,
+    amountPaise: pay!.amount_paise,
+    notes: { reason: 'Paid twice or after cancelling' },
+  });
 }
 
 /**

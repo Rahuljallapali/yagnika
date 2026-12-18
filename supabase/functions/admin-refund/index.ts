@@ -15,8 +15,7 @@
  */
 import { corsHeaders, json, HttpError } from '../_shared/http.ts';
 import { adminClient } from '../_shared/supabase.ts';
-import { refundPayment } from '../_shared/razorpay.ts';
-import { refundSurplus } from '../_shared/settle.ts';
+import { issueRefund, refundSurplus } from '../_shared/settle.ts';
 
 interface Body {
   kind: 'BOOKING' | 'ORDER' | 'ONBOARDING' | 'SURPLUS';
@@ -94,29 +93,13 @@ Deno.serve(async (req) => {
     const results: Array<{ refund_id: string; amount: number; status: string; error?: string }> = [];
 
     for (const item of items) {
-      try {
-        const r = await refundPayment({
-          razorpayPaymentId: item.razorpay_payment_id,
-          amountPaise: item.amount_paise,
-          notes: { refund_id: item.refund_id, kind: body.kind, entity_id: body.id },
-        });
-        if (r.status === 'failed') {
-          await db.rpc('fail_refund', { p_refund_id: item.refund_id, p_error: 'Razorpay returned failed', p_raw: r });
-          results.push({ refund_id: item.refund_id, amount: item.amount_paise / 100, status: 'FAILED' });
-        } else {
-          await db.rpc('complete_refund', {
-            p_refund_id: item.refund_id,
-            p_razorpay_refund_id: r.id,
-            p_processed: r.status === 'processed',
-            p_raw: r,
-          });
-          results.push({ refund_id: item.refund_id, amount: item.amount_paise / 100, status: r.status === 'processed' ? 'PROCESSED' : 'PENDING' });
-        }
-      } catch (e) {
-        const message = e instanceof Error ? e.message : String(e);
-        await db.rpc('fail_refund', { p_refund_id: item.refund_id, p_error: message, p_raw: null });
-        results.push({ refund_id: item.refund_id, amount: item.amount_paise / 100, status: 'FAILED', error: message });
-      }
+      const r = await issueRefund(db, {
+        refundId: item.refund_id,
+        razorpayPaymentId: item.razorpay_payment_id,
+        amountPaise: item.amount_paise,
+        notes: { kind: body.kind, entity_id: body.id },
+      });
+      results.push({ refund_id: item.refund_id, amount: item.amount_paise / 100, status: r.status, ...(r.error ? { error: r.error } : {}) });
     }
 
     const failed = results.filter((r) => r.status === 'FAILED');
