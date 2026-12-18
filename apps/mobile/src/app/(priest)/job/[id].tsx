@@ -9,7 +9,7 @@ import {
   PAYMENT_STATUS_LABEL_I18N,
 } from '@yagnika/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Banknote, CalendarClock, CircleCheckBig, KeyRound, MapPin, Navigation, PackageCheck, Route, ShoppingBasket, Undo2 } from 'lucide-react-native';
+import { Banknote, CalendarClock, Users, CircleCheckBig, KeyRound, MapPin, Navigation, PackageCheck, Route, ShoppingBasket, Undo2 } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
 
@@ -293,6 +293,12 @@ export default function JobDetail() {
           {formatTimeIST(b.scheduled_start)} – {formatTimeIST(b.scheduled_end)}
         </Text>
         <Caption>{muhuratLabelL(b.muhurat_label, locale)}</Caption>
+        {b.pandits_needed > 1 ? (
+          <View className="mt-3 flex-row items-center gap-2">
+            <Users size={16} color={colors.saffronDark} />
+            <Text className="flex-1 font-body-semibold text-[13px] text-saffron-dark">{fmt(P.team, { n: b.pandits_needed })}</Text>
+          </View>
+        ) : null}
         <View className="mt-3 flex-row items-center gap-2">
           {isKit ? <PackageCheck size={16} color={colors.vermilion} /> : <ShoppingBasket size={16} color={colors.goldDeep} />}
           <Text className="font-body-semibold text-[13px]" style={{ color: isKit ? colors.vermilion : colors.ink }}>

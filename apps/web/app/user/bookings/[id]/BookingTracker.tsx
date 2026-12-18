@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, Gift, IndianRupee, KeyRound, MapPin, MessageSquare, ReceiptText, RefreshCw, ShieldCheck, Star, XCircle, LifeBuoy } from 'lucide-react';
+import { CalendarDays, Users, Gift, IndianRupee, KeyRound, MapPin, MessageSquare, ReceiptText, RefreshCw, ShieldCheck, Star, XCircle, LifeBuoy } from 'lucide-react';
 import {
   BOOKING_STATUS_META_I18N,
   contactUnlocked,
@@ -161,6 +161,11 @@ export function BookingTracker({
             <span className="inline-flex items-center gap-1">
               <MapPin className="h-4 w-4" aria-hidden /> {booking.locality}, {booking.city}
             </span>
+            {booking.pandits_needed > 1 && (
+              <span className="inline-flex items-center gap-1">
+                <Users className="h-4 w-4" aria-hidden /> {fmt(tr.team, { n: booking.pandits_needed })}
+              </span>
+            )}
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 text-xs text-muted">

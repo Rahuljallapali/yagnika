@@ -184,6 +184,7 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ i
                     'Duration',
                     b.poojas ? (b.poojas.duration_max_minutes ? `${b.poojas.duration_minutes}–${b.poojas.duration_max_minutes} min` : `${b.poojas.duration_minutes} min`) : '—',
                   ],
+                  ['Pandits', b.pandits_needed > 1 ? `${b.pandits_needed} — the lead Pandit brings the others` : '1'],
                   ['Assignment', b.assignment_mode === 'AUTO' ? 'Auto-match' : 'Devotee chose a Pandit'],
                   ['Samagri', SAMAGRI_OPTION_LABEL[b.samagri_option]],
                   [

@@ -131,6 +131,8 @@ export interface Pooja {
   base_dakshina: number;
   /** true = base_dakshina is a starting price ("₹5,000 onwards"); the Pandit confirms the final dakshina */
   price_varies: boolean;
+  /** How many Pandits perform it: a lead Pandit accepts and brings the rest (1 = one Pandit) */
+  pandits_needed: number;
   samagri_kit_price: number;
   image_url: string | null;
   is_active: boolean;
@@ -330,6 +332,8 @@ export interface Booking {
   auto_cancelled: boolean;
   /** Times the devotee changed the date and time (once allowed, 24h+ before) */
   reschedule_count: number;
+  /** Pandits for this pooja (copied from the pooja when booked): the lead brings the others */
+  pandits_needed: number;
   /** The start time before the last change, if moved */
   rescheduled_from: string | null;
   created_at: string;

@@ -44,6 +44,7 @@ type Draft = {
   duration_max_minutes: string;
   base_dakshina: string;
   price_varies: boolean;
+  pandits_needed: string;
   image_url: string;
   is_active: boolean;
   sort_order: string;
@@ -64,6 +65,7 @@ const toDraft = (p: Pooja | null, categories: PoojaCategory[]): Draft => ({
   duration_max_minutes: p?.duration_max_minutes ? String(p.duration_max_minutes) : '',
   base_dakshina: String(p?.base_dakshina ?? ''),
   price_varies: p?.price_varies ?? false,
+  pandits_needed: String(p?.pandits_needed ?? 1),
   image_url: p?.image_url ?? '',
   is_active: p?.is_active ?? true,
   sort_order: String(p?.sort_order ?? 0),
@@ -133,6 +135,8 @@ export function PoojaAdmin({ poojas, categories, bookingCounts }: { poojas: Pooj
       return setError('Maximum duration must be longer than the duration and at most 720 minutes (leave it empty for a fixed length).');
     if (!Number.isInteger(dakshina) || dakshina <= 0) return setError('Dakshina must be a positive whole number of rupees.');
     if (!Number.isInteger(sort)) return setError('Sort order must be a whole number.');
+    const team = Number(d.pandits_needed || 1);
+    if (!Number.isInteger(team) || team < 1 || team > 21) return setError('Pandits needed must be 1–21.');
 
     const row = {
       slug: d.slug,
@@ -151,6 +155,7 @@ export function PoojaAdmin({ poojas, categories, bookingCounts }: { poojas: Pooj
       duration_max_minutes: durationMax,
       base_dakshina: dakshina,
       price_varies: d.price_varies,
+      pandits_needed: team,
       image_url: d.image_url.trim() || null,
       is_active: d.is_active,
       sort_order: sort,
@@ -260,6 +265,7 @@ export function PoojaAdmin({ poojas, categories, bookingCounts }: { poojas: Pooj
                 <td className="px-4 py-3">{catName.get(p.category_id) ?? '—'}</td>
                 <td className="px-4 py-3">
                   {p.duration_max_minutes ? `${formatDuration(p.duration_minutes)} – ${formatDuration(p.duration_max_minutes)}` : formatDuration(p.duration_minutes)}
+                  {p.pandits_needed > 1 && <span className="block text-[11px] font-normal text-muted">{p.pandits_needed} Pandits</span>}
                 </td>
                 <td className="px-4 py-3 text-right font-semibold">
                   {formatINR(p.base_dakshina)}
@@ -399,6 +405,10 @@ export function PoojaAdmin({ poojas, categories, bookingCounts }: { poojas: Pooj
                 <span className="block text-xs text-muted">Shown as “₹X onwards”. The Pandit confirms the final Dakshina — set it on the booking in Admin → Bookings.</span>
               </span>
             </label>
+            <div>
+              {input('pandits_needed', 'Pandits needed', { inputMode: 'numeric' })}
+              <p className="hint">More than 1 for poojas done by a team (e.g. Rudrabhishekam with 5 Pandits). One lead Pandit accepts and brings the others; the Dakshina is for the whole team.</p>
+            </div>
             <div>
               <p className="label">Samagri kit price</p>
               <p className="input bg-sand/50 text-sandalwood" aria-readonly="true">

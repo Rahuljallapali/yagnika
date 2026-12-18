@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ChevronLeft, Clock, Flame, IndianRupee, Tag } from 'lucide-react';
+import { ChevronLeft, Clock, Flame, IndianRupee, Tag, Users } from 'lucide-react';
 import { cartFromPooja, formatINR, groupSamagri, localized } from '@yagnika/shared';
 import { getHelpline, getPlatformSettings, getPoojaBySlug, getPoojaSamagri, getPublicOffers, getSamagriCatalog } from '@/lib/data';
 import { Helpline } from '@/components/layout/Helpline';
@@ -104,6 +104,11 @@ export default async function PoojaDetailPage({ params }: { params: Promise<Para
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="h-4 w-4 text-saffron" aria-hidden /> {formatPoojaDurationL(pooja, locale)}
               </span>
+              {pooja.pandits_needed > 1 && (
+                <span className="inline-flex items-center gap-1.5" title={fmt(t.pooja.teamHint, { n: pooja.pandits_needed })}>
+                  <Users className="h-4 w-4 text-saffron" aria-hidden /> {fmt(t.pooja.team, { n: pooja.pandits_needed })}
+                </span>
+              )}
               <span className="inline-flex items-center gap-1.5 font-semibold text-vermilion">
                 <IndianRupee className="h-4 w-4" aria-hidden /> {t.price.dakshina} {formatStartingPriceL(formatINR(pooja.base_dakshina), pooja.price_varies, locale)}
               </span>

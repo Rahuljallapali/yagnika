@@ -9,7 +9,7 @@ import {
   validBookingDate,
 } from '@yagnika/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, Clock, Download, Share2, ShoppingBasket, Truck, UserRoundCheck } from 'lucide-react-native';
+import { ChevronLeft, Clock, Download, Users, Share2, ShoppingBasket, Truck, UserRoundCheck } from 'lucide-react-native';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -142,6 +142,12 @@ export default function PoojaDetails() {
               <Clock size={14} color={colors.muted} />
               <Caption className="text-[13px]">{formatPoojaDurationL(pooja, locale)}</Caption>
             </View>
+            {pooja.pandits_needed > 1 ? (
+              <View className="flex-row items-center gap-1">
+                <Users size={14} color={colors.muted} />
+                <Caption className="text-[13px]">{fmt(t.pooja.team, { n: pooja.pandits_needed })}</Caption>
+              </View>
+            ) : null}
             <Caption className="text-[13px]">{fmt(t.poojaApp.deity, { name: deity })}</Caption>
             <Text className="font-body-bold text-[14px] text-saffron-dark">
               {fmt(t.booking.dakshina, { amount: formatStartingPriceL(formatINR(pooja.base_dakshina), pooja.price_varies, locale) })}

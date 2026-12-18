@@ -1,5 +1,5 @@
 import { formatINR, formatTimeIST, localized, type Lead, type Pooja } from '@yagnika/shared';
-import { CalendarClock, Check, MapPin, PackageCheck, ShoppingBasket, X, Zap } from 'lucide-react-native';
+import { CalendarClock, Check, MapPin, PackageCheck, ShoppingBasket, Users, X, Zap } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { PoojaImage } from './media/PoojaImage';
@@ -19,7 +19,7 @@ export function LeadCard({
 }: {
   lead: Lead;
   /** Catalog row for the lead's pooja (localised name, picture), when known */
-  pooja?: Pick<Pooja, 'name' | 'translations' | 'image_url' | 'slug' | 'deity'> | null;
+  pooja?: Pick<Pooja, 'name' | 'translations' | 'image_url' | 'slug' | 'deity' | 'pandits_needed'> | null;
   onAccept: () => void;
   onDecline: () => void;
   busy: 'accept' | 'decline' | null;
@@ -54,6 +54,14 @@ export function LeadCard({
               · {lead.locality}, {lead.city} {lead.pincode}
             </Text>
           </View>
+          {pooja && pooja.pandits_needed > 1 ? (
+            <View className="mt-0.5 flex-row items-center gap-1">
+              <Users size={12} color={colors.saffronDark} />
+              <Text numberOfLines={2} className="flex-1 font-body-semibold text-xs text-saffron-dark">
+                {fmt(P.team, { n: pooja.pandits_needed })}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </View>
 

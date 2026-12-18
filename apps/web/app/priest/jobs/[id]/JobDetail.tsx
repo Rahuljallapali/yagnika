@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Banknote, CalendarDays, LifeBuoy, CheckCircle2, KeyRound, MapPin, Navigation, PackageCheck, Play, Undo2 } from 'lucide-react';
+import { Banknote, CalendarDays, LifeBuoy, Users, CheckCircle2, KeyRound, MapPin, Navigation, PackageCheck, Play, Undo2 } from 'lucide-react';
 import {
   contactUnlocked,
   localized,
@@ -165,6 +165,11 @@ export function JobDetail({
           <p className="mt-0.5 inline-flex items-center gap-1 text-sm text-sandalwood-soft">
             <CalendarDays className="h-4 w-4" aria-hidden /> {formatDateL(booking.scheduled_start, locale)} · {muhuratLabelL(booking.muhurat_label, locale)}
           </p>
+          {booking.pandits_needed > 1 && (
+            <p className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-saffron-dark">
+              <Users className="h-4 w-4" aria-hidden /> {fmt(P.team, { n: booking.pandits_needed })}
+            </p>
+          )}
         </div>
         <span className="inline-flex items-center gap-1.5 text-xs text-muted">
           <LiveDot tone={live ? 'green' : 'grey'} className="!h-2 !w-2" /> {live ? t.common.live : t.common.connecting}

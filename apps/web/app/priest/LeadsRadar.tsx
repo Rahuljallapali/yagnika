@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, CalendarOff, Check, Clock, MapPin, Navigation, PackageCheck, Radar, ShoppingBasket, Star, X } from 'lucide-react';
+import { CalendarDays, CalendarOff, Users, Check, Clock, MapPin, Navigation, PackageCheck, Radar, ShoppingBasket, Star, X } from 'lucide-react';
 import {
   localized,
   formatINR,
@@ -95,6 +95,7 @@ export function LeadsRadar({
   poojaNames,
   poojaImages,
   poojaMaxMinutes,
+  poojaTeam,
 }: {
   priest: PriestSummary;
   initialLeads: Lead[];
@@ -105,6 +106,8 @@ export function LeadsRadar({
   poojaImages: Record<string, string | null>;
   /** pooja id → longest duration for poojas whose length varies */
   poojaMaxMinutes: Record<string, number | null>;
+  /** Pandits each pooja needs (the lead brings the others) */
+  poojaTeam: Record<string, number>;
 }) {
   const supabase = createClient();
   const { locale, t, fmt, err: errText } = useI18n();
@@ -317,7 +320,7 @@ export function LeadsRadar({
                   </h2>
                   <ul className="mt-3 space-y-4">
                     {direct.map((l) => (
-                      <LeadCard key={l.booking_id} lead={l} imageUrl={poojaImages[l.pooja_id] ?? null} maxMinutes={poojaMaxMinutes[l.pooja_id] ?? null} fresh={freshIds.has(l.booking_id)} busy={busy} onAccept={accept} onDecline={decline} />
+                      <LeadCard key={l.booking_id} lead={l} imageUrl={poojaImages[l.pooja_id] ?? null} maxMinutes={poojaMaxMinutes[l.pooja_id] ?? null} team={poojaTeam[l.pooja_id] ?? 1} fresh={freshIds.has(l.booking_id)} busy={busy} onAccept={accept} onDecline={decline} />
                     ))}
                   </ul>
                 </section>
@@ -329,7 +332,7 @@ export function LeadsRadar({
                   </h2>
                   <ul className="mt-3 space-y-4">
                     {open.map((l) => (
-                      <LeadCard key={l.booking_id} lead={l} imageUrl={poojaImages[l.pooja_id] ?? null} maxMinutes={poojaMaxMinutes[l.pooja_id] ?? null} fresh={freshIds.has(l.booking_id)} busy={busy} onAccept={accept} onDecline={decline} />
+                      <LeadCard key={l.booking_id} lead={l} imageUrl={poojaImages[l.pooja_id] ?? null} maxMinutes={poojaMaxMinutes[l.pooja_id] ?? null} team={poojaTeam[l.pooja_id] ?? 1} fresh={freshIds.has(l.booking_id)} busy={busy} onAccept={accept} onDecline={decline} />
                     ))}
                   </ul>
                 </section>
@@ -346,6 +349,7 @@ function LeadCard({
   lead: l,
   imageUrl,
   maxMinutes,
+  team,
   fresh,
   busy,
   onAccept,
@@ -354,6 +358,7 @@ function LeadCard({
   lead: Lead;
   imageUrl: string | null;
   maxMinutes: number | null;
+  team: number;
   fresh: boolean;
   busy: { id: string; action: 'accept' | 'decline' } | null;
   onAccept: (l: Lead) => void;
@@ -407,6 +412,12 @@ function LeadCard({
                 {l.muhurat_label.split(' · ')[0]} · {formatPoojaDurationL({ duration_minutes: l.duration_minutes, duration_max_minutes: maxMinutes }, locale)}
               </dd>
             </div>
+            {team > 1 && (
+              <div className="flex items-center gap-1.5 sm:col-span-2">
+                <Users className="h-4 w-4 text-saffron" aria-hidden />
+                <dd className="font-semibold text-saffron-dark">{fmt(t.priest.team, { n: team })}</dd>
+              </div>
+            )}
             <div className="flex items-center gap-1.5">
               <dt className="sr-only">{P.distance}</dt>
               <Navigation className="h-4 w-4 text-saffron" aria-hidden />

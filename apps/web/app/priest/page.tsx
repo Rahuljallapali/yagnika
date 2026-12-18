@@ -48,6 +48,7 @@ export default async function PriestHome() {
       poojaNames={Object.fromEntries(poojas.map((p) => [p.id, localized(p, 'name', locale)]))}
       poojaImages={Object.fromEntries(poojas.map((p) => [p.id, p.image_url]))}
       poojaMaxMinutes={Object.fromEntries(poojas.map((p) => [p.id, p.duration_max_minutes]))}
+      poojaTeam={Object.fromEntries(poojas.map((p) => [p.id, p.pandits_needed ?? 1]))}
       />
     </>
   );

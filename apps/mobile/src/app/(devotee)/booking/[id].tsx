@@ -14,7 +14,7 @@ import {
   type CancellationPreview,
 } from '@yagnika/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarClock, CircleX, FileText, HandHeart, KeyRound, MapPin, RefreshCw, RotateCcw, Wallet } from 'lucide-react-native';
+import { CalendarClock, CircleX, Users, FileText, HandHeart, KeyRound, MapPin, RefreshCw, RotateCcw, Wallet } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
@@ -394,6 +394,12 @@ export default function BookingTracker() {
           {formatTimeIST(b.scheduled_start)} – {formatTimeIST(b.scheduled_end)}
         </Text>
         <Caption>{muhuratLabelL(b.muhurat_label, locale)}</Caption>
+        {b.pandits_needed > 1 ? (
+          <View className="mt-2 flex-row items-center gap-2">
+            <Users size={16} color={colors.saffron} />
+            <Caption className="flex-1">{fmt(t.tracker.team, { n: b.pandits_needed })}</Caption>
+          </View>
+        ) : null}
         {b.rescheduled_from ? (
           <Caption>{fmt(t.tracker.rescheduledFrom, { date: formatDateL(b.rescheduled_from, locale), time: formatTimeIST(b.rescheduled_from) })}</Caption>
         ) : null}
